@@ -693,14 +693,15 @@ async function showFirstEmployeeWelcome(){
  #macEmployeeWelcome .welcome-mark{display:grid;place-items:center;width:64px;height:64px;margin:0 auto 15px;border-radius:19px;background:#bad80a;color:#202510;font-weight:900;font-size:21px}
  #macEmployeeWelcome h2{font-size:23px;line-height:1.2;margin:0 0 9px}
  #macEmployeeWelcome p{font-size:14px;line-height:1.55;margin:0 0 14px;color:var(--muted)}
- #macEmployeeWelcome .welcome-motivation{background:var(--surface2);border:1px solid var(--border);border-radius:14px;padding:16px;margin:16px 0;text-align:justify;text-justify:inter-word;box-sizing:border-box;max-width:100%;overflow-wrap:break-word;hyphens:auto}
+ #macEmployeeWelcome .welcome-motivation{background:var(--surface2);border:1px solid var(--border);border-radius:14px;padding:16px;margin:16px 0;text-align:justify;text-justify:inter-word;box-sizing:border-box;max-width:100%;overflow-wrap:normal;hyphens:none}
  #macEmployeeWelcome .welcome-motivation strong{display:block;margin-bottom:7px;font-size:15px;color:var(--text)}
- #macEmployeeWelcome .welcome-motivation p{margin:0;text-align:justify;text-justify:inter-word;line-height:1.6;hyphens:auto;overflow-wrap:break-word}
- #macEmployeeWelcome[data-welcome-role="gestor"] .welcome-motivation,
- #macEmployeeWelcome[data-welcome-role="gestor"] .welcome-motivation :is(strong,p){hyphens:none!important;-webkit-hyphens:none!important;word-break:normal!important;overflow-wrap:normal!important;white-space:normal!important;box-sizing:border-box;max-width:100%}
+ #macEmployeeWelcome .welcome-motivation p{margin:0;text-align:justify;text-justify:inter-word;line-height:1.6;hyphens:none;overflow-wrap:normal}
+ #macEmployeeWelcome .welcome-motivation,
+ #macEmployeeWelcome .welcome-motivation :is(strong,p){hyphens:none!important;-webkit-hyphens:none!important;word-break:normal!important;overflow-wrap:normal!important;white-space:normal!important;box-sizing:border-box;max-width:100%}
  #macEmployeeWelcome[data-welcome-role="gestor"] .welcome-motivation strong{text-align:center!important;line-height:1.35;margin-bottom:12px;text-wrap:balance}
  #macEmployeeWelcome[data-welcome-role="gestor"] .welcome-motivation p{text-align:justify!important;text-align-last:left;text-justify:inter-word;line-height:1.6}
- @media(max-width:380px){#macEmployeeWelcome[data-welcome-role="gestor"]{padding:18px}#macEmployeeWelcome[data-welcome-role="gestor"] .welcome-motivation{padding:12px}}
+ #macEmployeeWelcome .welcome-motivation p{text-align:justify!important;text-align-last:left;text-justify:inter-word}
+ @media(max-width:380px){#macEmployeeWelcome{padding:18px}#macEmployeeWelcome .welcome-motivation{padding:12px}}
  #macEmployeeWelcome .welcome-actions{display:grid;gap:9px;margin-top:17px}
  #macEmployeeWelcome .welcome-actions button{width:100%;min-height:43px;white-space:normal}
  #macEmployeeWelcome .field{text-align:left;margin:12px 0}
