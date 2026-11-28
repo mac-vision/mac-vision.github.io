@@ -678,25 +678,12 @@ function suggestWelcomeGreeting(name){
  const first=String(name||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().split(/[\s-]+/)[0];
  return welcomeNamesF.has(first)?'feminino':welcomeNamesM.has(first)?'masculino':'neutro';
 }
-function installWelcomeGreetingField(){
- const name=document.getElementById('newUserEmployee'),form=document.getElementById('newUserForm');
- if(!name||!form||document.getElementById('macWelcomeGreeting'))return;
- const field=document.createElement('div');field.className='field';
- field.innerHTML='<label for="macWelcomeGreeting">Saudação de boas-vindas</label><select id="macWelcomeGreeting"><option value="auto">Automática pelo nome</option><option value="masculino">Bem-vindo</option><option value="feminino">Bem-vinda</option><option value="neutro">Boas-vindas</option></select><small class="muted" id="macGreetingPreview"></small>';
- name.closest('.field')?.after(field);
- const sel=field.querySelector('select'),preview=field.querySelector('small');
- function update(){const choice=sel.value==='auto'?suggestWelcomeGreeting(name.value):sel.value;preview.textContent=choice==='feminino'?'Sugestão: Bem-vinda':choice==='masculino'?'Sugestão: Bem-vindo':'Sugestão: Boas-vindas (podes escolher outra saudação)';}
- name.addEventListener('input',update);sel.addEventListener('change',update);form.addEventListener('reset',()=>queueMicrotask(update));update();
-}
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',installWelcomeGreetingField);else installWelcomeGreetingField();
 const createAccountBeforeWelcome=makeUser;
 makeUser=async function(...args){
  const account=await createAccountBeforeWelcome.apply(this,args);
  if(['colaborador','gestor'].includes(account?.role)){
   account.macWelcomePending=true;
-  const form=document.getElementById('newUserDialog'),name=document.getElementById('newUserEmployee'),sel=document.getElementById('macWelcomeGreeting');
-  const chosen=form?.open&&String(name?.value||'').trim()===String(account.name||'').trim()?sel?.value:'auto';
-  account.welcomeGreeting=['masculino','feminino','neutro'].includes(chosen)?chosen:suggestWelcomeGreeting(account.name);
+  account.welcomeGreeting=suggestWelcomeGreeting(account.name);
  }
  return account;
 };
