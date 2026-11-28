@@ -671,10 +671,33 @@ async function loadProfile(){
  profile=p[0];access=await authRequest('/rest/v1/mac_vision_shop_access?user_id=eq.'+encode(user.id)+'&select=shop_id,can_write');
 }
 // New employee accounts carry an onboarding marker; existing accounts are unchanged.
+// Suggest the grammatical greeting from familiar first names; this is not a determination of gender.
+const welcomeNamesF=new Set('ana maria joana catarina ines beatriz mariana sofia rita filipa vanessa teresa carolina sara marta claudia patricia helena susana isabel sofia ines diana raquel andreia daniela cristina fernanda alina rafaela bruna alice amelia margarida luisa tatiana monica sandra carla cecilia laura leonor francisca matilde julia juliana elisabete elizabeth luana gabriela leticia victoria vitoria camila bianca renata debora fatima paula amanda alicia aline jessica carina joaquim'.split(' ').filter(x=>x!=='joaquim'));
+const welcomeNamesM=new Set('tiago joao jose miguel luis luiz pedro paulo ricardo anderson cristiano goncalo raphael rafael william antonio manuel francisco diogo andre bruno nuno carlos jorge david daniel rodrigo hugo filipe fabio ruben rui sergio marcos marco lucas alexandre antonio afonso duarte tomas martim joaquim fernando andre artur henrique gustavo eduardo samuel gabriel roberto rodrigo alex joel nelson renato vitor'.split(' '));
+function suggestWelcomeGreeting(name){
+ const first=String(name||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().split(/[\s-]+/)[0];
+ return welcomeNamesF.has(first)?'feminino':welcomeNamesM.has(first)?'masculino':'neutro';
+}
+function installWelcomeGreetingField(){
+ const name=document.getElementById('newUserEmployee'),form=document.getElementById('newUserForm');
+ if(!name||!form||document.getElementById('macWelcomeGreeting'))return;
+ const field=document.createElement('div');field.className='field';
+ field.innerHTML='<label for="macWelcomeGreeting">Saudação de boas-vindas</label><select id="macWelcomeGreeting"><option value="auto">Automática pelo nome</option><option value="masculino">Bem-vindo</option><option value="feminino">Bem-vinda</option><option value="neutro">Boas-vindas</option></select><small class="muted" id="macGreetingPreview"></small>';
+ name.closest('.field')?.after(field);
+ const sel=field.querySelector('select'),preview=field.querySelector('small');
+ function update(){const choice=sel.value==='auto'?suggestWelcomeGreeting(name.value):sel.value;preview.textContent=choice==='feminino'?'Sugestão: Bem-vinda':choice==='masculino'?'Sugestão: Bem-vindo':'Sugestão: Boas-vindas (podes escolher outra saudação)';}
+ name.addEventListener('input',update);sel.addEventListener('change',update);form.addEventListener('reset',()=>queueMicrotask(update));update();
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',installWelcomeGreetingField);else installWelcomeGreetingField();
 const createAccountBeforeWelcome=makeUser;
 makeUser=async function(...args){
  const account=await createAccountBeforeWelcome.apply(this,args);
- if(['colaborador','gestor'].includes(account?.role))account.macWelcomePending=true;
+ if(['colaborador','gestor'].includes(account?.role)){
+  account.macWelcomePending=true;
+  const form=document.getElementById('newUserDialog'),name=document.getElementById('newUserEmployee'),sel=document.getElementById('macWelcomeGreeting');
+  const chosen=form?.open&&String(name?.value||'').trim()===String(account.name||'').trim()?sel?.value:'auto';
+  account.welcomeGreeting=['masculino','feminino','neutro'].includes(chosen)?chosen:suggestWelcomeGreeting(account.name);
+ }
  return account;
 };
 async function welcomeRequest(action,fields={}){
@@ -691,6 +714,9 @@ async function showFirstEmployeeWelcome(){
  #macEmployeeWelcome{width:min(450px,calc(100vw - 28px));max-height:calc(100dvh - 36px);overflow:auto;box-sizing:border-box;border:1px solid var(--border);border-radius:22px;padding:24px;background:var(--surface);color:var(--text);box-shadow:0 25px 80px #0006;text-align:center}
  #macEmployeeWelcome::backdrop{background:rgba(10,15,23,.54);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
  #macEmployeeWelcome .welcome-mark{display:grid;place-items:center;width:64px;height:64px;margin:0 auto 15px;border-radius:19px;background:#bad80a;color:#202510;font-weight:900;font-size:21px}
+ #macEmployeeWelcome .welcome-mark{overflow:hidden;border-radius:50%;background:var(--surface2);width:80px;height:80px}
+ #macEmployeeWelcome .welcome-mark .employee-avatar{width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;border-radius:50%!important;display:grid!important;place-items:center!important;overflow:hidden!important;font-size:26px!important}
+ #macEmployeeWelcome .welcome-mark img{width:100%!important;height:100%!important;object-fit:cover!important;display:block!important}
  #macEmployeeWelcome h2{font-size:23px;line-height:1.2;margin:0 0 9px}
  #macEmployeeWelcome p{font-size:14px;line-height:1.55;margin:0 0 14px;color:var(--muted)}
  #macEmployeeWelcome .welcome-motivation{background:var(--surface2);border:1px solid var(--border);border-radius:14px;padding:16px;margin:16px 0;text-align:justify;text-justify:inter-word;box-sizing:border-box;max-width:100%;overflow-wrap:normal;hyphens:none}
@@ -712,14 +738,21 @@ async function showFirstEmployeeWelcome(){
  `;
  dialog.innerHTML='<div class="welcome-mark" aria-hidden="true">MAC</div><h2 id="macEmployeeWelcomeTitle"></h2><div id="macWelcomeIntro"><div class="welcome-motivation"><strong>🚀 Cada atendimento é uma oportunidade!</strong><p>Escuta o cliente, identifica as suas necessidades e apresenta a melhor solução. Trabalha com foco, confiança e ambição. Cada venda conta e cada conquista aproxima-te dos teus objetivos. Vamos fazer acontecer!</p></div><p>Personaliza a tua password para começares esta nova etapa com segurança.</p><div class="welcome-actions"><button type="button" class="btn primary" id="macWelcomeChange">🔑 Alterar password</button></div></div><form id="macWelcomePasswordForm" hidden autocomplete="off"><div class="field"><label for="macWelcomeCurrent">Password atual</label><input id="macWelcomeCurrent" type="password" required autocomplete="current-password" inputmode="numeric" value="1234"></div><div class="field"><label for="macWelcomeNew">Nova password</label><input id="macWelcomeNew" type="password" required minlength="4" maxlength="64" pattern="[0-9]{4,64}" inputmode="numeric" autocomplete="new-password" placeholder="Mínimo 4 números"></div><div class="field"><label for="macWelcomeConfirm">Confirmar nova password</label><input id="macWelcomeConfirm" type="password" required minlength="4" maxlength="64" pattern="[0-9]{4,64}" inputmode="numeric" autocomplete="new-password"></div><div class="welcome-actions"><button type="submit" class="btn primary">Começar a vender →</button><button type="button" class="btn ghost" id="macWelcomeBack">Voltar</button></div></form><p id="macEmployeeWelcomeError" role="alert"></p>';
  const E=id=>dialog.querySelector('#'+id);
- E('macEmployeeWelcomeTitle').textContent='Bem-vindo, '+String(session.name||session.employee||'')+'!';
+ const user=currentStore()?.users?.find(u=>String(u.id)===String(session.id)&&u.role===role);
+ const name=String(session.name||session.employee||'');
+ const greeting=['masculino','feminino','neutro'].includes(user?.welcomeGreeting)?user.welcomeGreeting:suggestWelcomeGreeting(name);
+ E('macEmployeeWelcomeTitle').textContent=(greeting==='feminino'?'Bem-vinda, ':greeting==='masculino'?'Bem-vindo, ':'Boas-vindas, ')+name+'!';
  if(isManager){
   dialog.dataset.welcomeRole='gestor';
   dialog.querySelector('.welcome-motivation strong').textContent='🚀 Lidera com atitude. Vende para ganhar!';
   dialog.querySelector('.welcome-motivation p').textContent='Hoje começa uma nova etapa. Lidera pelo exemplo, inspira a tua equipa e transforma cada desafio numa oportunidade. Entra em cada dia com ambição, foco e determinação. Cada atendimento conta, cada venda faz a diferença e cada objetivo é uma oportunidade de superação. Acredita na tua equipa, exige o melhor de ti e nunca percas a vontade de vencer. Juntos, vamos mais longe!';
   E('macWelcomeCurrent').defaultValue='';E('macWelcomeCurrent').value='';
  }
- const mark=dialog.querySelector('.welcome-mark');mark.textContent=window.rcGetLogoMark?.()||'MAC';
+ const mark=dialog.querySelector('.welcome-mark');
+ const activeAvatar=document.querySelector('#activeUserPhoto .employee-avatar');
+ if(activeAvatar)mark.replaceChildren(activeAvatar.cloneNode(true));
+ else mark.innerHTML=avatarFor(name,user?.photo||'');
+ mark.removeAttribute('aria-hidden');
  let busy=false;
  const form=E('macWelcomePasswordForm'),intro=E('macWelcomeIntro'),error=E('macEmployeeWelcomeError');
  function showForm(on){intro.hidden=on;form.hidden=!on;error.textContent='';if(!on)form.reset();else E('macWelcomeCurrent').focus();}
