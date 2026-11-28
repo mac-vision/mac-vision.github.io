@@ -13,6 +13,20 @@ saleFontStyle.textContent=`
 @media(max-width:560px){#page-sales #saleForm :is(#saleKind,#saleLabel,#saleQuantity,#saleCatalogValue,#saleUnitPoints){font-size:13px!important}}
 `;
 document.head.appendChild(saleFontStyle);
+// Match the 30 × 30 px calendar day cells, without changing shift colours or edit controls.
+const scheduleLegendSize=document.createElement('style');
+scheduleLegendSize.id='mac-schedule-legend-size';
+scheduleLegendSize.textContent=`
+html body #page-schedule #shiftLegend .mac-shift-legend-group>.tag .mac-schedule-code,
+html body #page-schedule #shiftLegend .tag .mac-schedule-code{
+ box-sizing:border-box!important;width:30px!important;min-width:30px!important;max-width:30px!important;
+ height:30px!important;min-height:30px!important;max-height:30px!important;flex:0 0 30px!important;
+ border-radius:6px!important;padding:2px!important;font-size:10px!important;font-weight:750!important;
+ line-height:1!important;letter-spacing:0!important;display:grid!important;place-items:center!important;
+}
+`;
+document.head.appendChild(scheduleLegendSize);
+
 // Animate only the existing mobile drawer; its fixed header and navigation handlers stay unchanged.
 const mobileMotionStyle=document.createElement('style');
 mobileMotionStyle.id='mac-mobile-drawer-motion';
