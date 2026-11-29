@@ -21,9 +21,10 @@
  #macPortabilityDialog .mac-port-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
  #macPortabilityDialog h2{margin:0;font-size:19px;letter-spacing:0}
  #macPortabilityDialog .mac-port-options{display:flex;gap:12px;margin-top:22px}
- #macPortabilityDialog .mac-port-options .btn{flex:1;min-height:45px;font-weight:800}
- html[data-theme] #macPortabilityDialog .mac-port-yes{background:var(--traffic-good,var(--accent))!important;color:var(--nav)!important;border-color:var(--traffic-good,var(--accent))!important}
- html[data-theme] #macPortabilityDialog .mac-port-no{background:var(--red)!important;color:var(--nav)!important;border-color:var(--red)!important}
+ #macPortabilityDialog .mac-port-options .btn{flex:1;min-height:45px;font-weight:800;transition:background-color .15s ease,border-color .15s ease}
+ html[data-theme] #macPortabilityDialog .mac-port-options .btn{background:transparent!important;color:var(--text)!important;border-color:var(--border)!important}
+ html[data-theme] #macPortabilityDialog .mac-port-options .mac-port-yes:is(:hover,:focus-visible,:active){background:var(--traffic-good,var(--accent))!important;border-color:var(--traffic-good,var(--accent))!important}
+ html[data-theme] #macPortabilityDialog .mac-port-options .mac-port-no:is(:hover,:focus-visible,:active){background:var(--red)!important;border-color:var(--red)!important}
  #macPortabilityDialog .mac-port-close{width:32px;min-height:32px;padding:0}
  .mac-history-portability{display:inline-flex;align-items:center;justify-content:center}
  `;
@@ -54,7 +55,7 @@
  new ResizeObserver(()=>requestAnimationFrame(fitSidebar)).observe(E('mainApp'));
  requestAnimationFrame(fitSidebar);
  const dialog=document.createElement('dialog');dialog.id='macPortabilityDialog';dialog.setAttribute('aria-labelledby','macPortabilityTitle');
-  dialog.innerHTML='<div class="mac-port-heading"><h2 id="macPortabilityTitle">📲 Móvel com Portabilidade?</h2><button type="button" class="btn mac-port-close" aria-label="Fechar">✕</button></div><div class="mac-port-options"><button type="button" class="btn mac-port-yes" data-port-answer="yes">SIM</button><button type="button" class="btn mac-port-no" data-port-answer="no">NÃO</button></div>';
+  dialog.innerHTML='<div class="mac-port-heading"><h2 id="macPortabilityTitle">📲 MÓVEL COM PORTABILIDADE ?</h2><button type="button" class="btn mac-port-close" aria-label="Fechar">✕</button></div><div class="mac-port-options"><button type="button" class="btn mac-port-yes" data-port-answer="yes" aria-label="Sim, com portabilidade">✅</button><button type="button" class="btn mac-port-no" data-port-answer="no" aria-label="Não, sem portabilidade">❌</button></div>';
  document.body.appendChild(dialog);
  let resolveAnswer=null;
  function ask(){return new Promise(resolve=>{resolveAnswer=resolve;dialog.showModal();});}
