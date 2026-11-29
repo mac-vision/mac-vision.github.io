@@ -5,6 +5,20 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#bad80a">
+<style id="mac-first-paint-guard-20261129">
+/* Cores UNI disponíveis desde o primeiro desenho, antes do CSS dos menus. */
+html[data-theme="uni"]{--bg:#e0e0e0;--nav:#292932;--text:#30343c;--border:#d3d7db;--accent:#6f9f00;background-color:var(--bg)}
+html[data-theme="uni"].mac-dark{--bg:#17181c;--nav:#24252c;--text:#f5f6f8}
+html body #mainApp.is-locked{display:none!important}
+html body #authScreen[hidden]{display:none!important}
+body:is(.mac-starting,.mac-cloud-transition) #mainApp,
+body:is(.mac-starting,.mac-cloud-transition) #mainApp *{visibility:hidden!important}
+body:is(.mac-starting,.mac-cloud-transition)::before,
+body:has(#mainApp.is-locked)::before{content:none!important;display:none!important}
+body:is(.mac-starting,.mac-cloud-transition) #macMobileBackdrop{display:none!important}
+body.mac-starting:not(.mac-cloud-transition) #macStartupLoading,
+body.mac-cloud-transition #macCloudTransition{background:var(--bg,#e0e0e0)!important;opacity:1!important}
+</style>
 <title>MAC Vision · Cloud</title>
 <meta name="application-name" content="MAC Vision">
 <meta name="apple-mobile-web-app-title" content="MAC Vision">
