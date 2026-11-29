@@ -1972,7 +1972,7 @@ body.mac-starting:not(.mac-cloud-transition) #macStartupLoading{position:fixed;i
 <div class="topbar"><div><div class="eyebrow" id="profileEyebrow">CARTEIRA EMR - PDS</div><h1 class="heading" id="page-title">Visão Geral</h1><p class="subhead" id="page-description">Acompanha as vendas, a escala e o atendimento num único local.</p></div>
  <div class="top-controls"><select id="storeSelect" aria-label="Loja atual" disabled><option value="">Selecionar loja</option></select><div class="date-share-group"><div class="date-pt-wrap"><input id="globalDateView" type="text" readonly title="Selecionar data no calendário" inputmode="none" placeholder="dd/mm/aaaa" aria-label="Data da análise em dia, mês e ano" maxlength="10" autocomplete="off"><input id="globalDate" type="date" lang="pt-PT" aria-label="Calendário para escolher a data" title="Escolher data"><button type="button" id="openCalendar" class="calendar-open" aria-label="Abrir calendário" title="Abrir calendário"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg></button></div><div id="macShareRow"><button type="button" id="macShareOverview" aria-label="Criar imagem dos resultados e partilhar pelo WhatsApp" title="Partilhar a Visão Geral no WhatsApp">▲</button><button type="button" class="mac-share-ios" id="macShareIOS" title="Partilhar fotografia do Quadro IOS" aria-label="Partilhar imagem do Quadro IOS" hidden>▲</button></div></div><span id="collabDateLabel" class="btn ghost" style="pointer-events:none;white-space:nowrap" hidden></span></div>
 </div>
-<section id="page-collaborator-view" class="page" aria-label="Visão Colaborador"><div class="surface card mac-collaborator-view-card"><div class="section-head"><div class="mac-collaborator-view-heading"><button type="button" class="btn small" id="macCollaboratorViewBack" aria-label="Voltar ao menu anterior" title="Voltar">←</button><h2 id="macMailboxPageTitle">👤 Visão Colaborador</h2></div></div>
+<section id="page-collaborator-view" class="page" aria-label="Visão Colaborador"><div class="surface card mac-collaborator-view-card"><div class="section-head"><div class="mac-collaborator-view-heading"><button type="button" class="btn small" id="macCollaboratorViewBack" aria-label="Voltar ao menu anterior" title="Voltar">←</button><h2 id="macMailboxPageTitle">👤 Visão Colaborador</h2></div><button type="button" class="btn small" id="macAgendaOpen" aria-haspopup="dialog">📅 Agenda</button></div>
 <div id="macMailbox" class="mac-mailbox">
 <aside class="mac-mail-folders" aria-label="Pastas de mensagens">
 <button type="button" class="btn primary" id="macMailNew">＋ Nova mensagem</button>
@@ -15807,6 +15807,56 @@ E('macMailSearch').addEventListener('input',draw);E('macMailRefresh').addEventLi
 const priorGo=go;go=function(...args){const result=priorGo.apply(this,args);if(sync()){draw();void refresh();}else if(compose.open)compose.close();if(connected())void refreshUnread();return result;};
 const priorLogout=logout;logout=async function(...args){const result=await priorLogout.apply(this,args);if(!session){owner='';reset();draw();}return result;};
 window.addEventListener('focus',()=>{if(active())void refresh();void refreshUnread();});document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(active())void refresh();void refreshUnread();}});setInterval(()=>{if(!document.hidden){if(active())void refresh();void refreshUnread();}},10000);const priorProfile=renderSessionPhoto;renderSessionPhoto=function(...args){const result=priorProfile.apply(this,args);sync();drawProfileBadge();return result;};draw();
+})();
+</script>
+<dialog id="macAgendaDialog" aria-labelledby="macAgendaTitle"><div class="mac-agenda-head"><h2 id="macAgendaTitle">📅 Agenda</h2><button type="button" class="btn small" id="macAgendaClose" aria-label="Fechar agenda">✕</button></div><div class="mac-agenda-nav"><button type="button" class="btn small" id="macAgendaPrev" aria-label="Mês anterior">‹</button><strong id="macAgendaMonth"></strong><button type="button" class="btn small" id="macAgendaNext" aria-label="Mês seguinte">›</button><button type="button" class="btn small" id="macAgendaToday">Hoje</button></div><div id="macAgendaGrid"></div><div id="macAgendaDetail" aria-live="polite"></div></dialog>
+<style id="mac-agenda-style">
+#macAgendaDialog{width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:16px;padding:16px;box-sizing:border-box}
+#macAgendaDialog::backdrop{background:#0008;backdrop-filter:blur(5px)}
+#macAgendaDialog .mac-agenda-head,#macAgendaDialog .mac-agenda-nav{display:flex;align-items:center;gap:8px;justify-content:space-between;margin-bottom:12px}
+#macAgendaDialog h2{margin:0}
+#macAgendaMonth{flex:1;text-align:center;text-transform:capitalize}
+#macAgendaGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+#macAgendaGrid .agenda-weekday{text-align:center;font-size:11px;color:var(--muted);padding:4px 0}
+#macAgendaGrid button{min-width:0;min-height:44px;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:8px;cursor:pointer;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:3px;gap:2px}
+#macAgendaGrid button[aria-pressed="true"]{border:2px solid var(--accent)}
+#macAgendaGrid button[aria-current="date"]{font-weight:800;text-decoration:underline}
+#macAgendaGrid button small{font-size:10px;color:var(--muted)}
+#macAgendaDetail{margin-top:12px;padding:12px;background:var(--surface2);border-radius:9px;overflow-wrap:anywhere}
+</style>
+<script id="mac-agenda-code">
+(function(){
+ const E=id=>document.getElementById(id),dialog=E('macAgendaDialog'),grid=E('macAgendaGrid');if(!dialog||!grid)return;
+ let month='',selected='';
+ const pad=n=>String(n).padStart(2,'0');
+ const dateKey=(y,m,d)=>y+'-'+pad(m)+'-'+pad(d);
+ function personalShift(date){
+  if(session?.role!=='colaborador'||typeof macCan!=='function'||!macCan('schedule.view'))return null;
+  const name=norm(session.employee||session.name||'');if(!name)return null;
+  return (state?.schedules||[]).find(s=>s.date===date&&norm(s.employee)===name)||null;
+ }
+ function render(){
+  const [y,m]=month.split('-').map(Number);
+  E('macAgendaMonth').textContent=new Date(y,m-1,1,12).toLocaleDateString('pt-PT',{month:'long',year:'numeric'});
+  grid.replaceChildren();
+  for(const label of ['Seg','Ter','Qua','Qui','Sex','Sáb','Dom']){const el=document.createElement('span');el.className='agenda-weekday';el.textContent=label;grid.append(el);}
+  for(let i=0;i<(new Date(y,m-1,1).getDay()+6)%7;i++)grid.append(document.createElement('span'));
+  for(let d=1;d<=new Date(y,m,0).getDate();d++){
+   const key=dateKey(y,m,d),b=document.createElement('button');b.type='button';b.textContent=d;b.setAttribute('aria-label',key);b.setAttribute('aria-pressed',String(key===selected));if(key===localTodayIso())b.setAttribute('aria-current','date');
+   const shift=personalShift(key);if(shift?.code){const small=document.createElement('small');small.textContent=shift.code;b.append(small);}
+   b.addEventListener('click',()=>{selected=key;render();grid.querySelector('[aria-pressed="true"]')?.focus();});grid.append(b);
+  }
+  const detail=E('macAgendaDetail');detail.replaceChildren();const heading=document.createElement('strong');heading.textContent=new Date(selected+'T12:00:00').toLocaleDateString('pt-PT',{weekday:'long',day:'numeric',month:'long',year:'numeric'});detail.append(heading);
+  const shift=personalShift(selected),p=document.createElement('p');p.className='smalltext muted';
+  if(shift){const hours=state?.codeTimes?.[shift.code]||{};const start=shift.start||hours.start,end=shift.end||hours.end;p.textContent=(offCodes[shift.code]||shift.code||'Horário')+(start&&end?' · '+start+' – '+end:'');}
+  else p.textContent=session?.role==='colaborador'&&typeof macCan==='function'&&macCan('schedule.view')?'Sem horário registado para este dia.':'Consulta do calendário.';detail.append(p);
+ }
+ function today(){selected=localTodayIso();month=selected.slice(0,7);render();}
+ function change(delta){const [y,m]=month.split('-').map(Number),d=new Date(y,m-1+delta,1,12);selected=dateKey(d.getFullYear(),d.getMonth()+1,1);month=selected.slice(0,7);render();}
+ E('macAgendaOpen').addEventListener('click',()=>{if(!session||page!=='collaborator-view')return;today();if(!dialog.open)dialog.showModal();});
+ E('macAgendaClose').addEventListener('click',()=>dialog.close());
+ E('macAgendaPrev').addEventListener('click',()=>change(-1));E('macAgendaNext').addEventListener('click',()=>change(1));E('macAgendaToday').addEventListener('click',today);
+ const priorLogout=logout;logout=async function(...args){if(dialog.open)dialog.close();return priorLogout.apply(this,args);};
 })();
 </script>
 <style id="mac-mail-person-photos">
