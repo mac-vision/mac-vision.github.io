@@ -2697,24 +2697,38 @@ function macMarkUnsaved(){macStateDirty=true;macStateRevision++;macRetryCount=0;
 function macScheduleRetry(shopId,owner){if(macRetryTimer!==null||macRetryCount>=3||!navigator.onLine)return;const delay=[3000,10000,30000][macRetryCount++];macRetryTimer=setTimeout(()=>{macRetryTimer=null;if(session===owner&&currentShopId===shopId&&macStateDirty&&saveTimer===null)void macFlushChangesForExit();},delay);}
 async function persist(){
  if(!currentShopId||!session)return true;
- const shopId=currentShopId,snapshot=structuredClone(state),revision=macStateRevision,owner=session;
+ const shopId=currentShopId,owner=session;
+ macStateDirty=true;macStateRevision++;
  // A escrita seguinte começa apenas depois de a anterior terminar.
  const task=macSaveQueue.catch(()=>false).then(async()=>{
   try{
    const key='store:'+shopId;
    if(session!==owner||currentShopId!==shopId)return false;
+   // Snapshot at execution time, after earlier merges have been incorporated.
+   const snapshot=structuredClone(state),revision=macStateRevision;
    const context=await window.macCloud?.stagePending?.(key,snapshot);
    if(session!==owner||currentShopId!==shopId)return false;
+   window.__macCloudMergedState=null;
    await writeKey(key,snapshot,context);
+   const merged=window.__macCloudMergedState;window.__macCloudMergedState=null;
+   if(session!==owner||currentShopId!==shopId)return false;
+   if(merged){
+    const date=state.selectedDate;
+    try{
+     const updated=macStateRevision===revision?merged:window.macCloud.reconcile(snapshot,state,merged);
+     state=shape(updated);state.selectedDate=date;updateDateView();render();
+    }catch(error){
+     // An edit made during the request conflicts with a concurrent remote change.
+     // Preserve the draft and refuse to claim the latest UI state was saved.
+     await window.macCloud?.stagePending?.(key,state);
+     throw error;
+    }
+   }
    await window.macCloud?.clearPending?.(key,context);
    clearTimeout(macRetryTimer);macRetryTimer=null;macRetryCount=0;
-   if(currentShopId===shopId&&macStateRevision===revision){
-    const merged=window.__macCloudMergedState;window.__macCloudMergedState=null;
-    if(merged){const date=state.selectedDate;state=shape(merged);state.selectedDate=date;updateDateView();render();}
-    macStateDirty=false;
-   }
+   if(macStateRevision===revision)macStateDirty=false;
    signalMacLocalChange('store',shopId);
-   setLocalStatus(true);
+   setLocalStatus(!macStateDirty);
    return true;
   }catch(err){
    if(currentShopId===shopId)macStateDirty=true;
@@ -5720,7 +5734,7 @@ async function macRPC(action,args={}){
 }
 </script>
 <script src="./legacy-github-upload/cloud-config.js"></script>
-<script src="./legacy-github-upload/cloud-bridge.js?v=20261129-independent-cache3"></script>
+<script src="./legacy-github-upload/cloud-bridge.js?v=20261129-independent-cache4"></script>
 <script>
 window.macCloud.loadGate()
  .then(()=>start())
