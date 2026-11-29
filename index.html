@@ -11165,6 +11165,7 @@ window.macRefreshWalletLabel=function(){const el=document.getElementById('profil
   if(!dataStoreSwitching)dataStoreChoice=dataAllValue;
   const result=previousDataConfigView.apply(this,arguments);
   refreshSelect();
+  if(page==='config'&&macGlobalSettingsScope())el('page-description').textContent='Definições centralizadas · Todas as Lojas';
   return result;
  };
  const previousDataSubmenu=showDataSubmenu;
@@ -14362,6 +14363,11 @@ html[data-theme="uni"].mac-dark #mainApp #accessAdminsPanel #macNewAreaManager{b
 #mainApp #configPanelData .mac-data-store-field>#macGlobalDataStore{box-sizing:border-box;width:100%!important;max-width:100%!important;min-width:0;margin:0}
 #mainApp #configPanelData>.surface.card:not(.mac-data-subpage)>.section-head:has(.mac-data-store-field[hidden]){grid-template-columns:minmax(0,1fr)}
 @media(max-width:670px){#mainApp #configPanelData>.surface.card:not(.mac-data-subpage)>.section-head:has(.mac-data-store-field:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(0,42%);gap:10px 8px;margin-bottom:16px}#mainApp #configPanelData .mac-data-store-field>#macGlobalDataStore{font-size:12px;padding:8px 6px}}
+</style>
+<style id="mac-global-settings-topbar-20261129">
+/* Definições são independentes da data e, para perfis autorizados, centralizadas em todas as lojas. */
+#mainApp .main:has(>#page-config.active)>.topbar>.top-controls{display:none!important}
+#mainApp .main:has(>#page-config.active)>.topbar>div:first-child{width:100%!important;max-width:100%;flex:1 1 100%!important}
 </style>
 </body>
 </html>
