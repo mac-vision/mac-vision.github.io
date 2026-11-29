@@ -991,9 +991,9 @@ function motivationScheduled(storeState,user,date){
   return valid(start)&&valid(end)&&String(start)!==String(end);
  });
 }
-let dailyMotivationBusy=false,dailyMotivationChecked='';
+let dailyMotivationBusy=false,dailyMotivationChecked='',dailyWelcomeReady=null;
 async function showDailyMotivation(){
- if(dailyMotivationBusy||signingOut||profile?.role!=='colaborador'||session?.role!=='colaborador'||document.hidden||document.getElementById('macEmployeeWelcome')||document.getElementById('macDailyMotivation'))return;
+ if(dailyMotivationBusy||signingOut||dailyWelcomeReady!==session||profile?.role!=='colaborador'||session?.role!=='colaborador'||document.hidden||document.getElementById('macEmployeeWelcome')||document.getElementById('macDailyMotivation'))return;
  const owner=profile.user_id,person=session,shop=currentShopId,date=motivationDate(),key=owner+'|'+date;
  if(dailyMotivationChecked===key||!motivationScheduled(state,person,date))return;
  dailyMotivationBusy=true;
@@ -1048,8 +1048,10 @@ const dailyStyle=document.createElement('style');dailyStyle.id='mac-daily-motiva
 @media(prefers-reduced-motion:no-preference){#macDailyMotivation[open]{animation:macDailyMotivationEnter .24s ease-out}@keyframes macDailyMotivationEnter{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}}
 `;document.head.append(dailyStyle);
 async function showWelcomeFlow(){
+ const owner=session;dailyWelcomeReady=null;
  try{await showFirstEmployeeWelcome();}catch(e){console.warn('Boas-vindas indisponíveis.',e.message);}
- await showDailyMotivation();
+ if(!owner||session!==owner||signingOut)return;
+ dailyWelcomeReady=owner;await showDailyMotivation();
 }
 window.addEventListener('focus',()=>void showDailyMotivation());
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void showDailyMotivation();});
