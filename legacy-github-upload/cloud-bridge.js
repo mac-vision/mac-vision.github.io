@@ -401,6 +401,7 @@ document.addEventListener('submit',async event=>{
  const targets=[...new Set([...document.querySelectorAll('#macEditUserStoresList input:checked:not(:disabled)')].map(el=>el.value).filter(id=>id&&id!==sourceShopId))];
  if(!targets.length)return;
  event.preventDefault();event.stopImmediatePropagation();
+ if(typeof macEditDailyTargets!=='undefined'&&macEditDailyTargets!==null)return toast('Guarda primeiro os objetivos diários, sem selecionar novas lojas. Depois associa o colaborador às restantes lojas.',true);
  if(cloudAssociationBusy)return;
  const source=shopRegistry.find(st=>st.id===sourceShopId),user=source?.users.find(u=>u.id===userId);
  if(!user||user.role!=='colaborador'||!macCanAdministerStore(sourceShopId)||targets.some(id=>!macCanAdministerStore(id)))return toast('Só podes associar colaboradores às lojas que geres.',true);
