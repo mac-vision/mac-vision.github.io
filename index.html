@@ -1954,7 +1954,7 @@ body.mac-starting:not(.mac-cloud-transition) #macStartupLoading{position:fixed;i
  <div class="metrics commercial-metrics" id="metrics"></div>
  <div class="dash-section-heading traffic-heading"><div class="dash-heading-icon">🎫</div><div><h2>Tráfego</h2><p class="smalltext muted">MOVIIK · entrados, atendidos e qualidade de atendimento</p></div></div>
  <div class="metrics traffic-metrics" id="trafficMetrics"></div>
- <div class="dash-three"><div class="surface card"><div class="section-head"><div><h2>🏆 Ranking de Vendas</h2><p class="smalltext muted">Ponderação total por colaborador</p></div><span class="tag" id="rankLabel">Pontos</span></div><div id="ranking"></div></div><div class="surface card"><div class="section-head"><div><h2>📈 Distribuição de Vendas</h2><p class="smalltext muted">Pontos por família de produto</p></div></div><div id="breakdown" class="chart-col"></div></div><div class="surface card"><div class="section-head"><div><h2>📆 Escala Mensal</h2><p class="smalltext muted" style="margin:5px 0 0">Controlo de horas diárias</p></div><button type="button" class="tag ok" id="macOverviewScheduleButton" data-go="schedule" title="Abrir Escala Mensal" hidden>Escala</button></div><div id="todaySchedule"></div></div></div>
+ <div class="dash-three"><div class="surface card"><div class="section-head"><div><h2>🏆 Ranking de Vendas</h2><p class="smalltext muted">Ponderação total por colaborador</p></div><span class="tag" id="rankLabel">Pontos</span></div><div id="ranking"></div></div><div class="surface card"><div class="section-head"><div><h2>📈 Distribuição de Vendas</h2><p class="smalltext muted">Pontos por família de produto</p></div></div><div id="breakdown" class="chart-col"></div></div><div class="surface card" id="macOverviewScheduleCard"><div class="section-head"><div><h2>📆 Escala Mensal</h2><p class="smalltext muted" style="margin:5px 0 0">Controlo de horas diárias</p></div><button type="button" class="tag ok" id="macOverviewScheduleButton" data-go="schedule" title="Abrir Escala Mensal" hidden>Escala</button></div><div id="todaySchedule"></div></div></div>
  <div class="surface card"><div class="section-head"><div><h2>👨‍💻 Produtividade e Atendimento</h2><p class="smalltext muted">Senhas importadas do MOVIIK e vendas registadas</p></div><button class="btn small" data-go="tickets">Ver senhas</button></div><div class="tablewrap" id="productivityTable"></div></div>
 
 </section>
@@ -7721,6 +7721,7 @@ html[data-theme="uni"] #macCollapseSidebar{background:#34353e!important;color:#f
   oldNavigation();
   el('mainApp')?.classList.toggle('mac-schedule-enabled',canShow('schedule'));
   const overviewSchedule=el('macOverviewScheduleButton');if(overviewSchedule)overviewSchedule.hidden=!canShow('schedule');
+  el('mainApp')?.classList.toggle('mac-overview-admin-no-schedule',permissionProfile()==='administrador');
   el('mainApp')?.classList.toggle('mac-commission-enabled',macCan('commission.view')&&macTargetCollaborator());
   document.querySelectorAll('#nav button[data-go]').forEach(b=>{b.hidden=!canShow(b.dataset.go)});
   const panel=el('configHome')?.querySelector('[data-config-target="vision"]');if(panel)panel.hidden=!isAdmin();
@@ -14442,6 +14443,11 @@ html[data-theme="uni"]:not(.mac-dark) #macPersonalizationBadge{
 <style id="mac-overview-schedule-access-20261129">
 #macOverviewScheduleButton{cursor:pointer;align-self:flex-start}
 #macOverviewScheduleButton[hidden],#mainApp:not(.mac-schedule-enabled) #macOverviewScheduleButton{display:none!important}
+</style>
+<style id="mac-admin-overview-hide-schedule-20261129">
+#mainApp.mac-overview-admin-no-schedule #page-dashboard #macOverviewScheduleCard{display:none!important}
+#mainApp.mac-overview-admin-no-schedule #page-dashboard .dash-three{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+@media(max-width:900px){#mainApp.mac-overview-admin-no-schedule #page-dashboard .dash-three{grid-template-columns:minmax(0,1fr)!important}}
 </style>
 </body>
 </html>
