@@ -6354,15 +6354,21 @@ window.macCloud.loadGate()
   const storeState=await readKey('store:'+store.id);
   return collaboratorAccessInfo(storeState||state,user).allowed;
  }
- let accessTimer=null;
+ let accessTimer=null,accessCheckRunning=false;
  async function enforceCollaboratorSession(){
-  if(!session||session.role!=='colaborador')return;
+  if(accessCheckRunning||!session||session.role!=='colaborador')return;
+  accessCheckRunning=true;
   const originalSession=session;
   const originalShop=currentShopId;
-  const ok=await ensureCollaboratorAllowed(originalSession).catch(()=>false);
-  if(ok||session!==originalSession||currentShopId!==originalShop||session?.role!=='colaborador')return;
-  await logout();
-  showNoPermissionPopup();
+  try{
+   const ok=await ensureCollaboratorAllowed(originalSession).catch(()=>false);
+   if(session!==originalSession||currentShopId!==originalShop||session?.role!=='colaborador')return;
+   if(ok){if($id('mainApp')?.classList.contains('mac-shift-expired')){$id('mainApp').classList.remove('mac-shift-expired');$id('macNoPermissionPopup').hidden=true;}return;}
+   // Lock the interface immediately, including when unsaved data temporarily prevents logout.
+   $id('mainApp')?.classList.add('mac-shift-expired');
+   showNoPermissionPopup();
+   await logout();
+  }finally{accessCheckRunning=false;}
  }
  function startAccessTimer(){
   clearInterval(accessTimer);
@@ -6390,7 +6396,7 @@ window.macCloud.loadGate()
   return out;
  };
  const oldLogout=logout;
- logout=async function(){clearInterval(accessTimer);return oldLogout.apply(this,arguments)};
+ logout=async function(){const out=await oldLogout.apply(this,arguments);if(!session){clearInterval(accessTimer);$id('mainApp')?.classList.remove('mac-shift-expired');}return out;};
  const oldRenderMetrics=renderMetrics;
  renderMetrics=function(){oldRenderMetrics();const total=$id('totalProductionPoints');if(total)total.textContent=fmtPoints(stats().pts);};
  renderSaleSummary=function(){
@@ -14451,6 +14457,9 @@ html[data-theme="uni"]:not(.mac-dark) #macPersonalizationBadge{
 #mainApp.mac-overview-admin-no-schedule #page-dashboard #macOverviewScheduleCard{display:none!important}
 #mainApp.mac-overview-admin-no-schedule #page-dashboard .dash-three{grid-template-columns:repeat(2,minmax(0,1fr))!important}
 @media(max-width:900px){#mainApp.mac-overview-admin-no-schedule #page-dashboard .dash-three{grid-template-columns:minmax(0,1fr)!important}}
+</style>
+<style id="mac-shift-expiry-lock-20261129">
+#mainApp.mac-shift-expired{visibility:hidden!important;pointer-events:none!important}
 </style>
 </body>
 </html>
