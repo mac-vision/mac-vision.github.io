@@ -9848,7 +9848,7 @@ function macRenderManagerStores(){
     }
     const history=el('macChatMessages');
     const current=visibleChatMessages();
-    const historyMarkup=cloudReady ? (!hasChatTab()?'<div class="smalltext muted mac-chat-empty-state">Seleciona 👥 para abrir uma conversa.</div>':current.length?current.map(m=>{
+    const historyMarkup=cloudReady ? (!hasChatTab()?'<div class="smalltext muted mac-chat-empty-state mac-chat-welcome"><div class="mac-chat-welcome-content"><span class="mac-chat-welcome-icon" aria-hidden="true">💬</span><span>Seleciona 👥 para abrir uma conversa.</span></div></div>':current.length?current.map(m=>{
       const name=memberName(m.sender_id),mine=m.sender_id===cloudUser.id,sticker=getSticker(m.body);
       const groupStore=chatGroupMessage(m)&&m.store_id!==chatStoreId()?(shopRegistry.find(s=>s.id===m.store_id)?.name||m.store_id):'';
       const time=new Date(m.created_at).toLocaleString('pt-PT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
@@ -15401,5 +15401,10 @@ html[data-theme] body #productivityTable .tbl td.traffic-bad{color:#ff667e!impor
  const prior=showConfigView;showConfigView=function(view='home'){const result=prior.apply(this,arguments);if(view==='faq'&&isCollaborator()&&!root.hidden){E('macFaqSearch').value='';home();}return result;};
 })();
 </script>
+<style id="mac-chat-welcome-icon">
+#macChatPanel .mac-chat-welcome-content{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:12px;width:100%;min-width:0}
+#macChatPanel .mac-chat-welcome-icon{display:inline-grid;place-items:center;width:58px;height:58px;flex:0 0 58px;border-radius:50%;background:var(--surface2);border:1px solid var(--border);font-size:30px;line-height:1;box-sizing:border-box}
+#macChatPanel .mac-chat-welcome-content>span:last-child{line-height:1.45;overflow-wrap:normal;word-break:normal}
+</style>
 </body>
 </html>
