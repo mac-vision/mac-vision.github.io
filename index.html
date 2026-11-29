@@ -7675,7 +7675,7 @@ html[data-theme="uni"] #macCollapseSidebar{background:#34353e!important;color:#f
  'use strict';
  const el=id=>document.getElementById(id);
  const esc=x=>h(String(x??''));
- const macPages=[['dashboard','◈','Painel / Visão Geral'],['sales','＋','Registo de Vendas'],['history','≡','Histórico de Vendas'],['imports','⇪','Importações MOVIIK'],['tickets','☷','Tráfego'],['ios','▤','Quadro IOS'],['config','⚙','Definições']];
+ const macPages=[['dashboard','◈','Painel / Visão Geral'],['sales','＋','Registo de Vendas'],['history','≡','Histórico de Vendas'],['imports','⇪','Importações MOVIIK'],['tickets','☷','Tráfego'],['ios','▤','Quadro IOS'],['schedule','▦','Escala Mensal'],['config','⚙','Definições']];
  const oldNavigation=refreshNavigation;
  const oldGo=go;
  const oldShowConfig=showConfigView;
@@ -7688,7 +7688,18 @@ html[data-theme="uni"] #macCollapseSidebar{background:#34353e!important;color:#f
  const perms=()=>{state.macPagePermissions??={};return state.macPagePermissions};
  const canShow=(key,role=session?.role,preview=false)=>{
   if(!session)return false;
-  if(key==='schedule')return !preview&&((role==='gestor'&&macSessionProfileLabel()==='Gestor MAC Vision')||(role==='colaborador'&&macCan('schedule.view')));
+  if(key==='schedule'){
+   const rule=perms().schedule?.[role];
+   if(role==='gestor'){
+    if(!preview&&macIsAreaSession())return macSessionProfileLabel()==='Gestor MAC Vision';
+    return typeof rule==='boolean'?rule:false;
+   }
+   if(role==='colaborador'){
+    if(preview)return typeof rule==='boolean'?rule:macIsCommissionScheduleStore(currentStore());
+    return rule!==false&&macCan('schedule.view');
+   }
+   return false;
+  }
   // Administradores mantêm acesso integral; Gestores de Loja seguem a visibilidade configurada.
   if(role==='gestor'){
    if(!preview&&macIsAreaSession())return true;
@@ -13673,7 +13684,7 @@ html[data-theme="uni"].mac-dark #accessStoresPanel #macOpenNewStorePopup {
 })();
 </script>
 <style id="mac-no-schedule-no-commission">
-#mainApp:not(.mac-schedule-enabled) #nav [data-go="schedule"],#mainApp:not(.mac-schedule-enabled) #page-schedule,[data-go="schedule"]:not(#nav [data-go="schedule"]),#iosCollaboratorSchedule,.mac-schedule-access-row,#macShareSchedule,#mainApp:not(.mac-commission-enabled) #page-sales .mac-commission-preview,#mainApp:not(.mac-commission-enabled) #page-history #macHistoryCommissionTotal,#mainApp:not(.mac-commission-enabled) #page-history .mac-sale-hist-money{display:none!important}
+#mainApp:not(.mac-schedule-enabled) #nav [data-go="schedule"],#mainApp:not(.mac-schedule-enabled) #page-schedule,[data-go="schedule"]:not(#nav [data-go="schedule"]),#iosCollaboratorSchedule,#macShareSchedule,#mainApp:not(.mac-commission-enabled) #page-sales .mac-commission-preview,#mainApp:not(.mac-commission-enabled) #page-history #macHistoryCommissionTotal,#mainApp:not(.mac-commission-enabled) #page-history .mac-sale-hist-money{display:none!important}
 #mainApp:not(.mac-commission-enabled) #page-sales .mac-sale-preview-grid{grid-template-columns:minmax(0,1fr)!important}
 #mainApp.mac-commission-enabled #page-schedule .mac-shift-small-actions{display:none!important}
 #page-dashboard .dash-three{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
