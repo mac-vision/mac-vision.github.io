@@ -14640,10 +14640,10 @@ html body #mainApp #page-sales #saleForm :is(#saleEmployee,#saleDate,#saleKind,#
   else{const icon=document.createElement('span');icon.textContent='👥';icon.setAttribute('aria-hidden','true');node.append(icon);}
   const name=document.createElement('span');name.className='mac-history-picker-name';name.textContent=label;node.append(name);
  }
- function close(focus=false){list.hidden=true;trigger.setAttribute('aria-expanded','false');if(focus)trigger.focus();}
+ function close(focus=false){if(!list.hidden)list.hidden=true;trigger.setAttribute('aria-expanded','false');if(focus)trigger.focus();}
  function syncEmployee(){
   if(select.nextElementSibling!==picker)select.after(picker);
-  picker.hidden=select.hidden;trigger.disabled=select.disabled;if(picker.hidden)close();
+  if(picker.hidden!==select.hidden)picker.hidden=select.hidden;if(trigger.disabled!==select.disabled)trigger.disabled=select.disabled;if(picker.hidden)close();
   const options=[...select.options],current=select.selectedOptions[0];
   const sig=JSON.stringify([scopeKey(),select.value,options.map(o=>[o.value,o.textContent,o.value?photo(o.value):''])]);
   if(sig===signature)return;signature=sig;
@@ -14671,7 +14671,7 @@ html body #mainApp #page-sales #saleForm :is(#saleEmployee,#saleDate,#saleKind,#
  window.macHistorySetEmployees=function(rows){
   if(E('macHistoryStoreFilter')?.value!=='__all__')return;
   const selected=select.value;scope=scopeKey();photos=new Map();
-  for(const row of rows){if(!row.employee)continue;const name=String(row.employee);const img=row.historyPhoto||'';if(!photos.has(name)||!photos.get(name))photos.set(name,img);}
+  for(const row of rows){if(!row.employee)continue;const name=String(row.employee);const img=row.historyPhoto||'';if(!photos.has(name))photos.set(name,img);else if(photos.get(name)!==img)photos.set(name,'');}
   const names=[...photos.keys()].sort((a,b)=>a.localeCompare(b,'pt'));
   if(selected&&!names.includes(selected))names.push(selected);
   const desired=['',...names];if(JSON.stringify([...select.options].map(o=>o.value))!==JSON.stringify(desired)){select.replaceChildren(new Option('Todos os colaboradores',''),...names.map(n=>new Option(n,n)));select.value=selected;}
