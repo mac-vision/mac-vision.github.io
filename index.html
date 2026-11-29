@@ -13786,9 +13786,9 @@ html[data-theme="uni"].mac-dark #accessStoresPanel #macOpenNewStorePopup {
  const priorSummary=renderSaleSummary, priorIOS=renderIOS;
  function allSales(rows){
   const date=E('saleDate')?.value||state.selectedDate;
-  const sales=rows.flatMap(({shop,data})=>(data.sales||[]).filter(s=>s.date===date).map(s=>({...s,shopName:shop.name}))).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
+  const sales=rows.flatMap(({shop,data})=>(data.sales||[]).filter(s=>s.date===date).map(s=>({...s,shopName:shop.name,employeePhoto:employeePhotoIn(data,s.employee)||(shop.users||[]).find(u=>norm(u.employee||u.name)===norm(s.employee))?.photo||''}))).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
   E('saleSummary').innerHTML='<div class="metrics" style="grid-template-columns:repeat(2,minmax(0,1fr));margin:5px 0"><div><div class="smalltext muted">Registos no dia · Todas</div><div class="value" style="font-size:29px;font-weight:850">'+sales.length+'</div></div><div><div class="smalltext muted">Pontos no dia</div><div class="value green" style="font-size:29px;font-weight:850">'+h(nf(sales.reduce((n,s)=>n+num(s.points),0)))+'</div></div></div>';
-  E('recentSales').innerHTML=sales.length?sales.map(s=>'<div class="sale-latest-row"><div style="flex:1;min-width:0"><strong>'+h(s.employee)+'</strong><div class="smalltext">'+h(s.shopName)+' · '+h(s.label)+' · '+h(nf(s.qty,0))+'</div><div class="smalltext muted">'+h(saleCreationTime(s)||'')+'</div></div><strong>'+h(nf(s.points))+'</strong></div>').join(''):'<div class="empty">Sem vendas nas lojas autorizadas nesta data.</div>';
+  E('recentSales').innerHTML=sales.length?sales.map(s=>'<div class="sale-latest-row"><div style="flex:1;min-width:0"><strong class="mac-name-avatar">'+avatarFor(s.employee,s.employeePhoto,'small')+'<span>'+h(s.employee)+'</span></strong><div class="smalltext">'+h(s.shopName)+' · '+h(s.label)+' · '+h(nf(s.qty,0))+'</div><div class="smalltext muted">'+h(saleCreationTime(s)||'')+'</div></div><strong>'+h(nf(s.points))+'</strong></div>').join(''):'<div class="empty">Sem vendas nas lojas autorizadas nesta data.</div>';
  }
  function allIOS(rows){
   const original=state,combined={...original,store:'Todas as lojas',sales:[],tickets:[],employees:[],schedules:[]};
