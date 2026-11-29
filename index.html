@@ -6290,7 +6290,7 @@ window.macCloud.loadGate()
  const fmtPoints=value=>nf(Math.round(num(value)*100)/100,2);
  const pointKeys=new Set(['points','fixed','mobile','marks','business']);
  if(!$id('macNoPermissionPopup')){
-  document.body.insertAdjacentHTML('beforeend',`<div id="macNoPermissionPopup" hidden><div class="mac-no-access-card" role="dialog" aria-modal="true" aria-labelledby="macNoAccessTitle"><div id="macNoAccessTitle" class="mac-no-access-title">SEM PERMISSÃO</div><p class="mac-no-access-text">CONTACTA O GESTOR DE LOJA</p><button type="button" id="macNoAccessClose" class="mac-no-access-close">OK</button></div></div>`);
+  document.body.insertAdjacentHTML('beforeend',`<div id="macNoPermissionPopup" hidden><div class="mac-no-access-card" role="dialog" aria-modal="true" aria-labelledby="macNoAccessTitle"><div id="macNoAccessTitle" class="mac-no-access-title">🔒 ACESSO RESTRITO</div><p class="mac-no-access-text">Para obteres autorização de acesso, contacta o teu Gestor de Loja.</p><button type="button" id="macNoAccessClose" class="mac-no-access-close">OK</button></div></div>`);
   $id('macNoAccessClose')?.addEventListener('click',()=>{$id('macNoPermissionPopup').hidden=true;});
  }
  const showNoPermissionPopup=()=>{const pop=$id('macNoPermissionPopup');
@@ -10614,7 +10614,7 @@ dialog::backdrop,
  -webkit-backdrop-filter:blur(13px) saturate(.75)!important;
 }
 #macNoPermissionPopup .mac-no-access-title{text-transform:uppercase!important;font-size:25px!important;letter-spacing:.035em!important;line-height:1.2!important}
-#macNoPermissionPopup .mac-no-access-text{text-transform:uppercase!important;font-size:12px!important;letter-spacing:.11em!important;line-height:1.5!important;font-weight:780!important}
+#macNoPermissionPopup .mac-no-access-text{text-transform:none!important;font-size:15px!important;letter-spacing:normal!important;line-height:1.5!important;font-weight:600!important;hyphens:none;overflow-wrap:normal;word-break:normal}
 /* Faixa de gestão do Chat MAC Vision */
 #macChatPanel .mac-chat-head-actions{display:flex;align-items:center;gap:4px;flex:0 0 auto;min-width:0}
 #macChatPanel .mac-chat-head .mac-chat-head-actions .btn{flex:0 0 30px;width:30px;min-width:30px;height:30px;min-height:30px;padding:2px!important;font-size:13px!important;border-radius:8px}
