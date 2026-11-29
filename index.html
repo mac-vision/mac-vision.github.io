@@ -1972,7 +1972,17 @@ body.mac-starting:not(.mac-cloud-transition) #macStartupLoading{position:fixed;i
 <div class="topbar"><div><div class="eyebrow" id="profileEyebrow">CARTEIRA EMR - PDS</div><h1 class="heading" id="page-title">Visão Geral</h1><p class="subhead" id="page-description">Acompanha as vendas, a escala e o atendimento num único local.</p></div>
  <div class="top-controls"><select id="storeSelect" aria-label="Loja atual" disabled><option value="">Selecionar loja</option></select><div class="date-share-group"><div class="date-pt-wrap"><input id="globalDateView" type="text" readonly title="Selecionar data no calendário" inputmode="none" placeholder="dd/mm/aaaa" aria-label="Data da análise em dia, mês e ano" maxlength="10" autocomplete="off"><input id="globalDate" type="date" lang="pt-PT" aria-label="Calendário para escolher a data" title="Escolher data"><button type="button" id="openCalendar" class="calendar-open" aria-label="Abrir calendário" title="Abrir calendário"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg></button></div><div id="macShareRow"><button type="button" id="macShareOverview" aria-label="Criar imagem dos resultados e partilhar pelo WhatsApp" title="Partilhar a Visão Geral no WhatsApp">▲</button><button type="button" class="mac-share-ios" id="macShareIOS" title="Partilhar fotografia do Quadro IOS" aria-label="Partilhar imagem do Quadro IOS" hidden>▲</button></div></div><span id="collabDateLabel" class="btn ghost" style="pointer-events:none;white-space:nowrap" hidden></span></div>
 </div>
-<section id="page-collaborator-view" class="page" aria-label="Visão Colaborador"><div class="surface card mac-collaborator-view-card"><div class="section-head"><div class="mac-collaborator-view-heading"><button type="button" class="btn small" id="macCollaboratorViewBack" aria-label="Voltar ao menu anterior" title="Voltar">←</button><h2>👤 Visão Colaborador</h2></div></div></div></section>
+<section id="page-collaborator-view" class="page" aria-label="Visão Colaborador"><div class="surface card mac-collaborator-view-card"><div class="section-head"><div class="mac-collaborator-view-heading"><button type="button" class="btn small" id="macCollaboratorViewBack" aria-label="Voltar ao menu anterior" title="Voltar">←</button><h2 id="macMailboxPageTitle">👤 Visão Colaborador</h2></div></div>
+<div id="macMailbox" class="mac-mailbox">
+<aside class="mac-mail-folders" aria-label="Pastas de mensagens">
+<button type="button" class="btn primary" id="macMailNew">＋ Nova mensagem</button>
+<nav id="macMailFolders" aria-label="Pastas"></nav>
+</aside>
+<div class="mac-mail-main">
+<div class="mac-mail-toolbar"><strong id="macMailFolderTitle">Caixa de entrada</strong><input type="search" id="macMailSearch" placeholder="Pesquisar mensagens…" aria-label="Pesquisar mensagens"><button type="button" class="btn small" id="macMailRefresh" aria-label="Atualizar mensagens" title="Atualizar">↻</button></div>
+<p id="macMailStatus" class="smalltext muted" role="status"></p>
+<div class="mac-mail-columns"><div id="macMailList" aria-label="Lista de mensagens"></div><div id="macMailReading" aria-label="Mensagem selecionada"></div></div>
+</div></div></div></section>
 <section id="page-dashboard" class="page active">
  <div class="surface card mac-overview-period-bar"><div class="mac-overview-period-heading"><strong id="displayPeriod" style="font-size:clamp(18px,1.7vw,24px)"><span id="displayPeriodDate">Resultados do dia</span><span id="displayPeriodStore"></span></strong></div><div class="seg" id="periodTabs"><button class="selected" data-period="day">Diário</button><button data-period="month">Mensal</button></div></div>
  <div class="dash-section-heading production-heading"><div class="dash-heading-icon">✦</div><div class="production-heading-copy"><h2>Vendas</h2><p class="smalltext muted">Indicadores comerciais da loja e detalhe por produto</p></div><div class="total-kpi"><span class="mac-total-caption">Total:</span><strong id="totalProductionPoints">0,0</strong></div></div>
@@ -5774,7 +5784,7 @@ async function macRPC(action,args={}){
 }
 </script>
 <script src="./legacy-github-upload/cloud-config.js"></script>
-<script src="./legacy-github-upload/cloud-bridge.js?v=20261129-daily-motivation2"></script>
+<script src="./legacy-github-upload/cloud-bridge.js?v=20261129-mailbox1"></script>
 <script>
 window.macCloud.loadGate()
  .then(()=>start())
@@ -7770,6 +7780,7 @@ html[data-theme="uni"] #macCollapseSidebar{background:#34353e!important;color:#f
  const editableRoles=()=>{const profile=permissionProfile();return profile==='mac'?['administrador','gestor','colaborador']:profile==='administrador'?['gestor','colaborador']:profile==='gestor'?['colaborador']:[];};
  const canShow=(key,role=session?.role,preview=false)=>{
   if(!session)return false;
+  if(key==='collaborator-view')return !preview&&['gestor','colaborador'].includes(session.role);
   const profile=preview?role:role==='gestor'?permissionProfile():role;
   if(profile==='mac')return true;
   const rule=perms()[key]?.[profile];
@@ -15653,11 +15664,12 @@ html[data-theme] body #productivityTable .tbl td.traffic-bad{color:#ff667e!impor
  'use strict';
  const photo=document.getElementById('activeUserPhoto'),back=document.getElementById('macCollaboratorViewBack'),target='collaborator-view';
  if(!photo||!back)return;
- const allowed=()=>!!session&&session.role==='gestor'&&macIsAreaSession()&&macSessionProfileLabel()==='Gestor MAC Vision';
+ const managerView=()=>!!session&&session.role==='gestor'&&macIsAreaSession()&&macSessionProfileLabel()==='Gestor MAC Vision';
+ const allowed=()=>!!session&&['gestor','colaborador'].includes(session.role);
  let previousPage='dashboard',owner=null;
  function sync(){
   if(owner!==session){owner=session;previousPage='dashboard';}
-  if(allowed()){photo.setAttribute('role','button');photo.tabIndex=0;photo.setAttribute('aria-label','Abrir Visão Colaborador');photo.title='Visão Colaborador';}
+  if(allowed()){const title=managerView()?'Visão Colaborador':'Mensagens';photo.setAttribute('role','button');photo.tabIndex=0;photo.setAttribute('aria-label','Abrir '+title);photo.title=title;pages[target][0]=title;document.getElementById('macMailboxPageTitle').textContent=managerView()?'👤 Visão Colaborador':'✉ Mensagens';}
   else{photo.removeAttribute('role');photo.removeAttribute('tabindex');photo.removeAttribute('aria-label');photo.removeAttribute('title');}
  }
  function open(){
@@ -15669,9 +15681,87 @@ html[data-theme] body #productivityTable .tbl td.traffic-bad{color:#ff667e!impor
  photo.addEventListener('click',open);
  photo.addEventListener('keydown',event=>{if(allowed()&&(event.key==='Enter'||event.key===' ')){event.preventDefault();open();}});
  back.addEventListener('click',()=>{if(allowed())go(previousPage===target?'dashboard':previousPage);});
- const priorGo=go;go=function(next){if(next===target&&!allowed())return;const result=priorGo.apply(this,arguments);sync();return result;};
+ const priorGo=go;go=function(next){if(next===target&&!allowed())return;if(next===target)sync();const result=priorGo.apply(this,arguments);sync();return result;};
  const priorProfile=renderSessionPhoto;renderSessionPhoto=function(){const result=priorProfile.apply(this,arguments);sync();return result;};
  sync();
+})();
+</script>
+<style id="mac-mailbox-style">
+#macMailbox{display:grid;grid-template-columns: minmax(155px,220px) minmax(0,1fr);gap:0;min-height:480px;border:1px solid var(--border);border-radius:14px;overflow:hidden;background:var(--surface)}
+#macMailbox .mac-mail-folders{background:var(--surface2);padding:12px 8px;display:flex;flex-direction:column;gap:14px;border-right:1px solid var(--border);min-width:0}
+#macMailNew{margin:0 4px;white-space:normal;min-height:43px}
+#macMailFolders{display:grid;gap:3px}
+#macMailFolders button{width:100%;display:flex;align-items:center;gap:11px;text-align:left;background:transparent;color:var(--text);border:0;border-radius:10px;padding:12px 10px;font-size:14px;font-weight:650;cursor:pointer;min-width:0}
+#macMailFolders button:hover,#macMailFolders button[aria-current="true"]{background:color-mix(in srgb,var(--text) 10%,transparent)}
+#macMailFolders svg{width:22px;height:22px;flex-shrink:0;color:#00a9ef}
+#macMailFolders .mac-mail-count{margin-left:auto;font-size:11px;background:var(--accent);color:#182000;padding:2px 6px;border-radius:12px}
+#macMailbox .mac-mail-main{min-width:0;padding:13px}
+#macMailbox .mac-mail-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#macMailFolderTitle{margin-right:auto;font-size:17px}
+#macMailSearch{min-width:0;max-width:220px;flex:1}
+#macMailStatus{margin:10px 0;min-height:16px}
+#macMailbox .mac-mail-columns{display:grid;grid-template-columns:minmax(155px, .85fr) minmax(0,1.15fr);min-height:360px;border:1px solid var(--border);border-radius:11px;overflow:hidden}
+#macMailList{min-width:0;border-right:1px solid var(--border);max-height:65vh;overflow:auto}
+#macMailList button{width:100%;border:0;border-bottom:1px solid var(--border);background:var(--surface);color:var(--text);display:grid;gap:4px;padding:12px;text-align:left;cursor:pointer;min-width:0}
+#macMailList button:hover,#macMailList button[aria-selected="true"]{background:var(--surface2)}
+#macMailList button[data-unread="true"]{border-left:3px solid #00a9ef}
+#macMailList button strong,#macMailList button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#macMailList button small{color:var(--muted)}
+#macMailReading{padding:16px;min-width:0;overflow-wrap:anywhere;display:flex;flex-direction:column;gap:10px}
+#macMailReading h3{margin:0;font-size:18px}
+#macMailReading .mail-body{white-space:pre-wrap;line-height:1.55}
+#macMailReading .mail-actions{display:flex;flex-wrap:wrap;gap:7px}
+#macMailReading .mail-empty,#macMailList .mail-empty{padding:18px;color:var(--muted);font-size:13px;text-align:center}
+#macMailCompose{width:min(580px,calc(100vw - 24px));max-height:calc(100dvh - 26px);overflow:auto;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:16px;padding:18px}
+#macMailCompose::backdrop{background:#0008;backdrop-filter:blur(5px)}
+#macMailCompose form{display:grid;gap:12px}
+#macMailCompose label{display:grid;gap:5px;font-weight:600}
+#macMailCompose input,#macMailCompose select,#macMailCompose textarea{width:100%;min-width:0;box-sizing:border-box}
+#macMailCompose textarea{min-height:150px;resize:vertical}
+#macMailCompose .mail-compose-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+@media(max-width:850px){#macMailbox{grid-template-columns:1fr;min-height:360px}#macMailbox .mac-mail-folders{border-right:0;border-bottom:1px solid var(--border);gap:7px}#macMailFolders{display:flex;overflow-x:auto;gap:4px}#macMailFolders button{flex:0 0 auto;width:auto;font-size:12px;padding:8px;gap:6px}#macMailFolders svg{width:18px;height:18px}#macMailNew{align-self:flex-start}#macMailbox .mac-mail-columns{grid-template-columns:1fr}#macMailList{border-right:0;border-bottom:1px solid var(--border);max-height:36vh}#macMailReading{padding:12px;min-height:140px}}
+</style>
+<dialog id="macMailCompose" aria-labelledby="macMailComposeTitle"><form id="macMailForm"><h2 id="macMailComposeTitle">Nova mensagem</h2><label>Para<select id="macMailTo"><option value="">Selecionar destinatário</option></select></label><label>Assunto<input id="macMailSubject" maxlength="180"></label><label>Mensagem<textarea id="macMailBody" maxlength="12000"></textarea></label><p id="macMailComposeStatus" role="status" class="smalltext muted"></p><div class="mail-compose-actions"><button type="button" class="btn" id="macMailCancel">Fechar</button><button type="button" class="btn" id="macMailDraft">Guardar rascunho</button><button type="submit" class="btn primary" id="macMailSend">Enviar</button></div></form></dialog>
+<script id="mac-mailbox-code">
+(function(){
+'use strict';
+const E=id=>document.getElementById(id),root=E('macMailbox'),compose=E('macMailCompose');if(!root||!compose)return;
+const folders={inbox:['Caixa de entrada','<path d="M4 4h16l3 9v7H1v-7z"/><path d="M1 13h7l2 3h4l2-3h7"/>'],drafts:['Rascunhos','<path d="M5 2h10l5 5v15H5z"/><path d="M15 2v6h5"/>'],sent:['Enviadas','<path d="M22 2 2 10l8 3 3 9zM22 2 10 13"/>'],junk:['Indesejadas','<path d="M3 5h18l-2 16H5zM2 5V2h20v3M9 10l6 6m0-6-6 6"/>'],trash:['Lixo','<path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>']};
+let owner='',folder='inbox',rows=[],contacts=[],selected=null,draftId=null,loading=false,sending=false,epoch=0;
+const identity=()=>String(window.macCloud?.profile?.user_id||'')+'|'+String(session?.id||'');
+const active=()=>!!session&&page==='collaborator-view'&&!!window.macCloud?.session;
+const node=(tag,text,cls)=>{const el=document.createElement(tag);if(text!=null)el.textContent=text;if(cls)el.className=cls;return el;};
+const status=t=>E('macMailStatus').textContent=t;
+const api=(action,args={})=>{if(!window.macCloud?.mail)throw Error('Caixa de mensagens Cloud indisponível.');return window.macCloud.mail(action,args);};
+function reset(){epoch++;rows=[];contacts=[];selected=null;draftId=null;loading=false;sending=false;folder='inbox';E('macMailSearch').value='';E('macMailForm').reset();if(compose.open)compose.close();status('');}
+function sync(){const id=identity();if(id!==owner){owner=id;reset();}return active();}
+function drawFolders(){const nav=E('macMailFolders');nav.replaceChildren();for(const [id,[label,path]] of Object.entries(folders)){const b=node('button');b.type='button';b.dataset.folder=id;b.setAttribute('aria-current',String(folder===id));b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+path+'</svg>';b.append(node('span',label));const n=id==='inbox'?rows.filter(r=>r.folder===id&&!r.is_read).length:0;if(n)b.append(node('span',String(n),'mac-mail-count'));nav.append(b);}}
+function button(text,action){const b=node('button',text,'btn small');b.type='button';b.addEventListener('click',action);return b;}
+function format(t){const d=new Date(t);return Number.isFinite(d.getTime())?d.toLocaleString('pt-PT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Lisbon'}):'';}
+function drawReading(){const host=E('macMailReading');host.replaceChildren();const r=rows.find(x=>x.id===selected&&x.folder===folder);if(!r){host.append(node('p','Seleciona uma mensagem para a ler.','mail-empty'));return;}
+host.append(node('h3',r.subject||'(Sem assunto)'),node('div','De: '+r.sender_name,'smalltext muted'),node('div','Para: '+(r.recipient_name||'—')+' · '+format(r.updated_at),'smalltext muted'),node('div',r.body,'mail-body'));
+const actions=node('div',null,'mail-actions');
+if(folder==='drafts')actions.append(button('Editar rascunho',()=>openCompose(r)));
+if(folder==='inbox'){actions.append(button('Responder',()=>openCompose(null,r)),button('Indesejada',()=>move('junk',r.id)));}
+if(folder==='junk'||folder==='trash')actions.append(button('Restaurar',()=>move('restore',r.id)));
+if(folder==='trash')actions.append(button('Eliminar definitivamente',()=>{if(confirm('Eliminar esta mensagem da tua caixa?'))void move('delete',r.id);}));
+else actions.append(button('Mover para o lixo',()=>move('trash',r.id)));
+host.append(actions);}
+function draw(){drawFolders();E('macMailFolderTitle').textContent=folders[folder][0];const list=E('macMailList'),q=E('macMailSearch').value.trim().toLocaleLowerCase('pt-PT');list.replaceChildren();const visible=rows.filter(r=>r.folder===folder&&[r.subject,r.sender_name,r.recipient_name,r.body].join(' ').toLocaleLowerCase('pt-PT').includes(q));
+for(const r of visible){const b=node('button');b.type='button';b.dataset.id=r.id;b.dataset.unread=String(folder==='inbox'&&!r.is_read);b.setAttribute('aria-selected',String(selected===r.id));b.append(node('strong',r.subject||'(Sem assunto)'),node('span',folder==='sent'||folder==='drafts'?'Para: '+(r.recipient_name||'—'):r.sender_name),node('small',format(r.updated_at)));list.append(b);}
+if(!visible.length)list.append(node('p',q?'Nenhuma mensagem encontrada.':'Não existem mensagens nesta pasta.','mail-empty'));drawReading();}
+async function refresh(){if(!sync()||loading)return;const version=epoch;loading=true;try{const result=await api('list');if(version!==epoch||!active()||identity()!==owner)return;rows=Array.isArray(result?.messages)?result.messages:[];contacts=Array.isArray(result?.contacts)?result.contacts:[];status('');draw();}catch(e){if(version===epoch)status(e.message||'Não foi possível carregar mensagens.');}finally{if(version===epoch)loading=false;}}
+async function move(action,id){const version=epoch;try{await api(action,{id});if(version!==epoch||identity()!==owner)return;if(action!=='read')selected=null;await refresh();}catch(e){if(version===epoch)status(e.message);}}
+function openCompose(draft=null,reply=null){if(!active()||sending)return;draftId=draft?.id||null;const to=E('macMailTo');to.replaceChildren(new Option('Selecionar destinatário',''));for(const c of contacts)to.add(new Option(c.name,c.id));to.value=draft?.recipient_id||reply?.sender_id||'';E('macMailSubject').value=draft?.subject||(reply?'RE: '+reply.subject:'');E('macMailBody').value=draft?.body||'';E('macMailComposeStatus').textContent='';if(!compose.open)compose.showModal();}
+async function submit(action){if(sending||!active())return;const args={id:draftId,to:E('macMailTo').value,subject:E('macMailSubject').value,body:E('macMailBody').value},version=epoch;
+if(action==='send'&&(!args.to||!args.subject.trim()||!args.body.trim())){E('macMailComposeStatus').textContent='Preenche destinatário, assunto e mensagem.';return;}
+sending=true;for(const b of compose.querySelectorAll('button'))b.disabled=true;try{await api(action,args);if(version!==epoch||identity()!==owner)return;compose.close();draftId=null;folder=action==='send'?'sent':'drafts';selected=null;await refresh();status(action==='send'?'Mensagem enviada.':'Rascunho guardado.');}catch(e){if(version===epoch)E('macMailComposeStatus').textContent=e.message;}finally{if(version===epoch){sending=false;for(const b of compose.querySelectorAll('button'))b.disabled=false;}}}
+E('macMailFolders').addEventListener('click',e=>{const b=e.target.closest('[data-folder]');if(!b)return;folder=b.dataset.folder;selected=null;draw();});
+E('macMailList').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(!b)return;selected=b.dataset.id;const r=rows.find(x=>x.id===selected);draw();if(r?.folder==='drafts')openCompose(r);else if(r?.folder==='inbox'&&!r.is_read)void move('read',r.id);});
+E('macMailSearch').addEventListener('input',draw);E('macMailRefresh').addEventListener('click',refresh);E('macMailNew').addEventListener('click',()=>openCompose());E('macMailCancel').addEventListener('click',()=>compose.close());E('macMailDraft').addEventListener('click',()=>void submit('draft'));E('macMailForm').addEventListener('submit',e=>{e.preventDefault();void submit('send');});
+const priorGo=go;go=function(...args){const result=priorGo.apply(this,args);if(sync()){draw();void refresh();}else if(compose.open)compose.close();return result;};
+const priorLogout=logout;logout=async function(...args){const result=await priorLogout.apply(this,args);if(!session){owner='';reset();draw();}return result;};
+window.addEventListener('focus',()=>{if(active())void refresh();});setInterval(()=>{if(active()&&!document.hidden)void refresh();},20000);draw();
 })();
 </script>
 </body>
