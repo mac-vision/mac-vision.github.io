@@ -13286,7 +13286,7 @@ html[data-theme="uni"].mac-dark #accessStoresPanel #macOpenNewStorePopup {
   }
   for(const icon of document.querySelectorAll('#page-imports .upload-icon,#page-daily .upload-icon'))icon.textContent='▲';
   for(const b of document.querySelectorAll('#page-tickets .filter-row button[data-go="imports"]'))b.textContent='▲';
-  const text=E('macNightShiftToggle')?.closest('label')?.querySelector('span');if(text)text.remove();
+  // Preserve the Night Shift switch track; it is the visible part of the permission toggle.
   E('macMoviikPendingImportsPanel')?.remove();
   E('macWeightsShareBtn')?.remove(); // Um ficheiro atualiza diretamente todas as lojas autorizadas.
   const note=E('configPanelWeights')?.querySelector('.mac-weights-head p');if(note)note.textContent='Seleciona uma loja ou «Todos» para importar com ▲, ou usa ✏️ para escolher várias lojas. O catálogo é aplicado apenas aos destinos selecionados.';
