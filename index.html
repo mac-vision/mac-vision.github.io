@@ -5784,7 +5784,7 @@ async function macRPC(action,args={}){
 }
 </script>
 <script src="./legacy-github-upload/cloud-config.js"></script>
-<script src="./legacy-github-upload/cloud-bridge.js?v=20261129-mailbox1"></script>
+<script src="./legacy-github-upload/cloud-bridge.js?v=20261129-mailbox2"></script>
 <script>
 window.macCloud.loadGate()
  .then(()=>start())
@@ -15727,15 +15727,33 @@ html[data-theme] body #productivityTable .tbl td.traffic-bad{color:#ff667e!impor
 'use strict';
 const E=id=>document.getElementById(id),root=E('macMailbox'),compose=E('macMailCompose');if(!root||!compose)return;
 const folders={inbox:['Caixa de entrada','<path d="M4 4h16l3 9v7H1v-7z"/><path d="M1 13h7l2 3h4l2-3h7"/>'],drafts:['Rascunhos','<path d="M5 2h10l5 5v15H5z"/><path d="M15 2v6h5"/>'],sent:['Enviadas','<path d="M22 2 2 10l8 3 3 9zM22 2 10 13"/>'],junk:['Indesejadas','<path d="M3 5h18l-2 16H5zM2 5V2h20v3M9 10l6 6m0-6-6 6"/>'],trash:['Lixo','<path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>']};
-let owner='',folder='inbox',rows=[],contacts=[],selected=null,draftId=null,loading=false,sending=false,epoch=0;
+let owner='',folder='inbox',rows=[],contacts=[],selected=null,draftId=null,loading=false,sending=false,epoch=0,unreadCount=0,countSequence=0;
 const identity=()=>String(window.macCloud?.profile?.user_id||'')+'|'+String(session?.id||'');
-const active=()=>!!session&&page==='collaborator-view'&&!!window.macCloud?.session;
+const connected=()=>!!session&&!!window.macCloud?.session&&!!window.macCloud?.profile?.user_id;
+const active=()=>connected()&&page==='collaborator-view';
 const node=(tag,text,cls)=>{const el=document.createElement(tag);if(text!=null)el.textContent=text;if(cls)el.className=cls;return el;};
 const status=t=>E('macMailStatus').textContent=t;
 const api=(action,args={})=>{if(!window.macCloud?.mail)throw Error('Caixa de mensagens Cloud indisponível.');return window.macCloud.mail(action,args);};
-function reset(){epoch++;rows=[];contacts=[];selected=null;draftId=null;loading=false;sending=false;folder='inbox';E('macMailSearch').value='';E('macMailForm').reset();if(compose.open)compose.close();status('');}
+function reset(){epoch++;countSequence++;unreadCount=0;drawProfileBadge();rows=[];contacts=[];selected=null;draftId=null;loading=false;sending=false;folder='inbox';E('macMailSearch').value='';E('macMailForm').reset();if(compose.open)compose.close();status('');}
 function sync(){const id=identity();if(id!==owner){owner=id;reset();}return active();}
-function drawFolders(){const nav=E('macMailFolders');nav.replaceChildren();for(const [id,[label,path]] of Object.entries(folders)){const b=node('button');b.type='button';b.dataset.folder=id;b.setAttribute('aria-current',String(folder===id));b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+path+'</svg>';b.append(node('span',label));const n=id==='inbox'?rows.filter(r=>r.folder===id&&!r.is_read).length:0;if(n)b.append(node('span',String(n),'mac-mail-count'));nav.append(b);}}
+function drawProfileBadge(){
+ const photo=E('activeUserPhoto');if(!photo)return;
+ if(unreadCount>0&&connected()){
+  photo.dataset.mailUnread=unreadCount>99?'99+':String(unreadCount);
+  photo.setAttribute('aria-description',unreadCount+' '+(unreadCount===1?'mensagem por ler':'mensagens por ler'));
+ }else{delete photo.dataset.mailUnread;photo.removeAttribute('aria-description');}
+}
+async function refreshUnread(){
+ sync();if(!connected()){unreadCount=0;drawProfileBadge();return;}
+ if(typeof window.macCloud.mailUnread!=='function')return;
+ const version=epoch,request=++countSequence;
+ try{const count=await window.macCloud.mailUnread();
+  if(version!==epoch||request!==countSequence||identity()!==owner||!connected())return;
+  if(!Number.isInteger(count)||count<0)return;
+  unreadCount=count;drawProfileBadge();if(active())drawFolders();
+ }catch(error){console.debug('Contador de mensagens indisponível:',error.message);}
+}
+function drawFolders(){const nav=E('macMailFolders');nav.replaceChildren();for(const [id,[label,path]] of Object.entries(folders)){const b=node('button');b.type='button';b.dataset.folder=id;b.setAttribute('aria-current',String(folder===id));b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+path+'</svg>';b.append(node('span',label));const n=id==='inbox'?unreadCount:0;b.dataset.unread=String(n>0);if(n)b.append(node('span',String(n),'mac-mail-count'));nav.append(b);}}
 function button(text,action){const b=node('button',text,'btn small');b.type='button';b.addEventListener('click',action);return b;}
 function format(t){const d=new Date(t);return Number.isFinite(d.getTime())?d.toLocaleString('pt-PT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Lisbon'}):'';}
 function drawReading(){const host=E('macMailReading');host.replaceChildren();const r=rows.find(x=>x.id===selected&&x.folder===folder);if(!r){host.append(node('p','Seleciona uma mensagem para a ler.','mail-empty'));return;}
@@ -15751,7 +15769,7 @@ function draw(){drawFolders();E('macMailFolderTitle').textContent=folders[folder
 for(const r of visible){const b=node('button');b.type='button';b.dataset.id=r.id;b.dataset.unread=String(folder==='inbox'&&!r.is_read);b.setAttribute('aria-selected',String(selected===r.id));b.append(node('strong',r.subject||'(Sem assunto)'),node('span',folder==='sent'||folder==='drafts'?'Para: '+(r.recipient_name||'—'):r.sender_name),node('small',format(r.updated_at)));list.append(b);}
 if(!visible.length)list.append(node('p',q?'Nenhuma mensagem encontrada.':'Não existem mensagens nesta pasta.','mail-empty'));drawReading();}
 async function refresh(){if(!sync()||loading)return;const version=epoch;loading=true;try{const result=await api('list');if(version!==epoch||!active()||identity()!==owner)return;rows=Array.isArray(result?.messages)?result.messages:[];contacts=Array.isArray(result?.contacts)?result.contacts:[];status('');draw();}catch(e){if(version===epoch)status(e.message||'Não foi possível carregar mensagens.');}finally{if(version===epoch)loading=false;}}
-async function move(action,id){const version=epoch;try{await api(action,{id});if(version!==epoch||identity()!==owner)return;if(action!=='read')selected=null;await refresh();}catch(e){if(version===epoch)status(e.message);}}
+async function move(action,id){const version=epoch;try{await api(action,{id});if(version!==epoch||identity()!==owner)return;if(action!=='read')selected=null;else {const r=rows.find(x=>x.id===id);if(r)r.is_read=true;draw();}await Promise.all([refresh(),refreshUnread()]);}catch(e){if(version===epoch)status(e.message);}}
 function openCompose(draft=null,reply=null){if(!active()||sending)return;draftId=draft?.id||null;const to=E('macMailTo');to.replaceChildren(new Option('Selecionar destinatário',''));for(const c of contacts)to.add(new Option(c.name,c.id));to.value=draft?.recipient_id||reply?.sender_id||'';E('macMailSubject').value=draft?.subject||(reply?'RE: '+reply.subject:'');E('macMailBody').value=draft?.body||'';E('macMailComposeStatus').textContent='';if(!compose.open)compose.showModal();}
 async function submit(action){if(sending||!active())return;const args={id:draftId,to:E('macMailTo').value,subject:E('macMailSubject').value,body:E('macMailBody').value},version=epoch;
 if(action==='send'&&(!args.to||!args.subject.trim()||!args.body.trim())){E('macMailComposeStatus').textContent='Preenche destinatário, assunto e mensagem.';return;}
@@ -15759,10 +15777,18 @@ sending=true;for(const b of compose.querySelectorAll('button'))b.disabled=true;t
 E('macMailFolders').addEventListener('click',e=>{const b=e.target.closest('[data-folder]');if(!b)return;folder=b.dataset.folder;selected=null;draw();});
 E('macMailList').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(!b)return;selected=b.dataset.id;const r=rows.find(x=>x.id===selected);draw();if(r?.folder==='drafts')openCompose(r);else if(r?.folder==='inbox'&&!r.is_read)void move('read',r.id);});
 E('macMailSearch').addEventListener('input',draw);E('macMailRefresh').addEventListener('click',refresh);E('macMailNew').addEventListener('click',()=>openCompose());E('macMailCancel').addEventListener('click',()=>compose.close());E('macMailDraft').addEventListener('click',()=>void submit('draft'));E('macMailForm').addEventListener('submit',e=>{e.preventDefault();void submit('send');});
-const priorGo=go;go=function(...args){const result=priorGo.apply(this,args);if(sync()){draw();void refresh();}else if(compose.open)compose.close();return result;};
+const priorGo=go;go=function(...args){const result=priorGo.apply(this,args);if(sync()){draw();void refresh();}else if(compose.open)compose.close();if(connected())void refreshUnread();return result;};
 const priorLogout=logout;logout=async function(...args){const result=await priorLogout.apply(this,args);if(!session){owner='';reset();draw();}return result;};
-window.addEventListener('focus',()=>{if(active())void refresh();});setInterval(()=>{if(active()&&!document.hidden)void refresh();},20000);draw();
+window.addEventListener('focus',()=>{if(active())void refresh();void refreshUnread();});document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(active())void refresh();void refreshUnread();}});setInterval(()=>{if(!document.hidden){if(active())void refresh();void refreshUnread();}},10000);const priorProfile=renderSessionPhoto;renderSessionPhoto=function(...args){const result=priorProfile.apply(this,args);sync();drawProfileBadge();return result;};draw();
 })();
 </script>
+<style id="mac-mail-unread-red">
+#macMailFolders .mac-mail-count{background:#dc2626!important;color:#fff!important;font-weight:800}
+#macMailFolders button[data-folder="inbox"][data-unread="true"] svg{color:#ef4444!important}
+#macMailList button[data-unread="true"]{border-left-color:#dc2626!important}
+#sessionInfo #activeUserPhoto{position:relative;overflow:visible!important}
+#sessionInfo #activeUserPhoto[data-mail-unread] .employee-avatar{outline:2px solid #ef4444!important;outline-offset:1px}
+#sessionInfo #activeUserPhoto[data-mail-unread]::after{content:attr(data-mail-unread);position:absolute;top:-3px;right:-5px;min-width:16px;height:16px;box-sizing:border-box;padding:0 3px;border:1px solid var(--surface);border-radius:999px;background:#dc2626;color:white;font-size:10px;font-weight:800;line-height:14px;text-align:center;z-index:3;pointer-events:none}
+</style>
 </body>
 </html>
