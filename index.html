@@ -6306,7 +6306,8 @@ window.macCloud.loadGate()
   if(user?.role!=='colaborador')return {allowed:false,message:'Perfil sem permissão.'};
   // Só a gestão autenticada pode alterar a preferência; colaboradores nunca editam.
   // Quando desligada, a escala deixa de ser obrigatória até nova ativação.
-  return {allowed:true,securityDisabled:true};
+  if(!storeState||!Array.isArray(storeState.schedules))return {allowed:false,message:'Não foi possível validar a escala da loja.'};
+  if(storeState.macRequireScheduledShift===false)return {allowed:true,securityDisabled:true};
   const normalize=name=>String(name??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/gi,'').toUpperCase();
   const person=normalize(user?.employee||user?.name);
   if(!person)return {allowed:false,message:'Não foi possível identificar o colaborador na escala.'};
@@ -6333,9 +6334,10 @@ window.macCloud.loadGate()
    const [y,m,d]=row.date.split('-').map(Number);
    const start=new Date(y,m-1,d,startClock[0],startClock[1]);
    const end=new Date(y,m-1,d,endClock[0],endClock[1]);
-   if(end<=start)end.setDate(end.getDate()+1);
+   if(end.getTime()===start.getTime())continue;
+   if(end<start)end.setDate(end.getDate()+1);
    const allowedFrom=new Date(start.getTime()-15*60*1000);
-   const allowedUntil=new Date(end.getTime()+16*60*1000); // inclui todo o minuto de saída +15
+   const allowedUntil=end; // termina exatamente à hora de saída
    if(when>=allowedFrom&&when<allowedUntil)return {allowed:true,code,entry:allowedFrom,end:allowedUntil};
    if(when<allowedFrom&&(!next||allowedFrom<next))next=allowedFrom;
   }
@@ -6348,8 +6350,9 @@ window.macCloud.loadGate()
   if(user?.role!=='colaborador')return true;
   const store=currentStore()||shopRegistry.find(s=>s.id===currentShopId);
   if(!store)return false;
-  const storeState=await dataForStore(store.id);
-  return collaboratorAccessInfo(storeState,user).allowed;
+  // Ler a escala e a opção de segurança atuais, mesmo no Registo de Vendas.
+  const storeState=await readKey('store:'+store.id);
+  return collaboratorAccessInfo(storeState||state,user).allowed;
  }
  let accessTimer=null;
  async function enforceCollaboratorSession(){
@@ -8737,7 +8740,7 @@ function macConfirmDeleteSale(sale){
  $m('macVisionPermissions')?.addEventListener('change',async e=>{
   const input=e.target.closest('#macRequireScheduledShift');
   if(!input)return;
-  if(!session||session.role!=='gestor'){input.checked=!!state.macRequireScheduledShift;return;}
+  if(!session||session.role!=='gestor'||!macCan('settings.manage')){input.checked=state.macRequireScheduledShift!==false;return;}
   if(macGlobalSettingsScope()){
    const checked=input.checked,owner=session;
    if(macGlobalSettingBusy){input.checked=state.macRequireScheduledShift!==false;return;}
