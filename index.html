@@ -2023,7 +2023,7 @@ body.mac-starting:not(.mac-cloud-transition) #macStartupLoading{position:fixed;i
  </div>
  <div class="config-subview" id="configPanelAppearance" hidden>
  <div class="surface card" style="margin-bottom:16px" id="appearanceSettings">
-   <div class="section-head"><div><div class="mac-settings-title-row"><button type="button" class="btn ghost mac-settings-back-arrow" data-config-back aria-label="Voltar às Definições" title="Voltar às Definições">←</button><h2>🎨 Aparência e Temas</h2></div></div><span class="tag warn">PERSONALIZAÇÃO</span></div>
+   <div class="section-head"><div><div class="mac-settings-title-row"><button type="button" class="btn ghost mac-settings-back-arrow" data-config-back aria-label="Voltar às Definições" title="Voltar às Definições">←</button><h2>🎨 Aparência e Temas</h2></div></div><span class="tag warn" id="macPersonalizationBadge">PERSONALIZAÇÃO</span></div>
    <div id="macAppearanceHome" class="config-menu-grid">
     <button type="button" class="config-menu-tile" data-appearance-target="display"><span class="config-menu-icon">🖥️</span><span><strong>Display</strong><small>Tamanho da página por utilizador</small></span><span class="config-chevron">›</span></button>
     <button type="button" class="config-menu-tile" data-appearance-target="themes"><span class="config-menu-icon">🎨</span><span><strong>Temas</strong><small>UNI, RC e Dark Mode</small></span><span class="config-chevron">›</span></button>
@@ -14410,6 +14410,21 @@ html[data-theme="uni"].mac-dark #mainApp #accessAdminsPanel #macNewAreaManager{b
 #macAppearanceDisplay .mac-night-shift-title{grid-column:1/-1;grid-row:1}
 #macAppearanceDisplay #macNightShiftIntensity{grid-column:1;grid-row:2}
 #macAppearanceDisplay .mac-night-shift-setting .mac-night-shift-permission{grid-column:2;grid-row:2}
+}
+</style>
+<style id="mac-personalization-badge-match-20261129">
+/* Same amber badge as the Gestor MAC Vision role label in UNI light mode. */
+html[data-theme="uni"]:not(.mac-dark) #macPersonalizationBadge{
+ background:#fff4df!important;
+ border:1px solid #f2d298!important;
+ color:#a36409!important;
+}
+#appearanceSettings > .section-head > #macPersonalizationBadge{
+ border-radius:8px;
+ padding:4px 8px;
+ font-size:11px;
+ font-weight:760;
+ white-space:nowrap;
 }
 </style>
 </body>
