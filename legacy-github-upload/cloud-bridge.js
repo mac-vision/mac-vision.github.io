@@ -196,6 +196,78 @@ const versions=new Map(),bases=new Map(),salesReadCache=new Map();
 const encode=s=>encodeURIComponent(String(s));
 const clone=v=>v===undefined||typeof v==='symbol'?v:structuredClone(v);
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+// Cache persistente de documentos autorizados, cifrada por sessão/separador.
+const cacheSessionKey='mac-vision-cache-v1';
+const cacheMaxAge=8*60*60*1000;
+let cacheDbPromise=null,cacheScopeMemory=null;
+function cacheScope(owner){
+ if(!owner||!globalThis.crypto?.subtle||!window.indexedDB)return null;
+ try{
+  if(cacheScopeMemory?.owner===owner)return cacheScopeMemory;
+  const previous=JSON.parse(sessionStorage.getItem(cacheSessionKey)||'null');
+  if(previous?.owner===owner&&previous.id&&previous.secret){cacheScopeMemory=previous;return previous;}
+  const bytes=crypto.getRandomValues(new Uint8Array(32));
+  const next={owner,id:crypto.randomUUID(),secret:btoa(String.fromCharCode(...bytes))};
+  sessionStorage.setItem(cacheSessionKey,JSON.stringify(next));cacheScopeMemory=next;
+  return next;
+ }catch{return null;}
+}
+function openStoreCache(){
+ if(cacheDbPromise)return cacheDbPromise;
+ cacheDbPromise=new Promise((resolve,reject)=>{
+  const req=indexedDB.open('mac-vision-authorized-cache-v1',1);
+  req.onupgradeneeded=()=>{const store=req.result.createObjectStore('docs',{keyPath:'id'});store.createIndex('expires','expires');store.createIndex('scope','scope');};
+  req.onerror=()=>reject(req.error);req.onblocked=()=>reject(Error('Cache indisponível.'));
+  req.onsuccess=()=>{
+   const db=req.result;db.onversionchange=()=>{db.close();cacheDbPromise=null;};
+   try{const tx=db.transaction('docs','readwrite');const cursor=tx.objectStore('docs').index('expires').openCursor(IDBKeyRange.upperBound(Date.now()));cursor.onsuccess=()=>{const c=cursor.result;if(c){c.delete();c.continue();}};}catch{}
+   resolve(db);
+  };
+ }).catch(e=>{cacheDbPromise=null;throw e;});
+ return cacheDbPromise;
+}
+async function cacheTransaction(mode,action){
+ const db=await openStoreCache();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction('docs',mode),store=tx.objectStore('docs');let req;
+  try{req=action(store);}catch(e){reject(e);return;}
+  tx.oncomplete=()=>resolve(req?.result);tx.onabort=()=>reject(tx.error||Error('Cache interrompida.'));tx.onerror=()=>reject(tx.error);
+ });
+}
+async function cacheCrypto(scope){
+ return crypto.subtle.importKey('raw',Uint8Array.from(atob(scope.secret),c=>c.charCodeAt(0)),{name:'AES-GCM'},false,['encrypt','decrypt']);
+}
+function cacheAad(scope,key,revision){return new TextEncoder().encode(JSON.stringify([scope.id,scope.owner,key,revision]));}
+async function readStoreCache(key,revision,owner){
+ const scope=cacheScope(owner);if(!scope)return undefined;
+ try{
+  const row=await cacheTransaction('readonly',store=>store.get(scope.id+'|'+key));
+  if(!row||row.revision!==revision||row.expires<Date.now()||profile?.user_id!==owner||cacheScopeMemory?.id!==scope.id)return undefined;
+  const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:row.iv,additionalData:cacheAad(scope,key,revision)},await cacheCrypto(scope),row.cipher);
+  if(profile?.user_id!==owner||cacheScopeMemory?.id!==scope.id)return undefined;
+  return JSON.parse(new TextDecoder().decode(clear));
+ }catch{return undefined;}
+}
+async function writeStoreCache(key,row){
+ if(!/^store:[^:]+$/.test(String(key))||!row?.data||!Number.isSafeInteger(Number(row.revision)))return;
+ const owner=profile?.user_id,scope=cacheScope(owner);if(!scope)return;
+ try{
+  const revision=Number(row.revision),iv=crypto.getRandomValues(new Uint8Array(12));
+  const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:cacheAad(scope,key,revision)},await cacheCrypto(scope),new TextEncoder().encode(JSON.stringify(row.data)));
+  if(profile?.user_id!==owner||cacheScopeMemory?.id!==scope.id)return;
+  const id=scope.id+'|'+key;
+  await cacheTransaction('readwrite',store=>{
+   const req=store.get(id);req.onsuccess=()=>{if(profile?.user_id===owner&&cacheScopeMemory?.id===scope.id&&(!req.result||req.result.revision<=revision))store.put({id,scope:scope.id,revision,iv,cipher,expires:Date.now()+cacheMaxAge});};
+   return req;
+  });
+ }catch{/* Cache opcional: a gravação Cloud continua a ser a confirmação. */}
+}
+function clearStoreCache(){
+ let scope=cacheScopeMemory;cacheScopeMemory=null;
+ try{scope=scope||JSON.parse(sessionStorage.getItem(cacheSessionKey)||'null');sessionStorage.removeItem(cacheSessionKey);}catch{}
+ if(!scope?.id)return;
+ void cacheTransaction('readwrite',store=>{const cursor=store.index('scope').openCursor(IDBKeyRange.only(scope.id));cursor.onsuccess=()=>{const c=cursor.result;if(c){c.delete();c.continue();}};return cursor;}).catch(()=>{});
+}
 function shared(key){return key===registryKey||/^store:[^:]+$/.test(String(key));}
 function hasConfig(){return /^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(endpoint)&&String(cfg.publishableKey||'').startsWith('sb_publishable_');}
 function errorFrom(body,status){return Object.assign(new Error(body?.message||body?.msg||body?.error_description||body?.error||`Erro do servidor (${status}).`),{status,code:body?.code});}
@@ -266,7 +338,7 @@ function gate(){
 }
 function status(text){const x=document.getElementById('macCloudError');if(x)x.textContent=text||'';lastCloudError=text||'';}
 function sessionGet(){try{return JSON.parse(sessionStorage.getItem(AUTH_CACHE)||'null')}catch{return null}}
-function sessionSave(t){if(!t){versions.clear();bases.clear();salesReadCache.clear();}tokens=t;try{if(t)sessionStorage.setItem(AUTH_CACHE,JSON.stringify(t));else {sessionStorage.removeItem(AUTH_CACHE);sessionStorage.removeItem(NAV_CACHE)}}catch{}}
+function sessionSave(t){if(!t){clearStoreCache();versions.clear();bases.clear();salesReadCache.clear();}tokens=t;try{if(t)sessionStorage.setItem(AUTH_CACHE,JSON.stringify(t));else {sessionStorage.removeItem(AUTH_CACHE);sessionStorage.removeItem(NAV_CACHE)}}catch{}}
 async function raw(path,options={}){
  const headers={'apikey':cfg.publishableKey,...options.headers};
  const r=await fetch(endpoint+path,{...options,headers});
@@ -294,7 +366,7 @@ async function authRequest(path,options={},isRetry=false){
 }
 function setBase(key,row){
  if(!row){versions.set(key,0);bases.set(key,undefined);return undefined;}
- versions.set(key,Number(row.revision)||1);bases.set(key,clone(row.data));return clone(row.data);
+ versions.set(key,Number(row.revision)||1);bases.set(key,clone(row.data));void writeStoreCache(key,row);return clone(row.data);
 }
 // Read shared branding from the authorized directory without altering registry revision state.
 async function readBrand(){
@@ -328,10 +400,15 @@ async function get(key){
   bases.set(key,clone(reg));return reg;
  }
  const owner=profile?.user_id;
- if(owner&&versions.get(key)>0&&bases.has(key)){
+ if(owner&&(versions.has(key)||cacheScope(owner))){
   const meta=await authRequest('/rest/v1/mac_vision_docs?key=eq.'+encode(key)+'&select=revision&limit=1');
   if(profile?.user_id!==owner)throw Error('A sessão mudou.');
-  if(meta[0]&&Number(meta[0].revision)===versions.get(key))return clone(bases.get(key));
+  if(!meta[0])return setBase(key,undefined);
+  const revision=Number(meta[0].revision);
+  if(revision===versions.get(key)&&bases.has(key))return clone(bases.get(key));
+  const cached=await readStoreCache(key,revision,owner);
+  if(profile?.user_id!==owner)throw Error('A sessão mudou.');
+  if(cached!==undefined){versions.set(key,revision);bases.set(key,clone(cached));return cached;}
  }
  const rows=await authRequest('/rest/v1/mac_vision_docs?key=eq.'+encode(key)+'&select=data,revision&limit=1');
  if(profile?.user_id!==owner)throw Error('A sessão mudou.');
@@ -862,7 +939,7 @@ async function factoryReset(confirmation){
  if(profile?.role!=='admin')throw Error('Apenas um administrador pode repor a aplicação.');
  const result=await authRequest('/functions/v1/mac-vision-factory-reset',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirmation})});
  if(!result?.reset)throw Error('A reposição da Cloud não foi confirmada.');
- versions.clear();bases.clear();salesReadCache.clear();access=[];selectedCloudShop='';if(profile)profile={...profile,app_user_id:null};return result;
+ clearStoreCache();versions.clear();bases.clear();salesReadCache.clear();access=[];selectedCloudShop='';if(profile)profile={...profile,app_user_id:null};return result;
 }
 async function signOut(){
  beginTransition('A terminar sessão…');
