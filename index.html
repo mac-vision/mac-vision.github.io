@@ -15024,7 +15024,9 @@ html body #macEmployeeWelcome .welcome-mark:has(.employee-avatar){
 #page-imports #macImportMoviikTag{margin-left:auto!important;flex:0 0 auto!important;align-self:center!important}
 #page-ios #macIosStoreTargetsBtn[hidden]{display:none!important}
 #page-ios #macIosStoreTargetsBtn:not([hidden]){display:inline-flex!important;align-items:center;justify-content:center;min-width:36px;min-height:36px}
-#page-imports .section-head:has(#importCount){flex-wrap:wrap}
+#page-imports .section-head:has(#importCount){flex-wrap:wrap;justify-content:space-between}
+/* Keep the global store scope; hide the duplicate selector inside import history. */
+#page-imports #macImportsStoreFilter{display:none!important}
 html body #trafficDetail .traffic-good,html body #ticketsByEmployee .tbl td.traffic-good,html body #productivityTable .tbl td.traffic-good{color:#387b13!important;font-weight:800}
 html body #trafficDetail .traffic-bad,html body #ticketsByEmployee .tbl td.traffic-bad,html body #productivityTable .tbl td.traffic-bad{color:#bf243b!important;font-weight:800}
 html.mac-dark body #trafficDetail .traffic-good,html.mac-dark body #ticketsByEmployee .tbl td.traffic-good,html.mac-dark body #productivityTable .tbl td.traffic-good{color:#25d68e!important}
