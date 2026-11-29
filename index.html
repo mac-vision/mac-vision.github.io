@@ -2232,8 +2232,7 @@ body.mac-starting:not(.mac-cloud-transition) #macStartupLoading{position:fixed;i
  </div>
  <div id="macSharedCommissionStatus" class="mac-shared-commission-status" aria-live="polite"></div><div id="weightsGrid"></div></div></div>
  <div class="config-subview" id="configPanelData" hidden>
-  <div class="surface card"><div class="section-head"><div><div class="mac-settings-title-row"><button type="button" class="btn ghost mac-settings-back-arrow" data-config-back aria-label="Voltar às Definições" title="Voltar às Definições">←</button><h2>🗂️ Gestão de Dados</h2></div><p class="muted smalltext">As operações de dados por loja mantêm o respetivo âmbito.</p></div>
-   <div class="field mac-data-store-field" hidden><select id="macGlobalDataStore" aria-label="Selecionar loja" title="Selecionar loja"><option value="__rc_all_data_stores__">Todas as Lojas</option></select></div></div>
+  <div class="surface card"><div class="section-head"><div><div class="mac-settings-title-row"><button type="button" class="btn ghost mac-settings-back-arrow" data-config-back aria-label="Voltar às Definições" title="Voltar às Definições">←</button><h2>🗂️ Gestão de Dados</h2></div><p class="muted smalltext" id="macDataScopeDescription">Gestão centralizada dos dados de todas as lojas autorizadas.</p></div></div>
    <div id="dataMenuHome" class="data-menu-grid">
      <button type="button" class="config-menu-tile" data-data-target="backup"><span class="config-menu-icon">📦</span><span><strong>Cópias de Segurança</strong><small>Guardar e restaurar dados; exportar CSV</small></span><span class="config-chevron">›</span></button>
      <button type="button" class="config-menu-tile" data-data-target="audit"><span class="config-menu-icon">📋</span><span><strong>Log de Acesso</strong><small>Consultar e exportar a atividade registada</small></span><span class="config-chevron">›</span></button>
@@ -7798,18 +7797,19 @@ html[data-theme="uni"] #macCollapseSidebar{background:#34353e!important;color:#f
   }).catch(error=>console.warn('Não foi possível guardar o log local:',error));
   auditQueue.set(shopId,next);
  }
+ async function macDataAuditEntries(){const shops=(macGlobalSettingsScope()?accessibleManagerStores().filter(st=>macCanAdministerStore(st.id)&&macCan('data.export',st.id)):[currentStore()]).filter(Boolean);const rows=await Promise.all(shops.map(async st=>{await (auditQueue.get(st.id)||Promise.resolve());return ((await readKey(auditKey(st.id)))||[]).map(r=>({...r,store:st.name}));}));return rows.flat().sort((a,b)=>new Date(a.when)-new Date(b.when));}
  let auditRequest=0;
  async function renderAudit(){const target=el('macAuditTable');if(!target||!currentShopId||!isAdmin())return;
   const req=++auditRequest,shopId=currentShopId;
-  try{await (auditQueue.get(shopId)||Promise.resolve());const entries=(await readKey(auditKey(shopId)))||[];
+  try{const entries=await macDataAuditEntries();
    if(req!==auditRequest||shopId!==currentShopId)return;
    const search=(el('macAuditSearch')?.value||'').toLocaleLowerCase('pt-PT').trim();
    const filtered=entries.filter(r=>[r.user,r.role,r.action,r.detail,r.store].join(' ').toLocaleLowerCase('pt-PT').includes(search));
    el('macAuditCount').textContent=`${filtered.length} de ${entries.length} eventos`;
-   target.innerHTML=filtered.length?`<table class="tbl mac-audit-table"><thead><tr><th>Utilizador</th><th>Perfil</th><th>Data/Hora</th><th>Ação</th><th>Detalhe</th></tr></thead><tbody>${filtered.slice(-500).reverse().map(r=>{
+   target.innerHTML=filtered.length?`<table class="tbl mac-audit-table"><thead><tr><th>Utilizador</th><th>Perfil</th><th>Loja</th><th>Data/Hora</th><th>Ação</th><th>Detalhe</th></tr></thead><tbody>${filtered.slice(-500).reverse().map(r=>{
     const account=shopRegistry.flatMap(st=>st.users||[]).find(u=>norm(u.name)===norm(r.user));
     const portrait=avatarFor(r.user,account?.photo||'','small');
-    return `<tr><td class="mac-audit-user">${portrait}<span>${esc(r.user)}</span></td><td>${esc(r.role)}</td><td>${esc(auditTime(r.when))}</td><td>${esc(r.action)}</td><td class="mac-audit-detail">${esc(r.detail)}</td></tr>`;
+    return `<tr><td class="mac-audit-user">${portrait}<span>${esc(r.user)}</span></td><td>${esc(r.role)}</td><td>${esc(r.store)}</td><td>${esc(auditTime(r.when))}</td><td>${esc(r.action)}</td><td class="mac-audit-detail">${esc(r.detail)}</td></tr>`;
    }).join('')}</tbody></table>`:'<div class="empty">Ainda não há eventos registados para este filtro.</div>';
    if(filtered.length>500)target.insertAdjacentHTML('beforeend',`<p class="smalltext muted">A mostrar os 500 eventos mais recentes. A exportação inclui todos.</p>`);
   }catch(error){target.textContent='Não foi possível consultar o log local: '+error.message}
@@ -7818,8 +7818,8 @@ html[data-theme="uni"] #macCollapseSidebar{background:#34353e!important;color:#f
  el('macAuditSearch')?.addEventListener('input',()=>renderAudit());
  el('macAuditExport')?.addEventListener('click',async()=>{
   if(!isAdmin())return;
-  const shopId=currentShopId;await (auditQueue.get(shopId)||Promise.resolve());
-  const entries=(await readKey(auditKey(shopId)))||[];
+  const shopId=macGlobalSettingsScope()?'Todas_as_Lojas':currentShopId;
+  const entries=await macDataAuditEntries();
   const csvCell=s=>'"'+String(s??'').replaceAll('"','""')+'"';
   const rows=[['Data/Hora','Utilizador','Perfil','Loja','Página','Ação','Detalhe'],...entries.map(r=>[auditTime(r.when),r.user,r.role,r.store,r.page,r.action,r.detail])];
   downloadFile('RC_Retalho_Centro_Log_Acesso_'+shopId+'_'+new Date().toISOString().slice(0,10)+'.csv','\ufeff'+rows.map(r=>r.map(csvCell).join(';')).join('\r\n'),'text/csv;charset=utf-8');audit('Exportação','Log de Acesso CSV');
@@ -11170,9 +11170,6 @@ window.macRefreshWalletLabel=function(){const el=document.getElementById('profil
  };
  const previousDataSubmenu=showDataSubmenu;
  showDataSubmenu=function(tab='home'){
-  if(tab!=='home'&&macGlobalSettingsScope()&&(dataStoreChoice===dataAllValue||dataStoreSwitching||dataStoreChoice!==currentShopId)){
-   toast('Seleciona uma loja para realizar esta operação.',true);return;
-  }
   return previousDataSubmenu.apply(this,arguments);
  };
  el('macGlobalDataStore')?.addEventListener('change',async e=>{
@@ -14353,21 +14350,55 @@ html[data-theme="uni"].mac-dark #mainApp #accessAdminsPanel #macNewAreaManager{b
 
 
 </style>
-<style id="mac-data-header-store-20261129">
-#mainApp #configPanelData>.surface.card:not(.mac-data-subpage)>.section-head{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,340px);align-items:center;gap:12px 20px;margin-bottom:20px}
-#mainApp #configPanelData>.surface.card:not(.mac-data-subpage)>.section-head>div:first-child{display:contents}
-#mainApp #configPanelData>.surface.card:not(.mac-data-subpage)>.section-head .mac-settings-title-row{grid-column:1;grid-row:1;min-width:0}
-#mainApp #configPanelData>.surface.card:not(.mac-data-subpage)>.section-head>div:first-child>p{grid-column:1/-1;grid-row:2;margin:0}
-#mainApp #configPanelData .mac-data-store-field:not([hidden]){display:flex;grid-column:2;grid-row:1;justify-self:end;width:100%;min-width:0;margin:0}
-#mainApp #configPanelData .mac-data-store-field[hidden]{display:none!important}
-#mainApp #configPanelData .mac-data-store-field>#macGlobalDataStore{box-sizing:border-box;width:100%!important;max-width:100%!important;min-width:0;margin:0}
-#mainApp #configPanelData>.surface.card:not(.mac-data-subpage)>.section-head:has(.mac-data-store-field[hidden]){grid-template-columns:minmax(0,1fr)}
-@media(max-width:670px){#mainApp #configPanelData>.surface.card:not(.mac-data-subpage)>.section-head:has(.mac-data-store-field:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(0,42%);gap:10px 8px;margin-bottom:16px}#mainApp #configPanelData .mac-data-store-field>#macGlobalDataStore{font-size:12px;padding:8px 6px}}
-</style>
+
 <style id="mac-global-settings-topbar-20261129">
 /* Definições são independentes da data e, para perfis autorizados, centralizadas em todas as lojas. */
 #mainApp .main:has(>#page-config.active)>.topbar>.top-controls{display:none!important}
 #mainApp .main:has(>#page-config.active)>.topbar>div:first-child{width:100%!important;max-width:100%;flex:1 1 100%!important}
 </style>
+<script id="mac-data-all-stores-20261129">
+(function(){
+ const root=document.getElementById('configPanelData');if(!root)return;
+ const E=id=>document.getElementById(id);
+ const global=()=>macGlobalSettingsScope();
+ const shops=()=>accessibleManagerStores().filter(st=>macCanAdministerStore(st.id)&&macCan('data.export',st.id));
+ const date=()=>new Date().toISOString().slice(0,10);
+ let busy=false;
+ function sync(){
+  const p=E('macDataScopeDescription');if(p)p.textContent=global()?'Gestão centralizada dos dados de todas as lojas autorizadas.':'As operações de dados mantêm o âmbito da loja ativa.';
+  const hint=E('dataPanelDelete')?.querySelector('p.hint');if(hint&&global())hint.textContent='As ações por categoria abrangem todas as lojas autorizadas. A eliminação exige confirmação. Faz primeiro uma cópia de segurança.';
+ }
+ const oldView=showConfigView;showConfigView=function(){const out=oldView.apply(this,arguments);if(arguments[0]==='data')sync();return out;};
+ async function run(task){if(busy)return toast('Já existe uma operação de dados em curso.',true);busy=true;try{await task()}catch(err){toast(err.message,true)}finally{busy=false}}
+ async function readAll(){const owner=session,list=shops();if(!global()||!list.length)throw Error('Não existem lojas autorizadas.');const data=[];for(const st of list){if(session!==owner||!global()||!macCan('data.export',st.id))throw Error('Sessão ou autorização alterada.');data.push({id:st.id,name:st.name,data:structuredClone(await dataForStore(st.id))});}return data;}
+ async function apply(entries){const owner=session,active=currentShopId;const done=[],failed=[];if(!await macFlushChangesForExit())throw Error('Existem alterações por guardar.');
+  for(const entry of entries){try{if(session!==owner||!global()||currentShopId!==active||!macCan('settings.manage',entry.id))throw Error('Sessão ou autorização alterada.');
+   const next=entry.data;if(entry.id===active){state=next;macMarkUnsaved();if(!await persist())throw Error('Não foi possível guardar.');}else{await writeKey('store:'+entry.id,next);signalMacLocalChange('store',entry.id);}
+   done.push(entry.name);
+  }catch(err){failed.push(entry.name+': '+err.message)}}
+  if(session===owner){render();renderAccess();}if(failed.length)throw Error('Concluído em '+done.length+'/'+entries.length+' lojas. Falhas: '+failed.join('; '));return done.length;
+ }
+ root.addEventListener('click',event=>{
+  if(!global())return;
+  const btn=event.target.closest('button');if(!btn)return;
+  const csv={exportSalesBtn:'sales',exportTicketsBtn:'tickets',exportScheduleBtn:'schedules'}[btn.id];
+  if(btn.id==='backupBtn'||csv){event.preventDefault();event.stopImmediatePropagation();void run(async()=>{const entries=await readAll();if(btn.id==='backupBtn'){downloadFile('MAC_Vision_Todas_as_Lojas_Backup_'+date()+'.json',JSON.stringify({format:'mac-vision-multistore-v1',backupDate:new Date().toISOString(),stores:entries},null,2),'application/json;charset=utf-8');toast('Backup de '+entries.length+' lojas guardado.');}else{const rows=entries.flatMap(st=>(st.data[csv]||[]).map(r=>({...r,Loja:st.name})));downloadFile('MAC_Vision_'+csv+'_Todas_as_Lojas_'+date()+'.csv',makeCSV(rows),'text/csv;charset=utf-8');}});return;}
+  const scope=btn.dataset.deleteScope;
+  if(['sales','moviik','users'].includes(scope)||btn.id==='macClearChatFiles'){
+   event.preventDefault();event.stopImmediatePropagation();
+   if(scope==='users'||btn.id==='macClearChatFiles'){toast('A eliminação global de colaboradores e chat requer validação adicional na Cloud. Nenhum dado foi apagado.',true);return;}
+   void run(async()=>{const list=shops();const label=scope==='sales'?'vendas':'senhas MOVIIK e histórico de importação MOVIIK';if(!list.length)throw Error('Não existem lojas autorizadas.');if(!confirm('Eliminar '+label+' de TODAS AS '+list.length+' lojas autorizadas? Esta ação não pode ser anulada.'))return;if(prompt('Para confirmar, escreve ELIMINAR TODAS AS LOJAS:')!=='ELIMINAR TODAS AS LOJAS')return;
+    const entries=await readAll();for(const st of entries){if(scope==='sales')st.data.sales=[];else{st.data.tickets=[];st.data.imports=(st.data.imports||[]).filter(i=>!/MOVIIK/i.test(i.type||''));}}
+    if(entries.map(x=>x.id).join('|')!==list.map(x=>x.id).join('|'))throw Error('A lista de lojas mudou. Operação cancelada.');const count=await apply(entries);toast('Dados eliminados em '+count+' lojas.');
+   });
+  }
+ },true);
+ root.addEventListener('change',event=>{
+  if(!global()||event.target.id!=='fileBackup')return;
+  event.stopImmediatePropagation();const input=event.target,file=input.files?.[0];input.value='';if(!file)return;
+  void run(async()=>{const data=JSON.parse(await file.text());if(data.format!=='mac-vision-multistore-v1'||!Array.isArray(data.stores)||!data.stores.length)throw Error('Seleciona um backup de Todas as Lojas criado nesta versão.');const list=shops(),ids=new Set();const entries=data.stores.map(st=>{const target=list.find(x=>x.id===st.id&&norm(x.name)===norm(st.name));if(!target||ids.has(st.id)||!st.data||norm(st.data.store)!==norm(target.name)||!Array.isArray(st.data.sales)||!Array.isArray(st.data.tickets)||!Array.isArray(st.data.employees))throw Error('Backup inválido ou loja não autorizada. Nenhum dado foi alterado.');ids.add(st.id);return {id:target.id,name:target.name,data:shape(st.data)};});if(!confirm('Restaurar os dados de '+entries.length+' lojas, substituindo os dados atuais?'))return;if(prompt('Para confirmar, escreve RESTAURAR:')!=='RESTAURAR')return;const count=await apply(entries);toast('Backup restaurado em '+count+' lojas.');});
+ },true);
+})();
+</script>
 </body>
 </html>
