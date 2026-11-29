@@ -15023,10 +15023,13 @@ html body #macEmployeeWelcome .welcome-mark:has(.employee-avatar){
 #page-imports .section-head:has(#importCount){flex-wrap:wrap;justify-content:space-between}
 /* Keep the global store scope; hide the duplicate selector inside import history. */
 #page-imports #macImportsStoreFilter{display:none!important}
-html body #trafficDetail .traffic-good,html body #ticketsByEmployee .tbl td.traffic-good,html body #productivityTable .tbl td.traffic-good{color:#387b13!important;font-weight:800}
-html body #trafficDetail .traffic-bad,html body #ticketsByEmployee .tbl td.traffic-bad,html body #productivityTable .tbl td.traffic-bad{color:#bf243b!important;font-weight:800}
-html.mac-dark body #trafficDetail .traffic-good,html.mac-dark body #ticketsByEmployee .tbl td.traffic-good,html.mac-dark body #productivityTable .tbl td.traffic-good{color:#25d68e!important}
-html.mac-dark body #trafficDetail .traffic-bad,html.mac-dark body #ticketsByEmployee .tbl td.traffic-bad,html.mac-dark body #productivityTable .tbl td.traffic-bad{color:#ff667e!important}
+/* Same reference colours in light and dark themes; stronger than earlier theme-specific selectors. */
+html[data-theme] body #trafficDetail strong.traffic-good,
+html[data-theme] body #ticketsByEmployee .tbl td.traffic-good,
+html[data-theme] body #productivityTable .tbl td.traffic-good{color:#21ce83!important;font-weight:800}
+html[data-theme] body #trafficDetail strong.traffic-bad,
+html[data-theme] body #ticketsByEmployee .tbl td.traffic-bad,
+html[data-theme] body #productivityTable .tbl td.traffic-bad{color:#ff667e!important;font-weight:800}
 </style>
 </body>
 </html>
