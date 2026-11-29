@@ -15025,6 +15025,44 @@ html[data-theme] body #productivityTable .tbl td.traffic-bad{color:#ff667e!impor
 #configPanelFAQ #macFaqNext{margin-left:auto}
 @media(max-width:600px){#configPanelFAQ .mac-faq-intro .btn{width:100%}#configPanelFAQ .mac-faq-actions .btn{flex:1 1 auto}#configPanelFAQ .mac-faq-demo{padding:12px}}
 </style>
+<dialog id="macFaqTour" aria-label="Visita guiada do MAC Vision">
+ <div id="macFaqTourSpot" hidden aria-hidden="true"></div>
+ <div id="macFaqTourCard" class="mac-faq-tour-card">
+  <div class="mac-faq-tour-head"><strong id="macFaqTourTitle"></strong><button type="button" class="btn small" id="macFaqTourClose" aria-label="Sair da visita guiada">✕</button></div>
+  <div class="mac-faq-tour-meta"><small id="macFaqTourCount" class="muted"></small><progress id="macFaqTourProgress" max="1" value="1" aria-label="Progresso da visita"></progress></div>
+  <h3 id="macFaqTourHeading"></h3><p id="macFaqTourBody"></p><div id="macFaqTourPath"></div>
+  <div id="macFaqTourPreview" hidden></div><p id="macFaqTourAdvice" class="smalltext muted"></p>
+  <div class="mac-faq-tour-controls"><button type="button" id="macFaqTourPrev" class="btn ghost small">← Anterior</button><button type="button" id="macFaqTourNext" class="btn primary">Seguinte →</button></div>
+  <button type="button" id="macFaqTourRead" class="btn ghost small">Voltar ao tutorial escrito</button>
+ </div>
+</dialog>
+<style id="mac-faq-tour-style">
+#macFaqTour{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;overflow:hidden!important;background:transparent!important;color:var(--text)!important;box-shadow:none!important;transform:none!important;zoom:1!important}
+#macFaqTour:not([open]){display:none!important}
+#macFaqTour::backdrop{background:transparent!important;backdrop-filter:none!important}
+#macFaqTourSpot{position:absolute;box-sizing:border-box;border:3px solid #b6dc29;border-radius:12px;box-shadow:0 0 0 200vmax rgba(0,0,0,.62),0 0 0 5px rgba(183,220,41,.25);pointer-events:none;transition:left .2s ease,top .2s ease,width .2s ease,height .2s ease;animation:macFaqSpotPulse 1.8s ease-in-out infinite}
+#macFaqTourSpot[hidden]{display:none!important}
+#macFaqTour:has(#macFaqTourSpot[hidden]){background:rgba(0,0,0,.58)!important}
+#macFaqTourCard{position:absolute;box-sizing:border-box;max-height:calc(100% - 24px);overflow:auto;overscroll-behavior:contain;padding:16px;border:1px solid var(--border);border-radius:16px;background:var(--surface,#fff)!important;color:var(--text,#1c281a)!important;box-shadow:0 12px 42px #0006;transition:top .2s ease,left .2s ease;display:grid;gap:10px}
+#macFaqTourCard.mac-faq-tour-enter{animation:macFaqTourEnter .28s ease both}
+#macFaqTourCard h3,#macFaqTourCard p{margin:0;line-height:1.45;overflow-wrap:break-word;word-break:normal;hyphens:none}
+#macFaqTourCard h3{font-size:19px}
+#macFaqTourCard p{font-size:14px}
+#macFaqTour .mac-faq-tour-head,#macFaqTour .mac-faq-tour-controls{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#macFaqTour .mac-faq-tour-head strong{font-size:14px}
+#macFaqTour .mac-faq-tour-meta{display:grid;gap:5px}
+#macFaqTour progress{width:100%;height:7px;accent-color:var(--accent)}
+#macFaqTourPath{background:var(--surface2);border:1px solid var(--border);border-radius:9px;padding:10px;font-size:12px;font-weight:750;line-height:1.4}
+#macFaqTourPreview[hidden]{display:none!important}
+#macFaqTourPreview{border:1px dashed var(--border);border-radius:9px;padding:9px}
+#macFaqTour .mac-faq-tour-demo{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+#macFaqTour .mac-faq-tour-demo-item{background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:7px;font-size:12px;animation:macFaqTourEnter .3s ease both;animation-delay:calc(var(--demo-order)*100ms)}
+#macFaqTourRead{justify-self:center}
+@keyframes macFaqTourEnter{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@keyframes macFaqSpotPulse{50%{border-color:#e4ff70}}
+@media(max-width:600px){#macFaqTourCard{padding:12px;gap:8px}#macFaqTourCard h3{font-size:17px}#macFaqTourCard p{font-size:13px}}
+@media(prefers-reduced-motion:reduce){#macFaqTour *,#macFaqTourCard{animation:none!important;transition:none!important}}
+</style>
 <script id="mac-faq-employee-guide">
 (function(){
  'use strict';
@@ -15130,11 +15168,11 @@ html[data-theme] body #productivityTable .tbl td.traffic-bad{color:#ff667e!impor
   const fq=E('macFaqQuestions');fq.replaceChildren();faqs.filter(x=>list.some(l=>l.id===x[2])&&normText(x[0]+' '+x[1]).includes(q)).forEach(x=>{const d=node('details');d.append(node('summary','',x[0]),node('p','smalltext muted',x[1]));fq.append(d);});
   if(!fq.children.length)fq.append(node('p','smalltext muted','Sem perguntas para esta pesquisa.'));
  }
- function showLesson(id){const x=available().find(l=>l.id===id);if(!x)return;active=x;index=0;answered=false;E('macFaqHome').hidden=true;E('macFaqLesson').hidden=false;renderStep();}
+ function showLesson(id){const x=available().find(l=>l.id===id);if(!x)return;active=x;index=0;answered=false;E('macFaqHome').hidden=true;E('macFaqLesson').hidden=false;renderStep();startGuided();}
  function renderStep(){
   if(!active||!allowed(active)){home();return;}
   const total=active.steps.length+1,quiz=index===active.steps.length;E('macFaqStepCount').textContent='Passo '+(index+1)+' de '+total;E('macFaqStepProgress').max=total;E('macFaqStepProgress').value=index+1;E('macFaqLessonTitle').textContent=active.icon+' '+active.title;
-  const host=E('macFaqStep');host.replaceChildren();E('macFaqPrev').disabled=index===0;E('macFaqNext').disabled=quiz&&!answered;E('macFaqNext').textContent=quiz?'Concluir ✓':'Seguinte →';E('macFaqOpenMenu').hidden=!active.menu||active.menu==='install'||active.menu==='commission'||quiz;
+  const host=E('macFaqStep');host.replaceChildren();E('macFaqPrev').disabled=index===0;E('macFaqNext').disabled=quiz&&!answered;E('macFaqNext').textContent=quiz?'Concluir ✓':'Seguinte →';E('macFaqOpenMenu').hidden=quiz;E('macFaqOpenMenu').textContent='▶ Visita guiada';
   if(!quiz){
    const [title,body,path,tip]=active.steps[index];host.append(node('h3','',title),node('p','',body));const demo=node('div','mac-faq-demo');demo.append(node('small','muted','EXEMPLO DE NAVEGAÇÃO'),node('strong','mac-faq-path',path));host.append(demo);const hint=node('div','mac-faq-tip');hint.append(node('strong','','💡 Dica'),node('p','smalltext',tip));host.append(hint);
   }else{
@@ -15149,7 +15187,135 @@ html[data-theme] body #productivityTable .tbl td.traffic-bad{color:#ff667e!impor
  E('macFaqPrev').addEventListener('click',()=>{if(index>0){index--;answered=false;renderStep();}});
  E('macFaqNext').addEventListener('click',()=>{if(!active||!allowed(active))return;if(index<active.steps.length){index++;answered=false;renderStep();return;}if(!answered)return;done.add(active.id);save();toast('Tutorial concluído!');home();});
  E('macFaqReset').addEventListener('click',()=>{if(!isCollaborator())return;done.clear();save();home();});
- E('macFaqOpenMenu').addEventListener('click',()=>{if(!active||!allowed(active))return;const menu=active.menu;if(menu==='chat'){E('macChatBubble')?.click();return;}if(menu==='appearance'||menu==='language'){showConfigView(menu);return;}if(nav(menu)&&!nav(menu).hidden)go(menu);});
+ E('macFaqOpenMenu').addEventListener('click',startGuided);
+
+ // Guided tour: only read-only navigation is performed automatically.
+ const tour=E('macFaqTour'),spot=E('macFaqTourSpot'),tip=E('macFaqTourCard'),preview=E('macFaqTourPreview');
+ let tourLesson=null,tourIndex=0,tourOwner=null,tourShop=null,tourTarget=null,tourTimer=0,tourFrame=0,tourVersion=0,watch=0;
+ const targets={
+  start:[['#page-config .mac-faq-intro','simulation'],['#page-config .mac-faq-progress','simulation'],['#nav #logoutBtn','#mobileMenuToggle']],
+  dashboard:[['#periodTabs','#displayPeriod'],['#metrics','.production-heading'],['#ranking','#macShareOverview']],
+  sales:[['#saleEmployee','#saleFormHeading'],['#saleKind','#saleLabel'],['#salePreview','#saleQuantity'],['#saveSale','simulation']],
+  history:[['#historyDate','#historyKind','#historyEmployee'],['#historyTable button[title*="Editar"]','#historyTable'],['#historyTable button[title*="ortabilidade"]','.mac-new-sale-btn','#historyTable']],
+  ios:[['#macIosTopGrid','#iosKpis'],['#macIosPeopleGrid .mac-ios-table-header','#iosTable'],['#macShareIOS','#page-ios .ios-head']],
+  schedule:[['#calendarWrap','#macScheduleTitle'],['#shiftLegend','#calendarWrap'],['#shiftLegend']],
+  imports:[['label[for="fileTickets"]','#page-imports .upload-box'],['#importLog']],
+  daily:[['label[for="fileTicketsDaily"]','#page-daily .upload-box'],['#dailyImportLog']],
+  tickets:[['#trafficDetail','#ticketMetrics'],['#ticketsByEmployee','#ticketsByHour'],['#ticketSearch','#ticketTable']],
+  display:[['#macAppearanceDisplay h3'],['#macZoomSlider','#macMenuZoomSlider'],['#macNightShiftToggle','#macNightShiftIntensity']],
+  themes:[['#themeOptions'],['#macDarkOptions','#macDarkButton'],['#macAppearanceFonts .mac-font-options']],
+  audio:[['#macAppearanceAudio h3'],['[data-mac-audio="chatNotify"]','[data-mac-audio="nudgeEnabled"]'],['[data-mac-audio-volume]','#macTestNudge']],
+  language:[['#languageChoices'],['#languageChoices']],
+  install:[['#macInstallEmployeeShortcut'],['#macInstallEmployeeShortcut','simulation']],
+  commission:[['#saleCommissionPreview','#salePreview'],['#saleCommissionPreview','#saleLabel']]
+ };
+ function tourValid(){return !!tourLesson&&session===tourOwner&&currentShopId===tourShop&&isCollaborator()&&allowed(tourLesson);}
+ function visible(el){if(!el||el.closest('[hidden]'))return false;const r=el.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(el).visibility!=='hidden'&&getComputedStyle(el).display!=='none';}
+ function findTarget(selectors){for(const selector of selectors||[]){if(selector==='simulation')continue;for(const el of document.querySelectorAll(selector)){if(visible(el))return el;}}return null;}
+ function goSafe(next){if(!nav(next)||nav(next).hidden)return false;if(page!==next)go(next);return page===next;}
+ function openSettings(view){if(!goSafe('config'))return false;if(configView!==view)showConfigView(view);return configView===view;}
+ function navigateTour(){
+  const id=tourLesson.id,menu=tourLesson.menu;
+  if(id==='start'){openSettings('faq');return;}
+  if(id==='chat'){if(openSettings('appearance')&&tourIndex===3){document.querySelector('[data-appearance-target="audio"]')?.click();}return;}
+  if(id==='install'){openSettings('home');return;}
+  if(id==='commission'){goSafe('sales');return;}
+  if(menu==='appearance'){
+   if(!openSettings('appearance'))return;
+   const sub=id==='themes'?(tourIndex===2?'fonts':'themes'):id;
+   const panels={display:'macAppearanceDisplay',themes:'macAppearanceThemes',fonts:'macAppearanceFonts',audio:'macAppearanceAudio'};
+   if(E(panels[sub])?.hidden){
+    if(E('macAppearanceHome')?.hidden)document.querySelector('#'+Object.values(panels).find(p=>visible(E(p)))+' .mac-appearance-back')?.click();
+    document.querySelector('[data-appearance-target="'+sub+'"]')?.click();
+   }
+   if(id==='themes'&&tourIndex===1&&E('macDarkOptions')?.hidden)E('macDarkButton')?.click();
+   return;
+  }
+  if(menu==='language'){openSettings('language');return;}
+  if(menu)goSafe(menu);
+ }
+ function drawPreview(id,i){
+  preview.replaceChildren();let labels=null;
+  if(id==='start'&&i<2)labels=i===0?['Colaborador','Selecionar loja','Selecionar colaborador','Password ••••••']:['🔒 ACESSO RESTRITO','Contacta o teu Gestor de Loja'];
+  if(id==='sales'&&i===3)labels=['📲 MÓVEL COM PORTABILIDADE ?','✅ Sim','❌ Não','Guardar venda'];
+  if(id==='chat'&&i<3)labels=i===0?['💬 Chat Vision','👥 Utilizadores disponíveis','Todos · Colega']:i===1?['Escrever mensagem…','😊 Sticker','➤ Enviar']:['👋 Nudge','Última vez online · Lida'];
+  if(id==='install'&&i===1)labels=['Safari → Partilhar','Adicionar ao ecrã principal','Android → Instalar aplicação'];
+  preview.hidden=!labels;
+  if(!labels)return;
+  preview.append(node('small','muted','DEMONSTRAÇÃO · SEM ALTERAÇÕES'));
+  const box=node('div','mac-faq-tour-demo');labels.forEach((label,j)=>{const item=node('span','mac-faq-tour-demo-item',label);item.style.setProperty('--demo-order',String(j));box.append(item);});preview.append(box);
+ }
+ function positionTour(){
+  if(!tour.open||!tourLesson)return;
+  const w=tour.clientWidth||window.innerWidth,h=tour.clientHeight||window.innerHeight;
+  const r=visible(tourTarget)?tourTarget.getBoundingClientRect():null;
+  const tr=tour.getBoundingClientRect(), left=tr.left, top=tr.top;
+  const x1=r?Math.max(7,r.left-left-5):0,y1=r?Math.max(7,r.top-top-5):0,x2=r?Math.min(w-7,r.right-left+5):0,y2=r?Math.min(h-7,r.bottom-top+5):0;
+  const cw=Math.min(410,w-24),ch=tip.offsetHeight||280;
+  let x=(w-cw)/2,y=Math.max(12,(h-ch)/2);
+  if(r&&x2>x1&&y2>y1){
+   spot.hidden=false;Object.assign(spot.style,{left:x1+'px',top:y1+'px',width:(x2-x1)+'px',height:(y2-y1)+'px'});
+   x=Math.min(w-cw-12,Math.max(12,(x1+x2-cw)/2));
+   if(y2+12+ch<h-12)y=y2+12;
+   else if(y1-ch-12>12)y=y1-ch-12;
+   else if(x2+12+cw<w-12){x=x2+12;y=Math.min(h-ch-12,Math.max(12,y1));}
+   else if(x1-cw-12>12){x=x1-cw-12;y=Math.min(h-ch-12,Math.max(12,y1));}
+   else y=y1>h/2?12:Math.max(12,h-ch-12);
+  }else spot.hidden=true;
+  Object.assign(tip.style,{width:cw+'px',left:x+'px',top:Math.max(12,y)+'px'});
+ }
+ function schedulePosition(){if(tourFrame)return;tourFrame=requestAnimationFrame(()=>{tourFrame=0;positionTour();});}
+ function highlightTour(version,attempt=0){
+  if(version!==tourVersion||!tourValid()||!tour.open)return;
+  let list=targets[tourLesson.id]?.[tourIndex]||[];
+  if(tourLesson.id==='chat')list=tourIndex===3?['[data-mac-audio="chatNotify"]','#macAppearanceAudio']:['#macChatBubble'];
+  tourTarget=findTarget(list);
+  if(!tourTarget&&attempt<5){tourTimer=setTimeout(()=>highlightTour(version,attempt+1),90);return;}
+  if(tourTarget){const r=tourTarget.getBoundingClientRect();if(r.top<12||r.bottom>window.innerHeight-12){tourTarget.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});}}
+  schedulePosition();
+ }
+ function renderTour(){
+  if(!tourValid()){stopTour(false);return;}
+  const version=++tourVersion;clearTimeout(tourTimer);tourTarget=null;spot.hidden=true;
+  const [title,body,path,advice]=tourLesson.steps[tourIndex];
+  E('macFaqTourTitle').textContent=tourLesson.icon+' '+tourLesson.title;
+  E('macFaqTourCount').textContent='Passo '+(tourIndex+1)+' de '+tourLesson.steps.length;
+  E('macFaqTourHeading').textContent=title;E('macFaqTourBody').textContent=body;E('macFaqTourPath').textContent=path;E('macFaqTourAdvice').textContent='💡 '+advice;
+  E('macFaqTourProgress').max=tourLesson.steps.length;E('macFaqTourProgress').value=tourIndex+1;
+  E('macFaqTourPrev').disabled=tourIndex===0;E('macFaqTourNext').textContent=tourIndex===tourLesson.steps.length-1?'Testar conhecimentos →':'Seguinte →';
+  drawPreview(tourLesson.id,tourIndex);navigateTour();positionTour();
+  tip.classList.remove('mac-faq-tour-enter');void tip.offsetWidth;tip.classList.add('mac-faq-tour-enter');
+  tourTimer=setTimeout(()=>highlightTour(version),100);
+ }
+ function restoreReading(lesson,step){
+  if(!session||!isCollaborator()||!allowed(lesson))return;
+  if(page!=='config')go('config');
+  showConfigView('faq');
+  if(configView!=='faq')return;
+  active=lesson;index=step;answered=false;E('macFaqHome').hidden=true;E('macFaqLesson').hidden=false;renderStep();
+ }
+ function stopTour(returnToFAQ=true,quiz=false){
+  const lesson=tourLesson,step=tourIndex,valid=tourValid();
+  ++tourVersion;clearTimeout(tourTimer);clearInterval(watch);if(tourFrame)cancelAnimationFrame(tourFrame);tourFrame=0;
+  tourLesson=null;tourOwner=null;tourShop=null;tourTarget=null;spot.hidden=true;
+  if(tour.open)tour.close();
+  if(returnToFAQ&&valid&&lesson)restoreReading(lesson,quiz?lesson.steps.length:step);
+ }
+ function startGuided(){
+  if(!active||!allowed(active)||index>=active.steps.length||tour.open)return;
+  tourLesson=active;tourIndex=index;tourOwner=session;tourShop=currentShopId;
+  tour.showModal();renderTour();E('macFaqTourNext').focus({preventScroll:true});
+  watch=setInterval(()=>{if(!tourValid()||!tour.open)stopTour(false);else schedulePosition();},500);
+ }
+ E('macFaqTourPrev').addEventListener('click',()=>{if(tourIndex>0){tourIndex--;renderTour();}});
+ E('macFaqTourNext').addEventListener('click',()=>{if(!tourValid()){stopTour(false);return;}if(tourIndex+1>=tourLesson.steps.length){stopTour(true,true);return;}tourIndex++;renderTour();});
+ E('macFaqTourClose').addEventListener('click',()=>stopTour(true));
+ E('macFaqTourRead').addEventListener('click',()=>stopTour(true));
+ tour.addEventListener('cancel',e=>{e.preventDefault();stopTour(true);});
+ tour.addEventListener('close',()=>{if(tourLesson)stopTour(false);});
+ window.addEventListener('resize',schedulePosition);
+ document.addEventListener('scroll',schedulePosition,true);
+
  const prior=showConfigView;showConfigView=function(view='home'){const result=prior.apply(this,arguments);if(view==='faq'&&isCollaborator()&&!root.hidden){E('macFaqSearch').value='';home();}return result;};
 })();
 </script>
