@@ -656,7 +656,7 @@ function loadGate(){
     if(role==='colaborador'&&!shopId)throw Error('Seleciona a loja.');
     const t=await raw('/functions/v1/mac-vision-name-login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,role,password:pw.value,...(shopId?{shopId}:{})})});
     sessionSave(t);await loadProfile();await chooseShop(shopId);
-   }catch(err){sessionSave(null);profile=null;access=[];status('Não foi possível entrar: '+err.message);}finally{pw.value='';syncLoginButton();}
+   }catch(err){sessionSave(null);profile=null;access=[];const invalid=/^(?:Utilizador, perfil ou palavra-passe inválidos\.?|Palavra-passe incorreta\.?|Password incorreta\.?)$/i.test(String(err.message||'').trim());if(invalid&&typeof window.macShowNoPermissionPopup==='function'){status('');window.macShowNoPermissionPopup('password');}else status('Não foi possível entrar: '+err.message);}finally{pw.value='';syncLoginButton();}
   });
   (async()=>{
    const cached=sessionGet();if(!cached?.access_token)return;
