@@ -2236,7 +2236,8 @@ body.mac-starting:not(.mac-cloud-transition) #macStartupLoading{position:fixed;i
  </div>
  <div id="macSharedCommissionStatus" class="mac-shared-commission-status" aria-live="polite"></div><div id="weightsGrid"></div></div></div>
  <div class="config-subview" id="configPanelData" hidden><button class="btn ghost config-back" type="button" data-config-back>← Voltar às Definições</button>
-  <div class="surface card"><div class="section-head"><div><h2>Gestão de Dados</h2><p class="muted smalltext">As ações aplicam-se apenas à loja selecionada neste navegador.</p></div></div>
+  <div class="surface card"><div class="section-head"><div><h2>Gestão de Dados</h2><p class="muted smalltext">As operações de dados por loja mantêm o respetivo âmbito.</p></div></div>
+   <div class="field" hidden><label for="macGlobalDataStore">Loja para operações de dados (backup, restauro e eliminação por categoria)</label><select id="macGlobalDataStore"></select></div>
    <div id="dataMenuHome" class="data-menu-grid">
      <button type="button" class="config-menu-tile" data-data-target="backup"><span class="config-menu-icon">📦</span><span><strong>Cópias de Segurança</strong><small>Guardar e restaurar dados; exportar CSV</small></span><span class="config-chevron">›</span></button>
      <button type="button" class="config-menu-tile" data-data-target="audit"><span class="config-menu-icon">📋</span><span><strong>Log de Acesso</strong><small>Consultar e exportar a atividade registada</small></span><span class="config-chevron">›</span></button>
@@ -4986,6 +4987,50 @@ async function start(){
   else if(target.dataset.allManagerRemove)removeUser(target.dataset.allManagerRemove,target.dataset.allShop).catch(err=>toast(err.message,true));
  },true);
  const mgrSelect=$id('accessManagersView');let managerAllMode=false;
+ let allUsersMode=false;
+ const userPicker=$id('accessUsersView'),userProfiles=$id('userProfiles');
+ const priorAccess=renderAccess;
+ renderAccess=function(...args){
+  const result=priorAccess.apply(this,args);
+  if(!macGlobalSettingsScope()||!userPicker||!userProfiles)return result;
+  if(!userPicker.querySelector('option[value="__all_users__"]'))userPicker.add(new Option('Todas as Lojas','__all_users__'),0);
+  if(!allUsersMode)return result;
+  userPicker.value='__all_users__';
+  $id('accessCurrentStore').textContent='Todas as Lojas';
+  $id('accessCurrentStore').title='Todas as Lojas';
+  $id('macManagerSalesAdder').hidden=true;
+  const stores=accessibleManagerStores();
+  userProfiles.innerHTML=stores.map(st=>{
+   const users=(st.users||[]).filter(u=>u.role==='colaborador'||(u.role==='gestor'&&!u.adminOnly&&u.salesEnabled===true)).sort((a,b)=>macLoginCollator.compare(a.name,b.name));
+   const cards=users.map(u=>{
+    const p=profileFields(u,null),seller=u.role==='gestor';
+    return `<div class="mac-user-profile"><div class="mac-user-heading">${avatarFor(u.name,u.photo||'')}<div><strong>${h(u.name)}</strong><div class="mac-user-role"><span class="mac-user-cargo">${h(p.cargo||(seller?'Gestor de Loja':'Cargo não definido'))}</span>${seller?'<span class="tag ok">Vendas ativas</span>':''}</div></div></div><div class="mac-user-details"><div><b>Loja:</b> ${h(st.name)}</div><div><b>CAV:</b> ${h(p.cav||'—')} &nbsp;|&nbsp; <b>SFID:</b> ${h(p.sfid||'—')}</div><div><b>Email:</b> ${h(p.email||'—')}</div><div><b>Contacto:</b> ${h(p.contacto||'—')}</div></div><div class="mac-user-actions"><button type="button" class="btn small mac-icon-action" data-global-user-action="edit" data-global-user-id="${h(u.id)}" data-global-user-shop="${h(st.id)}" title="Editar utilizador">✏️</button><button type="button" class="btn small mac-icon-action" data-global-user-action="reset" data-global-user-id="${h(u.id)}" data-global-user-shop="${h(st.id)}" title="Alterar password">🔑</button>${seller?'':`<button type="button" class="btn small danger mac-icon-action" data-global-user-action="remove" data-global-user-id="${h(u.id)}" data-global-user-shop="${h(st.id)}" title="Remover utilizador">🗑️</button>`}</div></div>`;
+   }).join('');
+   return `<section class="mac-global-user-group"><h3>${h(st.name)}</h3><div class="mac-user-list">${cards||'<p class="smalltext muted">Sem utilizadores nesta loja.</p>'}</div></section>`;
+  }).join('')||'<p class="smalltext muted">Sem lojas disponíveis.</p>';
+  return result;
+ };
+ userPicker?.addEventListener('change',e=>{
+  if(!macGlobalSettingsScope())return;
+  allUsersMode=e.target.value==='__all_users__';
+  if(allUsersMode){e.stopImmediatePropagation();renderAccess();}
+ },true);
+ userProfiles?.addEventListener('click',e=>{
+  const btn=e.target.closest('[data-global-user-action]');if(!btn||!macGlobalSettingsScope())return;
+  e.stopImmediatePropagation();
+  const shop=btn.dataset.globalUserShop,id=btn.dataset.globalUserId,action=btn.dataset.globalUserAction;
+  if(!macCanAdministerStore(shop))return;
+  setAccessViewStore(shop);
+  if(action==='edit')openUserProfileEditor(id);
+  if(action==='reset')resetUserPassword(id,shop).catch(err=>toast(err.message,true));
+  if(action==='remove')removeUser(id,shop).catch(err=>toast(err.message,true));
+ },true);
+ const priorAccessSubmenu=showAccessSubmenu;
+ showAccessSubmenu=function(tab='home'){
+  if(macGlobalSettingsScope()){if(tab==='users')allUsersMode=true;if(tab==='managers')managerAllMode=true;}
+  else{allUsersMode=false;managerAllMode=false;}
+  return priorAccessSubmenu.apply(this,arguments);
+ };
  mgrSelect?.addEventListener('change',e=>{if(e.target.value==='__all__'){managerAllMode=true;e.stopImmediatePropagation();renderAccess()}else{managerAllMode=false}},true);
  $id('managerProfiles')?.addEventListener('click',e=>{const target=e.target.closest('[data-manage-store]');if(target){managerAllMode=false;setAccessViewStore(target.dataset.manageStore)}},true);
  // Inventário de temas solicitado (seis opções novas, duas variantes Linux).
@@ -5216,6 +5261,7 @@ function macSessionProfileLabel(){
  return type==='mac'?'Gestor MAC Vision':type==='beta'?'Gestor Beta Tester':'Gestor de Área';
 }
 function macIsAreaSession(){const st=currentStore();const user=st?.users.find(u=>u.id===session?.id&&u.role==='gestor');return !!(session?.role==='gestor'&&session.accessKind==='administrador'&&user&&macIsAreaUser(user));}
+function macGlobalSettingsScope(){return !!(session?.role==='gestor'&&session.accessKind==='administrador'&&macIsAreaSession()&&macSessionProfileLabel()!=='Gestor Beta Tester');}
 function macCanAdministerStore(id){return !!(session?.role==='gestor'&&(macIsAreaSession()|| (session.managerAccess?.[id]&&shopRegistry.some(st=>st.id===id&&st.users.some(u=>u.role==='gestor'&&!u.adminOnly&&u.id===session.managerAccess[id])))));}
 // Permission guard shared by sales, imports and settings. Cloud access is authoritative.
 function macCan(permission,shopId=currentShopId){
@@ -10951,11 +10997,22 @@ window.macRefreshWalletLabel=function(){const el=document.getElementById('profil
  function allowed(){return typeof accessibleManagerStores==='function'&&session?.role==='gestor'?accessibleManagerStores():[];}
  function refreshSelect(){
   if(!storeSelect)return;
-  const available=page==='config'&&allowed().length>1;
+  const global=page==='config'&&macGlobalSettingsScope();
+  const available=page==='config'&&(global||allowed().length>1);
   let option=Array.from(storeSelect.options).find(o=>o.value===allValue);
   if(available&&!option){option=new Option('Todas as Lojas',allValue);storeSelect.insertBefore(option,storeSelect.firstChild)}
   if(!available&&option){option.remove();if(storeSelect.value===allValue)storeSelect.value=currentShopId||'';}
-  if(available&&settingsAll)storeSelect.value=allValue;
+  if(global){settingsAll=false;pane.hidden=true;storeSelect.value=allValue;storeSelect.disabled=true;}
+  else if(available&&settingsAll)storeSelect.value=allValue;
+  else if(!available&&session)storeSelect.disabled=session.role!=='gestor'||allowed().length<2;
+  const dataPicker=el('macGlobalDataStore');
+  if(dataPicker){
+   dataPicker.closest('.field').hidden=!global;
+   if(global){const list=allowed();const sig=list.map(s=>s.id+'|'+s.name).join(';');
+    if(dataPicker.dataset.sig!==sig){dataPicker.replaceChildren(...list.map(s=>new Option(s.name,s.id)));dataPicker.dataset.sig=sig;}
+    dataPicker.value=currentShopId||'';
+   }
+  }
  }
  function renderAllSettings(){
   const stores=allowed();if(!pane)return;
@@ -10982,6 +11039,7 @@ window.macRefreshWalletLabel=function(){const el=document.getElementById('profil
  // Captura antes do seletor de lojas existente; evita interpretar o identificador agregado como loja real.
  document.addEventListener('change',event=>{
   if(event.target!==storeSelect||page!=='config')return;
+  if(macGlobalSettingsScope()){event.stopImmediatePropagation();refreshSelect();return;}
   if(storeSelect.value===allValue){
    event.stopImmediatePropagation();event.stopPropagation();settingsAll=true;displaySettingsAll();return;
   }
@@ -11000,11 +11058,12 @@ window.macRefreshWalletLabel=function(){const el=document.getElementById('profil
  });
  const previousGo=go;
  go=function(next){
-  const prev=page;settingsAll=next==='config'?settingsAll:false;
+  const prev=page;settingsAll=next==='config'&&!macGlobalSettingsScope()?settingsAll:false;
   if(prev==='config'&&next!=='config')pane.hidden=true;
   const outcome=previousGo.apply(this,arguments);
   refreshSelect();
   if(settingsAll&&next==='config')displaySettingsAll();
+  if(next==='config'&&macGlobalSettingsScope())el('page-description').textContent='Definições centralizadas · Todas as Lojas';
   if(prev!==next&&session){
    // O histórico, métricas e tabelas são agora calculados quando o ecrã é visitado.
    render();
@@ -11013,6 +11072,12 @@ window.macRefreshWalletLabel=function(){const el=document.getElementById('profil
  };
  const oldRenderOptions=renderOptions;
  renderOptions=function(){const value=oldRenderOptions.apply(this,arguments);refreshSelect();return value;};
+ el('macGlobalDataStore')?.addEventListener('change',async e=>{
+  if(!macGlobalSettingsScope())return;
+  const picker=e.target,id=picker.value;
+  if(!allowed().some(s=>s.id===id)){refreshSelect();return;}
+  picker.disabled=true;try{await switchManagerStore(id);}catch(err){toast(err.message,true);}finally{picker.disabled=false;refreshSelect();}
+ });
 
  // Evita gerar HTML de painéis ocultos em cada registo de venda, alteração de escala ou receção de senhas.
  function onPages(fn,names){const existing=window[fn]; // declaração global no script clássico
@@ -12847,7 +12912,7 @@ html[data-theme="uni"].mac-dark #configPanelWeights #weightsUploadBtn {
   if(typeof session==='undefined'||!session)return;
   const list=typeof accessibleManagerStores==='function'&&session.role==='gestor'
    ?accessibleManagerStores() :[currentStore()].filter(Boolean);
-  if(owner!==session){owner=session;allSelected=false;}
+  if(owner!==session){owner=session;allSelected=macGlobalSettingsScope();}
   const selected=typeof currentShopId==='string'?currentShopId:'';
   const canAll=session.role==='gestor'&&list.some(st=>macCan('weights.manage',st.id));
   if(!canAll)allSelected=false;
@@ -12895,7 +12960,7 @@ html[data-theme="uni"].mac-dark #configPanelWeights #weightsUploadBtn {
  }
  if(typeof showConfigView==='function'){
   const previous=showConfigView;
-  showConfigView=function(...args){const result=previous.apply(this,args);sync();return result};
+  showConfigView=function(...args){if(args[0]==='weights'&&macGlobalSettingsScope()){owner=session;allSelected=true;}const result=previous.apply(this,args);sync();return result};
  }
  const priorConfig=renderConfig;renderConfig=function(...args){const result=priorConfig.apply(this,args);sync();return result;};
  window.macWeightsSyncStore=sync;
@@ -14012,6 +14077,12 @@ html body #mainApp #page-schedule #shiftLegend .mac-shift-legend-group>.tag{
 html body #mainApp #page-schedule #shiftLegend .mac-shift-legend-group>.tag .mac-schedule-text{
  font-size:10px!important;line-height:1.2!important;
 }
+</style>
+<style id="mac-central-settings-scope">
+#page-config .mac-global-user-group{grid-column:1/-1;min-width:0;margin:0 0 16px}
+#page-config .mac-global-user-group>h3{margin:0 0 10px}
+#page-config .mac-global-user-group>.mac-user-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
+#page-config #macGlobalDataStore{width:100%;max-width:400px}
 </style>
 </body>
 </html>
