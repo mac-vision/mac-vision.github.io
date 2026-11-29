@@ -3800,7 +3800,7 @@ function renderOptions(){
  const employees=[...new Map(candidates.filter(name=>saleAssignable(name)).map(name=>[norm(name),name])).values()].sort((a,b)=>a.localeCompare(b,'pt'));
  const historyNames=[...new Map([...employees,...state.sales.map(x=>x.employee)].filter(Boolean).map(name=>[norm(name),name])).values()].sort((a,b)=>a.localeCompare(b,'pt'));
  let prev=$('saleEmployee').value; $('saleEmployee').innerHTML='<option value="">Escolher colaborador</option>'+employees.map(n=>`<option value="${h(n)}">${h(n)}</option>`).join('');if(employees.includes(prev))$('saleEmployee').value=prev;if(session?.role==='colaborador'){const today=localTodayIso(),shifted=state.schedules.filter(sh=>sh.date===today&&sh.code&&!offCodes[sh.code]).map(sh=>sh.employee);const allowed=employees.filter(name=>norm(name)===norm(session.employee)||shifted.some(v=>norm(v)===norm(name)));$('saleEmployee').innerHTML='<option value="">Selecionar colaborador escalado</option>'+allowed.map(name=>`<option value="${h(name)}">${h(name)}</option>`).join('');$('saleEmployee').value=allowed.some(x=>norm(x)===norm(prev))?prev:(allowed.find(x=>norm(x)===norm(session.employee))||'');}
- let v=$('historyEmployee').value;$('historyEmployee').innerHTML='<option value="">Todos os colaboradores</option>'+historyNames.map(n=>`<option value="${h(n)}">${h(n)}</option>`).join('');$('historyEmployee').value=historyNames.includes(v)?v:'';
+ let v=$('historyEmployee').value;$('historyEmployee').innerHTML='<option value="">Todos os colaboradores</option>'+historyNames.map(n=>`<option value="${h(n)}">${h(n)}</option>`).join('');if(v&&!historyNames.includes(v)&&$('macHistoryStoreFilter')?.value==='__all__')$('historyEmployee').add(new Option(v,v));$('historyEmployee').value=[...$('historyEmployee').options].some(o=>o.value===v)?v:'';
  const storeOption=$('storeSelect'),stores=session?.role==='gestor'?accessibleManagerStores():[currentStore()].filter(Boolean);storeOption.innerHTML=stores.map(shop=>`<option value="${h(shop.id)}">${h(shop.name)}</option>`).join('');storeOption.value=currentShopId;storeOption.disabled=session?.role!=='gestor'||stores.length<2;updateDateView();
 }
 // Classificação comercial; as designações abaixo seguem as famílias do PDS original.
@@ -3960,10 +3960,16 @@ async function saveSale(ev){ev.preventDefault();if(!session||!['gestor','colabor
  const convergent=macIsConvergentSale(kind,label);const portability=convergent?await macAskMobilePortability():null;if(convergent&&portability===null)return;
  const id=$('saleEditId').value||'manual-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);
  let star=kind==='mark'&&$('saleMarkCategory').value==='⭐';let i=state.sales.findIndex(s=>s.id===id);const original=i>=0?state.sales[i]:null;let record={id,date,employee,kind,label,qty,points:Math.round(qty*unit*(star?2:1)*rguOfferFactor()*10000)/10000,meta:kind==='mark'?{categoria:$('saleMarkCategory').value,primeira:currentMarkType()==='primeira'?'SIM':currentMarkType()==='segunda'?'NÃO':'RETENÇÃO',tipoMarcacao:currentMarkType(),estrela:star,pontosBase:unit,starMultiplierApplied:star}:(['fixed','mobile'].includes(kind)?{ofertaRGU:$('saleRGUOffer').value,pontosBase:unit}:{}),note:$('saleNote').value,source:'Registo manual',createdAt:original?.createdAt||(original?undefined:new Date().toISOString())};if(convergent)record.meta.mobilePortability=portability;if(i>=0)state.sales[i]=record;else state.sales.push(record);state.selectedDate=date;$('globalDate').value=date;changed();$('saleEditId').value='';$('saleNote').value='';$('saleFormHeading').textContent='Registar nova venda';$('saveSale').textContent='Guardar venda';syncPromoHint();renderSaleSummary();if(i<0){macPlaySaleNotification();window.macSaleBroadcast?.(record);}toast(i>=0?'Venda atualizada.':'Venda registada com sucesso.')}
+function macHistoryMatchesFamily(sale,kind){
+ if(!kind)return true;
+ const chosen=document.getElementById('historyKind')?.selectedOptions[0],name=chosen?.dataset.family;
+ if(sale.kind!==kind)return false;
+ return !name||!sale.meta?.catalogFamily||norm(name)===norm(sale.meta.catalogFamily);
+}
 function renderHistory(){
  const collab=isCollaborator()&&!macCan('sales.edit');let sales=collab?state.sales.filter(x=>norm(x.employee)===norm(session.employee)):state.sales.slice();
  if(!collab&&$('historyEmployee').value)sales=sales.filter(x=>norm(x.employee)===norm($('historyEmployee').value));
- const kind=$('historyKind').value;if(kind)sales=sales.filter(x=>x.kind===kind);
+ const kind=$('historyKind').value;if(kind)sales=sales.filter(x=>macHistoryMatchesFamily(x,kind));
  const dateFilter=$('historyDate')?.value;if(dateFilter)sales=sales.filter(x=>x.date===dateFilter);
  sales.sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
  $('historyEmployee').hidden=collab;if($('historyDate'))$('historyDate').hidden=false;if($('historyAllDates'))$('historyAllDates').hidden=false;
@@ -7584,7 +7590,7 @@ html[data-theme="uni"] #page-history .mac-history-commission-total{background:#f
    const table=byId('historyTable').querySelector('table');
    let sales=(isCollaborator()&&!macCan('sales.edit'))?state.sales.filter(x=>norm(x.employee)===norm(session.employee)):state.sales.slice();
    if(!isCollaborator()&&byId('historyEmployee').value)sales=sales.filter(x=>norm(x.employee)===norm(byId('historyEmployee').value));
-   if(byId('historyKind').value)sales=sales.filter(x=>x.kind===byId('historyKind').value);
+   if(byId('historyKind').value)sales=sales.filter(x=>macHistoryMatchesFamily(x,byId('historyKind').value));
    if(byId('historyDate')?.value)sales=sales.filter(x=>x.date===byId('historyDate').value);
    const known=sales.filter(r=>r.meta&&r.meta.catalogCommissionTotal!==null&&r.meta.catalogCommissionTotal!==undefined&&Number.isFinite(Number(r.meta.catalogCommissionTotal)));
    const sum=known.reduce((a,x)=>a+Number(x.meta.catalogCommissionTotal),0);
@@ -11966,8 +11972,9 @@ html[data-theme="uni"].mac-dark #accessStoresPanel #macOpenNewStorePopup{color:#
    const n=++historyToken,stores=allowed(),rows=[];
    for(const st of stores){const d=await dataForStore(st.id);for(const sale of d.sales||[])rows.push({...sale,shop:st,historyPhoto:employeePhotoIn(d,sale.employee)||(st.users||[]).find(u=>norm(u.employee||u.name)===norm(sale.employee))?.photo||''})}
    if(n!==historyToken||historyFilter.value!=='__all__'||!E('page-history')?.classList.contains('active'))return;
+   window.macHistorySetEmployees?.(rows);
    const employee=E('historyEmployee')?.value||'',kind=E('historyKind')?.value||'',date=E('historyDate')?.value||'';
-   const results=rows.filter(x=>(!employee||x.employee===employee)&&(!kind||x.kind===kind)&&(!date||x.date===date))
+   const results=rows.filter(x=>(!employee||x.employee===employee)&&macHistoryMatchesFamily(x,kind)&&(!date||x.date===date))
      .sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
    const total=results.reduce((sum,s)=>sum+Number(s.points||0),0);
    const showCommission=macCanViewCommission(),knownCommission=results.filter(s=>macCanViewCommission(s.shop.id)&&s.meta?.catalogCommissionTotal!=null&&Number.isFinite(Number(s.meta.catalogCommissionTotal)));
@@ -14597,6 +14604,90 @@ html body #mainApp #page-sales #saleForm :is(#saleEmployee,#saleDate,#saleKind,#
   }catch(err){toast(err.message,true);}
   finally{busy=false;button.disabled=false;}
  },true);
+})();
+</script>
+<style id="mac-history-employee-photo-filter">
+#page-history #historyEmployee.mac-photo-filter-native{display:none!important}
+#page-history #macHistoryEmployeePicker{position:relative;min-width:0;width:100%;height:46px;min-height:46px;max-height:46px;box-sizing:border-box}
+#page-history #macHistoryEmployeePicker[hidden]{display:none!important}
+#page-history #macHistoryEmployeeTrigger{display:flex;align-items:center;gap:7px;min-width:0;width:100%;height:100%;padding:0 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface2);color:var(--text);font:inherit;font-size:14px;cursor:pointer;text-align:left;box-sizing:border-box}
+#macHistoryEmployeePicker .mac-history-picker-name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#macHistoryEmployeePicker .employee-avatar,#macHistoryEmployeeList .employee-avatar{flex:0 0 25px!important;width:25px!important;height:25px!important;min-width:25px!important;min-height:25px!important;margin:0!important}
+#macHistoryEmployeePicker .employee-avatar img,#macHistoryEmployeeList .employee-avatar img{width:100%;height:100%;object-fit:cover}
+#macHistoryEmployeeList{position:absolute;top:calc(100% + 5px);left:0;min-width:100%;width:max-content;max-width:min(360px,calc(100vw - 32px));max-height:260px;overflow:auto;z-index:500;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:4px;box-shadow:0 8px 22px #0003;box-sizing:border-box}
+#macHistoryEmployeeList[hidden]{display:none!important}
+#macHistoryEmployeeList button{display:flex;align-items:center;gap:7px;width:100%;min-width:0;text-align:left;background:transparent;color:var(--text);border:0;border-radius:6px;padding:7px 8px;font:inherit;font-size:14px;cursor:pointer;box-sizing:border-box}
+#macHistoryEmployeeList button:is(:hover,:focus-visible),#macHistoryEmployeeList button[aria-selected="true"]{background:var(--hover,var(--surface2))}
+#macHistoryEmployeeList .mac-history-picker-name{min-width:0;white-space:normal;overflow-wrap:anywhere}
+</style>
+<script id="mac-history-employee-photo-filter-code">
+(function(){
+ const E=id=>document.getElementById(id),select=E('historyEmployee'),familyFilter=E('historyKind'),source=E('saleKind'),pageEl=E('page-history');
+ if(!select||!familyFilter||!source||!pageEl)return;
+ const picker=document.createElement('div');picker.id='macHistoryEmployeePicker';
+ const trigger=document.createElement('button');trigger.type='button';trigger.id='macHistoryEmployeeTrigger';trigger.setAttribute('aria-haspopup','listbox');trigger.setAttribute('aria-expanded','false');trigger.setAttribute('aria-controls','macHistoryEmployeeList');trigger.setAttribute('aria-label','Filtrar colaborador');
+ const list=document.createElement('div');list.id='macHistoryEmployeeList';list.setAttribute('role','listbox');list.setAttribute('aria-label','Colaboradores');list.hidden=true;
+ picker.append(trigger,list);select.classList.add('mac-photo-filter-native');select.tabIndex=-1;select.setAttribute('aria-hidden','true');
+ let photos=new Map(),scope='',signature='',familySignature='';
+ const scopeKey=()=>String(session?.id||'')+'|'+currentShopId+'|'+(E('macHistoryStoreFilter')?.value||'');
+ function photo(name){
+  if(scope===scopeKey()&&photos.has(name))return photos.get(name);
+  return state?.employees?.find(x=>norm(x.name)===norm(name)||norm(x.alias)===norm(name))?.photo||currentStore()?.users?.find(x=>norm(x.name)===norm(name)||norm(x.employee)===norm(name))?.photo||'';
+ }
+ function content(node,value,label){
+  node.replaceChildren();
+  if(value){const wrap=document.createElement('span');wrap.innerHTML=avatarFor(label,photo(value),'small');node.append(wrap.firstElementChild);}
+  else{const icon=document.createElement('span');icon.textContent='👥';icon.setAttribute('aria-hidden','true');node.append(icon);}
+  const name=document.createElement('span');name.className='mac-history-picker-name';name.textContent=label;node.append(name);
+ }
+ function close(focus=false){list.hidden=true;trigger.setAttribute('aria-expanded','false');if(focus)trigger.focus();}
+ function syncEmployee(){
+  if(select.nextElementSibling!==picker)select.after(picker);
+  picker.hidden=select.hidden;trigger.disabled=select.disabled;if(picker.hidden)close();
+  const options=[...select.options],current=select.selectedOptions[0];
+  const sig=JSON.stringify([scopeKey(),select.value,options.map(o=>[o.value,o.textContent,o.value?photo(o.value):''])]);
+  if(sig===signature)return;signature=sig;
+  content(trigger,current?.value||'',current?.textContent||'Todos os colaboradores');
+  const caret=document.createElement('span');caret.textContent='⌄';caret.setAttribute('aria-hidden','true');trigger.append(caret);
+  list.replaceChildren();
+  for(const o of options){const b=document.createElement('button');b.type='button';b.setAttribute('role','option');b.setAttribute('aria-selected',String(o.value===select.value));b.dataset.value=o.value;content(b,o.value,o.textContent);list.append(b);}
+ }
+ function syncFamilies(){
+  const options=[...source.options].filter(o=>o.value&&!o.disabled);
+  const sig=JSON.stringify(options.map(o=>[o.value,o.textContent,o.dataset.family||'']));
+  if(sig===familySignature)return;familySignature=sig;
+  const previous=familyFilter.value,previousFamily=familyFilter.selectedOptions[0]?.dataset.family||'';
+  familyFilter.replaceChildren(new Option('Todas as famílias',''));
+  const seen=new Set();
+  for(const o of options){
+   const kind=['mobile_products','mobile_sheet'].includes(o.value)?'mobile':o.value;
+   const name=o.dataset.family||'',key=kind+'|'+name;
+   if(seen.has(key))continue;seen.add(key);
+   const item=new Option(o.textContent,kind);item.dataset.family=name;familyFilter.add(item);
+  }
+  const exact=[...familyFilter.options].find(o=>o.value===previous&&o.dataset.family===previousFamily)||[...familyFilter.options].find(o=>o.value===previous);
+  if(exact)exact.selected=true;
+ }
+ window.macHistorySetEmployees=function(rows){
+  if(E('macHistoryStoreFilter')?.value!=='__all__')return;
+  const selected=select.value;scope=scopeKey();photos=new Map();
+  for(const row of rows){if(!row.employee)continue;const name=String(row.employee);const img=row.historyPhoto||'';if(!photos.has(name)||!photos.get(name))photos.set(name,img);}
+  const names=[...photos.keys()].sort((a,b)=>a.localeCompare(b,'pt'));
+  if(selected&&!names.includes(selected))names.push(selected);
+  const desired=['',...names];if(JSON.stringify([...select.options].map(o=>o.value))!==JSON.stringify(desired)){select.replaceChildren(new Option('Todos os colaboradores',''),...names.map(n=>new Option(n,n)));select.value=selected;}
+  syncEmployee();
+ };
+ trigger.addEventListener('click',()=>{if(!list.hidden){close();return;}syncEmployee();list.hidden=false;trigger.setAttribute('aria-expanded','true');(list.querySelector('[aria-selected="true"]')||list.firstElementChild)?.focus();});
+ list.addEventListener('click',event=>{const b=event.target.closest('button[data-value]');if(!b)return;select.value=b.dataset.value;close(true);syncEmployee();select.dispatchEvent(new Event('change',{bubbles:true}));});
+ picker.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();close(true);return;}if(!['ArrowDown','ArrowUp','Home','End'].includes(event.key))return;event.preventDefault();if(list.hidden){trigger.click();return;}const items=[...list.children],index=items.indexOf(document.activeElement);items[event.key==='Home'?0:event.key==='End'?items.length-1:(index+(event.key==='ArrowDown'?1:-1)+items.length)%items.length]?.focus();});
+ document.addEventListener('pointerdown',event=>{if(!picker.contains(event.target))close();});
+ picker.addEventListener('focusout',event=>{if(!picker.contains(event.relatedTarget))close();});
+ select.addEventListener('change',syncEmployee);
+ const refresh=()=>{syncEmployee();syncFamilies();};
+ new MutationObserver(refresh).observe(pageEl,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','disabled']});
+ new MutationObserver(()=>{syncFamilies();if(pageEl.classList.contains('active')&&session)renderHistory();}).observe(source,{childList:true,subtree:true,characterData:true});
+ window.addEventListener('mac-photos-updated',syncEmployee);
+ refresh();
 })();
 </script>
 </body>
