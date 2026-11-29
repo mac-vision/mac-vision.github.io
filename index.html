@@ -5062,7 +5062,7 @@ async function start(){
  const formsBox=storesPanel?.querySelector('.manager-form')?.parentElement;
  if(formsBox){
   const toolbar=document.createElement('div');toolbar.className='mac-toolbar';
-  toolbar.innerHTML='<button type="button" class="btn primary" id="macOpenManagerPopup">＋ Gestor</button><button type="button" class="btn primary" id="macOpenNewStorePopup">＋ Loja</button>';
+  toolbar.innerHTML='<button type="button" class="tag ok" id="macOpenNewStorePopup">＋ Loja</button>';
   const shopsHeader=[...storesPanel.querySelectorAll('h3')].find(x=>/Lojas Disponíveis/.test(x.textContent));
   // Botões verdes na mesma linha do título «🏬 Lojas», alinhados à direita.
   toolbar.classList.add('mac-stores-top-actions');
@@ -14051,7 +14051,8 @@ html[data-theme="uni"].mac-dark #mainApp #page-history .mac-history-title-action
 #mainApp #page-history .mac-history-title-actions .mac-new-sale-btn:hover{filter:brightness(.96)!important}
 /* Dimensões comuns: os dois elementos têm a mesma caixa, independentemente do texto. */
 #mainApp #page-sales .section-head:has(>div>#saleFormHeading)>.tag.ok,
-#mainApp #page-history .mac-history-title-actions .mac-new-sale-btn{
+#mainApp #page-history .mac-history-title-actions .mac-new-sale-btn,
+ #mainApp #accessStoresPanel #macOpenNewStorePopup{
  box-sizing:border-box!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;
  width:118px!important;min-width:118px!important;max-width:118px!important;
  height:24px!important;min-height:24px!important;max-height:24px!important;
@@ -14061,7 +14062,8 @@ html[data-theme="uni"].mac-dark #mainApp #page-history .mac-history-title-action
 }
 @media(max-width:600px){
  #mainApp #page-sales .section-head:has(>div>#saleFormHeading)>.tag.ok,
- #mainApp #page-history .mac-history-title-actions .mac-new-sale-btn{
+ #mainApp #page-history .mac-history-title-actions .mac-new-sale-btn,
+ #mainApp #accessStoresPanel #macOpenNewStorePopup{
   width:104px!important;min-width:104px!important;max-width:104px!important;
   height:26px!important;min-height:26px!important;max-height:26px!important;
   padding:6px 8px!important;font-size:10px!important;border-radius:7px!important;flex:0 0 104px!important;
@@ -14264,6 +14266,14 @@ function macUpdateDailyTargetButtons(){
 #page-config .mac-settings-title-row:has(>h3){margin:12px 0}
 #page-config #configPanelAccess{padding-top:0}
 @media(max-width:600px){#page-config .mac-settings-title-row{gap:7px}#page-config .mac-settings-title-row>.mac-settings-back-arrow{flex-basis:32px!important;width:32px!important;min-width:32px!important;max-width:32px!important;height:32px!important;min-height:32px!important;max-height:32px!important}}
+</style>
+<style id="mac-store-add-quick-tag-20261129">
+#mainApp #accessStoresPanel #macOpenNewStorePopup{background:#174337!important;border:1px solid #266e56!important;color:var(--accent)!important;background-image:none!important;box-shadow:none!important;cursor:pointer;text-transform:none!important}
+html:is([data-theme="claro"],[data-theme="nos"],[data-theme="sand"]) #mainApp #accessStoresPanel #macOpenNewStorePopup{background:#e2f7ec!important;border-color:#266e56!important;color:#087346!important}
+html[data-theme="uni"] #mainApp #accessStoresPanel #macOpenNewStorePopup{background:#ecf6d4!important;border-color:#bad68a!important;color:#507900!important}
+html[data-theme="uni"].mac-dark #mainApp #accessStoresPanel #macOpenNewStorePopup{background:#45454e!important;border-color:#666a51!important;color:#dafa75!important}
+#mainApp #accessStoresPanel #macOpenNewStorePopup:not([hidden]):hover{filter:brightness(.96)!important}
+#mainApp #accessStoresPanel #macOpenNewStorePopup[hidden]{display:none!important}
 </style>
 </body>
 </html>
