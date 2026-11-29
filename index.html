@@ -14907,7 +14907,7 @@ html body #mainApp #page-sales #saleForm :is(#saleEmployee,#saleDate,#saleKind,#
   if(id!==owner){owner=id;start=id?Date.now():0;seen=new Set();panel.replaceChildren();}
   return id;
  }
- function notify(shop,sale,actor){
+ function notify(shop,sale,actor,registeredAt){
   const settings=window.macVisionManagerSaleAlert?.()||{visual:true};
   if(!settings.visual)return;
   const card=document.createElement('article');card.className='mac-manager-sale-alert';
@@ -14915,9 +14915,10 @@ html body #mainApp #page-sales #saleForm :is(#saleEmployee,#saleDate,#saleKind,#
   const close=document.createElement('button');close.type='button';close.setAttribute('aria-label','Fechar notificação');close.textContent='×';close.addEventListener('click',()=>card.remove());
   card.append(heading,close);
   const add=(label,value)=>{const p=document.createElement('p');const b=document.createElement('b');b.textContent=label+': ';p.append(b,document.createTextNode(String(value??'—')));card.append(p);};
-  add('Colaborador',sale.employee||actor||'—');if(actor&&norm(actor)!==norm(sale.employee))add('Registado por',actor);
-  add('Loja',shop.name);add('Produto',sale.meta?.catalogProduct||sale.label||'—');add('Quantidade',sale.qty??1);add('Ponderação',nf(sale.points||0));
-  if(typeof sale.meta?.mobilePortability==='boolean')add('Portabilidade',sale.meta.mobilePortability?'Sim':'Não');
+  add('Colaborador',sale.employee||actor||'—');
+  add('Loja',shop.name);add('Produto',sale.meta?.catalogProduct||sale.label||'—');
+  const registered=new Date(registeredAt||sale.createdAt||'');
+  add('Hora',Number.isFinite(registered.getTime())?new Intl.DateTimeFormat('pt-PT',{timeZone:'Europe/Lisbon',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(registered):'—');
   panel.append(card);while(panel.children.length>8)panel.firstElementChild.remove();
   setTimeout(()=>card.remove(),16000);
  }
@@ -14943,7 +14944,7 @@ html body #mainApp #page-sales #saleForm :is(#saleEmployee,#saleDate,#saleKind,#
     if(row.created_by&&String(row.created_by)===id)continue;
     const actor=row.created_by?shopRegistry.flatMap(st=>st.users||[]).find(u=>String(u.id)===String(row.created_by))?.name:sale.meta?.registeredByName;
     if(!row.created_by&&!actor&&norm(sale.employee)===norm(session.name))continue;
-    notify(shop,sale,actor);
+    notify(shop,sale,actor,row.created_at);
    }
   }catch(error){console.warn('Notificações de vendas: leitura Cloud indisponível.',error);}
   finally{busy=false;if(again){again=false;void scan();}}
