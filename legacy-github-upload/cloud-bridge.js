@@ -192,13 +192,13 @@ function installCloudNavigationTracking(){
 }
 const endpoint=String(cfg.url||'').replace(/\/$/,'');
 let tokens=null,profile=null,access=[],lastCloudError='',bootPromise=null;
-const versions=new Map(),bases=new Map();
+const versions=new Map(),bases=new Map(),salesReadCache=new Map();
 const encode=s=>encodeURIComponent(String(s));
 const clone=v=>v===undefined||typeof v==='symbol'?v:structuredClone(v);
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 function shared(key){return key===registryKey||/^store:[^:]+$/.test(String(key));}
 function hasConfig(){return /^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(endpoint)&&String(cfg.publishableKey||'').startsWith('sb_publishable_');}
-function errorFrom(body,status){return new Error(body?.message||body?.msg||body?.error_description||body?.error||`Erro do servidor (${status}).`)}
+function errorFrom(body,status){return Object.assign(new Error(body?.message||body?.msg||body?.error_description||body?.error||`Erro do servidor (${status}).`),{status,code:body?.code});}
 let selectedCloudShop='';
 function beginTransition(message='Loading'){
  document.body.classList.add('mac-cloud-transition');
@@ -266,7 +266,7 @@ function gate(){
 }
 function status(text){const x=document.getElementById('macCloudError');if(x)x.textContent=text||'';lastCloudError=text||'';}
 function sessionGet(){try{return JSON.parse(sessionStorage.getItem(AUTH_CACHE)||'null')}catch{return null}}
-function sessionSave(t){tokens=t;try{if(t)sessionStorage.setItem(AUTH_CACHE,JSON.stringify(t));else {sessionStorage.removeItem(AUTH_CACHE);sessionStorage.removeItem(NAV_CACHE)}}catch{}}
+function sessionSave(t){if(!t){versions.clear();bases.clear();salesReadCache.clear();}tokens=t;try{if(t)sessionStorage.setItem(AUTH_CACHE,JSON.stringify(t));else {sessionStorage.removeItem(AUTH_CACHE);sessionStorage.removeItem(NAV_CACHE)}}catch{}}
 async function raw(path,options={}){
  const headers={'apikey':cfg.publishableKey,...options.headers};
  const r=await fetch(endpoint+path,{...options,headers});
@@ -306,8 +306,17 @@ async function peekSales(storeId){
  if(!tokens||profile?.role!=='admin')return [];
  const key='store:'+String(storeId);
  if(!shared(key))return [];
- const rows=await authRequest('/rest/v1/mac_vision_docs?key=eq.'+encode(key)+'&select=data&limit=1');
- return Array.isArray(rows[0]?.data?.sales)?rows[0].data.sales:[];
+ const owner=profile.user_id, prior=salesReadCache.get(key);
+ if(prior?.owner===owner){
+  const meta=await authRequest('/rest/v1/mac_vision_docs?key=eq.'+encode(key)+'&select=revision&limit=1');
+  if(profile?.user_id!==owner)throw Error('A sessão mudou.');
+  if(meta[0]&&Number(meta[0].revision)===prior.revision)return prior.sales;
+ }
+ const rows=await authRequest('/rest/v1/mac_vision_docs?key=eq.'+encode(key)+'&select=data,revision&limit=1');
+ if(profile?.user_id!==owner)throw Error('A sessão mudou.');
+ const row=rows[0],sales=Array.isArray(row?.data?.sales)?row.data.sales:[];
+ if(row)salesReadCache.set(key,{owner,revision:Number(row.revision),sales});else salesReadCache.delete(key);
+ return sales;
 }
 async function get(key){
  if(!shared(key))throw Error('Esta chave não pertence à base de dados partilhada.');
@@ -318,7 +327,14 @@ async function get(key){
   else versions.set(key,0);
   bases.set(key,clone(reg));return reg;
  }
+ const owner=profile?.user_id;
+ if(owner&&versions.get(key)>0&&bases.has(key)){
+  const meta=await authRequest('/rest/v1/mac_vision_docs?key=eq.'+encode(key)+'&select=revision&limit=1');
+  if(profile?.user_id!==owner)throw Error('A sessão mudou.');
+  if(meta[0]&&Number(meta[0].revision)===versions.get(key))return clone(bases.get(key));
+ }
  const rows=await authRequest('/rest/v1/mac_vision_docs?key=eq.'+encode(key)+'&select=data,revision&limit=1');
+ if(profile?.user_id!==owner)throw Error('A sessão mudou.');
  return setBase(key,rows[0]);
 }
 const MISSING=Symbol('missing');
@@ -811,7 +827,7 @@ async function factoryReset(confirmation){
  if(profile?.role!=='admin')throw Error('Apenas um administrador pode repor a aplicação.');
  const result=await authRequest('/functions/v1/mac-vision-factory-reset',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirmation})});
  if(!result?.reset)throw Error('A reposição da Cloud não foi confirmada.');
- versions.clear();bases.clear();access=[];selectedCloudShop='';if(profile)profile={...profile,app_user_id:null};return result;
+ versions.clear();bases.clear();salesReadCache.clear();access=[];selectedCloudShop='';if(profile)profile={...profile,app_user_id:null};return result;
 }
 async function signOut(){
  beginTransition('A terminar sessão…');

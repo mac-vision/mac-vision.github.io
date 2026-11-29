@@ -2714,9 +2714,16 @@ async function persist(){
    setLocalStatus(false);
    console.error('MAC Vision: falha a guardar a loja '+shopId,err);
    const quota=err?.name==='QuotaExceededError'||/quota|storage.*full|space|capacidade|espaço/i.test(String(err?.message||''));
-   const message=quota
-    ?'Armazenamento do navegador cheio. Exporta um backup JSON antes de sair; os dados ainda não foram guardados.'
-    :'Não foi possível guardar neste navegador. Exporta um backup JSON antes de sair.';
+   const remote=Boolean(window.macCloud?.shared('store:'+shopId));
+   const status=Number(err?.status||0),detail=String(err?.message||'');
+   const reason=status===401||/sessão expirada|JWT/i.test(detail)?'Sessão Cloud expirada.'
+     :status===403||/permission|permissão|row.level.security/i.test(detail)?'Sem autorização para guardar na Cloud.'
+     :/conflito|simultâneo|alterada muitas vezes/i.test(detail)?'Conflito de alterações na Cloud.'
+     :!navigator.onLine||/failed to fetch|network|load failed/i.test(detail)?'Ligação à Cloud indisponível.'
+     :'Não foi possível confirmar a gravação na Cloud.';
+   const message=remote?reason+' Alterações pendentes. Não feches a aplicação antes de guardar ou exportar um backup.'
+     :quota?'Armazenamento do navegador cheio. Exporta um backup JSON antes de sair; os dados ainda não foram guardados.'
+     :'Não foi possível guardar neste navegador. Exporta um backup JSON antes de sair.';
    if(Date.now()-macLastSaveFailureAt>8000){macLastSaveFailureAt=Date.now();toast(message,true)}
    return false;
   }
@@ -5693,12 +5700,14 @@ async function macRPC(action,args={}){
 }
 </script>
 <script src="./legacy-github-upload/cloud-config.js"></script>
-<script src="./legacy-github-upload/cloud-bridge.js?v=20261129-sales-notifications"></script>
+<script src="./legacy-github-upload/cloud-bridge.js?v=20261129-independent-cache1"></script>
 <script>
 window.macCloud.loadGate()
  .then(()=>start())
  .then(()=>window.macCloud.autoLogin())
- .then(()=>{setInterval(()=>{if(session && !document.hidden)void macRefreshLocalState()},12000)})
+ .then(()=>{setInterval(()=>{if(session && !document.hidden)void macRefreshLocalState()},30000);
+ window.addEventListener('online',()=>{if(session&&currentShopId&&macStateDirty&&saveTimer===null)void macFlushChangesForExit();});
+ })
  .catch(async err=>{console.error('MAC Cloud:',err);alert('MAC Vision: '+err.message);if(window.macCloud?.session){await window.macCloud.signOut();}else{window.macCloud?.endTransition?.();}});
 
 </script>
