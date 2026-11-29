@@ -254,6 +254,18 @@ export function mountMacBridge(frame: HTMLIFrameElement) {
       const me=await identity();const r=await supabase.from('profiles').select('preferences').eq('id',me.id).single();
       if(r.error)throw r.error;return (r.data.preferences as Record<string,any>)[p.key]??null;
     }
+    if(name==='sales-notifications'){
+      const me=await identity();
+      const since=String(p.since||'');
+      if(!Number.isFinite(Date.parse(since)))throw Error('Data inválida.');
+      const rows:any[]=[];
+      for(let offset=0;;offset+=1000){
+        const result=await supabase.from('mac_sales').select('id,store_id,data,created_by,created_at').eq('wallet_id',me.wallet_id).gte('created_at',since).is('deleted_at',null).order('created_at').order('store_id').order('id').range(offset,offset+999);
+        if(result.error)throw result.error;
+        rows.push(...result.data);if(result.data.length<1000)break;
+      }
+      return rows;
+    }
     if(name==='read'){if(p.accept)cache.delete(p.key);return read(p.key);}
     if(name==='write'&&['custom-fonts','mac-vision-personalized-error-audio-v1'].includes(p.key)){
       await identity();const r=await supabase.rpc('mac_set_preference',{k:p.key,v:p.value});if(r.error)throw r.error;return true;
