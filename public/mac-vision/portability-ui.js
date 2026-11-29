@@ -26,7 +26,8 @@
  html[data-theme] #macPortabilityDialog .mac-port-options .mac-port-yes:is(:hover,:focus-visible,:active){background:var(--traffic-good,var(--accent))!important;border-color:var(--traffic-good,var(--accent))!important}
  html[data-theme] #macPortabilityDialog .mac-port-options .mac-port-no:is(:hover,:focus-visible,:active){background:var(--red)!important;border-color:var(--red)!important}
  #macPortabilityDialog .mac-port-close{width:32px;min-height:32px;padding:0}
- .mac-history-portability{display:inline-flex;align-items:center;justify-content:center}
+ .mac-history-portability{display:inline-flex;align-items:center;justify-content:center;background:var(--surface2);border-color:var(--border)}
+ #historyTable .mac-sale-actions{min-width:max-content;flex-wrap:nowrap}
  `;
  document.head.appendChild(style);
  // The original document applies zoom; viewport units are scaled by it too.
@@ -52,7 +53,7 @@
  }
  window.addEventListener('resize',()=>requestAnimationFrame(fitSidebar));
  E('mobileMenuToggle')?.addEventListener('click',()=>requestAnimationFrame(fitSidebar));
- new ResizeObserver(()=>requestAnimationFrame(fitSidebar)).observe(E('mainApp'));
+ if(typeof ResizeObserver==='function'&&E('mainApp'))new ResizeObserver(()=>requestAnimationFrame(fitSidebar)).observe(E('mainApp'));
  requestAnimationFrame(fitSidebar);
  const dialog=document.createElement('dialog');dialog.id='macPortabilityDialog';dialog.setAttribute('aria-labelledby','macPortabilityTitle');
   dialog.innerHTML='<div class="mac-port-heading"><h2 id="macPortabilityTitle">📲 MÓVEL COM PORTABILIDADE ?</h2><button type="button" class="btn mac-port-close" aria-label="Fechar">✕</button></div><div class="mac-port-options"><button type="button" class="btn mac-port-yes" data-port-answer="yes" aria-label="Sim, com portabilidade">✅</button><button type="button" class="btn mac-port-no" data-port-answer="no" aria-label="Não, sem portabilidade">❌</button></div>';
@@ -81,7 +82,7 @@
    }
    const editing=state.sales.find(s=>s.id===E('saleEditId').value);
    const label=E('saleLabel').value;
-   const displayed=typeof macProductName==='function'?macProductName('mobile',label):label;
+   const displayed=E('saleLabel').selectedOptions[0]?.textContent?.trim()||label;
    const selectedKind=E('saleKind').value;
    const candidate={kind:['mobile_products','mobile_sheet'].includes(selectedKind)?'mobile':selectedKind,label,meta:{catalogProduct:displayed}};
    let answer=rules.value(editing);
@@ -92,7 +93,7 @@
    bypassSubmit=true;
    try{form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));}finally{bypassSubmit=false;}
    const record=editing?state.sales.find(s=>s.id===editing.id):state.sales.find(s=>!before.has(s.id));
-   if(!record)return;
+   if(!record||record===editing)return;
    record.meta={...oldMeta,...record.meta};
    if(rules.eligible(candidate)){record.meta.mobilePortability=answer;}
    else delete record.meta.mobilePortability;
@@ -107,28 +108,40 @@
  renderHistory=function(){
   const result=oldHistory.apply(this,arguments);
   for(const row of E('historyTable')?.querySelectorAll('tbody tr')||[]){
-   const edit=row.querySelector('[data-edit-sale]');if(!edit)continue;
+   const edit=row.querySelector('[data-edit-sale]');if(!edit||row.querySelector('[data-port-sale]'))continue;
    const sale=state.sales.find(s=>s.id===edit.dataset.editSale);if(!rules.eligible(sale))continue;
    const button=document.createElement('button');button.type='button';button.className='btn small mac-sale-action mac-history-portability';button.dataset.portSale=sale.id;
-   button.textContent=rules.value(sale)===true?'📲':'📱';
-   button.title='Portabilidade: '+(rules.value(sale)===true?'SIM':'NÃO')+' — Editar';button.setAttribute('aria-label',button.title);
+   button.textContent='📲';
+   const answer=rules.value(sale);
+   button.title='Portabilidade: '+(answer===true?'SIM':answer===false?'NÃO':'Não definida')+' — Editar';button.setAttribute('aria-label',button.title);
    edit.before(button);
   }
   return result;
  };
  E('historyTable')?.addEventListener('click',async event=>{
-  const button=event.target.closest('[data-port-sale]');if(!button||saving)return;
-  event.preventDefault();const sale=state.sales.find(s=>s.id===button.dataset.portSale);if(!rules.eligible(sale))return;
-  if(isCollaborator()&&norm(sale.employee)!==norm(session?.employee)&&!macCan('sales.edit'))return toast('Só podes editar as tuas próprias vendas.',true);
+  const button=event.target.closest('[data-port-sale]');if(!button||saving||!session)return;
+  event.preventDefault();event.stopImmediatePropagation();
+  const id=button.dataset.portSale,shopId=button.dataset.portStore||currentShopId;
+  const allowed=()=>!!session&&(session.role==='gestor'?(shopId===currentShopId||accessibleManagerStores().some(st=>st.id===shopId)&&macCanAdministerStore(shopId)):shopId===currentShopId);
+  if(!allowed())return toast('Não tens acesso a esta loja.',true);
   saving=true;button.disabled=true;
   try{
+   const first=await dataForStore(shopId),sale=first.sales.find(s=>s.id===id);
+   if(!rules.eligible(sale))throw Error('Esta venda já não está disponível para portabilidade.');
+   if(isCollaborator()&&norm(sale.employee)!==norm(session?.employee)&&!macCan('sales.edit',shopId))throw Error('Só podes editar as tuas próprias vendas.');
    const answer=await ask();if(answer===null)return;
-   sale.meta={...sale.meta,mobilePortability:answer};macMarkUnsaved();
-   if(!await macFlushChangesForExit())throw Error('Portabilidade não confirmada na Cloud. Mantém a sessão aberta e tenta novamente.');
+   if(!allowed())throw Error('Não tens acesso a esta loja.');
+   if(!await macFlushChangesForExit())throw Error('Existem alterações por guardar. Tenta novamente.');
+   const data=await dataForStore(shopId),latest=data.sales.find(s=>s.id===id);
+   if(!rules.eligible(latest))throw Error('A venda já não está disponível.');
+   if(isCollaborator()&&norm(latest.employee)!==norm(session?.employee)&&!macCan('sales.edit',shopId))throw Error('Só podes editar as tuas próprias vendas.');
+   latest.meta={...latest.meta,mobilePortability:answer};
+   if(shopId===currentShopId){macMarkUnsaved();if(!await macFlushChangesForExit())throw Error('Portabilidade não confirmada na Cloud. Mantém esta sessão aberta e tenta novamente.');}
+   else await writeKey('store:'+shopId,data);
    render();toast('Portabilidade atualizada na Cloud.');
   }catch(error){toast(error.message,true);}
   finally{saving=false;button.disabled=false;}
- });
+ },true);
  // Administrative deletion must be explicit, never inferred from a missing row.
  let registryBusy=false,registryPending=false;
  async function refreshRegistry(){
