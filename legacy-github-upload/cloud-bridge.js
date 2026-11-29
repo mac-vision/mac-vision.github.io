@@ -931,6 +931,7 @@ async function showFirstEmployeeWelcome(){
   dialog.querySelector('.welcome-motivation p').textContent='Hoje começa uma nova etapa. Lidera pelo exemplo, inspira a tua equipa e transforma cada desafio numa oportunidade. Entra em cada dia com ambição, foco e determinação. Cada atendimento conta, cada venda faz a diferença e cada objetivo é uma oportunidade de superação. Acredita na tua equipa, exige o melhor de ti e nunca percas a vontade de vencer. Juntos, vamos mais longe!';
   E('macWelcomeCurrent').defaultValue='';E('macWelcomeCurrent').value='';
  }
+ if(!isManager)dialog.querySelector('.welcome-motivation').hidden=true;
  const mark=dialog.querySelector('.welcome-mark');
  const activeAvatar=document.querySelector('#activeUserPhoto .employee-avatar');
  if(activeAvatar)mark.replaceChildren(activeAvatar.cloneNode(true));
@@ -962,7 +963,97 @@ async function showFirstEmployeeWelcome(){
  });
  dialog.addEventListener('cancel',e=>e.preventDefault());
  document.head.append(style);document.body.append(dialog);dialog.showModal();
+ if(!isManager)await new Promise(resolve=>dialog.addEventListener('close',resolve,{once:true}));
 }
+
+const dailyMotivationBank={"themes":[["🚀","Supera os teus limites","Hoje tens uma nova oportunidade de mostrar até onde consegues chegar."],["🎯","Transforma metas em conquistas","Um objetivo alcança-se com escolhas concretas, não apenas com boas intenções."],["🔥","Faz da atitude a tua força","A energia que trazes para a loja pode transformar o ritmo de todo o teu dia."],["💪","Enfrenta os desafios","Uma resposta negativa não determina o resultado do próximo atendimento."],["💎","Eleva a qualidade","O cliente recorda a atenção que recebeu muito depois de esquecer os detalhes do produto."],["🏆","Trabalha para conquistar","Uma conquista comercial vale ainda mais quando nasce de uma solução útil para o cliente."],["⚡","Começa com energia","O início do turno é a tua oportunidade de definir o tom das próximas horas."],["📈","Evolui em cada atendimento","Cada conversa traz uma lição que pode melhorar a tua próxima abordagem."],["🤝","Ganha a confiança","A confiança não se exige: constrói-se quando ouves, esclareces e cumpres."],["🧠","Mantém a serenidade","Mesmo num atendimento exigente, a calma dá-te espaço para escolher a melhor resposta."],["🌟","Valoriza o teu talento","O teu conhecimento ganha valor quando o transformas em ajuda concreta para alguém."],["🥇","Cultiva uma mentalidade vencedora","O verdadeiro progresso mede-se pela vontade de melhorar, mesmo depois de um bom resultado."],["🧭","Mantém o rumo","Um dia movimentado torna-se mais simples quando sabes qual é a tua prioridade."],["💡","Cria oportunidades","Não esperes pelo cliente perfeito para fazeres uma grande venda."],["🦁","Arrisca uma abordagem melhor","Experimentar uma pergunta diferente pode abrir uma conversa que parecia terminada."],["🔑","Persiste com inteligência","Persistir não é insistir sempre da mesma forma, mas adaptar a tua estratégia."],["❤️","Dá significado ao teu trabalho","Por trás de cada pedido existe alguém que espera ser compreendido e bem atendido."],["⏳","Aproveita cada momento","Os minutos entre atendimentos também podem preparar as oportunidades que se seguem."],["🧩","Faz a diferença na equipa","Uma equipa mais forte começa na disponibilidade de cada pessoa para partilhar e aprender."],["🎖️","Honra o teu compromisso","A consistência nas tarefas menos visíveis sustenta os resultados que todos reconhecem."],["🚀","Vai além do esperado","Superar um objetivo começa por não considerar suficiente aquilo que ainda podes melhorar."],["👑","Constrói motivos de orgulho","Imagina terminar o turno sabendo que deste o teu melhor em cada oportunidade."]],"actions":[["escuta","Faz perguntas abertas antes de apresentar uma proposta, para perceber o que realmente interessa ao cliente."],["clareza","Explica as vantagens de cada solução de forma simples, sem promessas que não possas cumprir."],["preparação","Revê as ofertas e os produtos antes de começares, para responderes com segurança quando surgir uma dúvida."],["atenção","Repara nas pequenas pistas durante a conversa, porque podem revelar necessidades ainda não mencionadas."],["iniciativa","Apresenta uma alternativa relevante quando a primeira proposta não responde ao que o cliente procura."],["disciplina","Organiza as prioridades do turno e protege o tempo destinado aos contactos e seguimentos."],["empatia","Adapta a tua abordagem ao ritmo do cliente e dá-lhe espaço para esclarecer o que o preocupa."],["curiosidade","Explora uma necessidade adicional sem presumir que todos os clientes procuram a mesma coisa."],["rigor","Confirma os detalhes da venda e das condições antes de concluir o registo."],["autonomia","Resolve o que está ao teu alcance e pede apoio quando a resposta exige conhecimento adicional."],["colaboração","Partilha com um colega uma abordagem que tenha resultado e aproveita também as ideias da equipa."],["organização","Mantém os teus próximos passos definidos para não deixares oportunidades pendentes por esquecimento."],["adaptabilidade","Se a conversa não avançar, muda a pergunta ou a forma de explicar em vez de repetires a mesma proposta."],["autenticidade","Fala com naturalidade e recomenda apenas aquilo que faz sentido para a situação apresentada."],["prática","Escolhe uma competência comercial que queiras aperfeiçoar e pratica-a conscientemente nos atendimentos."],["responsabilidade","Assume o acompanhamento de cada compromisso até o cliente ter uma resposta clara."],["observação","Identifica o que facilitou os melhores atendimentos e aplica esse conhecimento nas próximas conversas."],["objetividade","Define uma pequena meta para o próximo período do turno e acompanha o progresso sem perder qualidade."],["paciência","Dá tempo ao cliente para decidir e responde às suas dúvidas com respeito."],["comunicação","Confirma se a pessoa compreendeu a proposta antes de avançar para o passo seguinte."],["aprendizagem","Quando algo correr menos bem, identifica uma melhoria concreta que possas aplicar ainda hoje."],["proatividade","Utiliza os momentos mais tranquilos para preparar contactos e verificar oportunidades que mereçam seguimento."]],"endings":[["coragem","Não deixes que um resultado menos favorável retire a coragem necessária para tentares novamente."],["confiança","Confia no que sabes e permite que a experiência te ensine aquilo que ainda não dominas."],["determinação","Termina o turno com a certeza de que não desististe perante o primeiro obstáculo."],["foco","Concentra-te no próximo passo bem executado em vez de te deixares dominar pela distância até à meta."],["ambição","Usa cada progresso como incentivo para procurares um resultado ainda melhor."],["resiliência","O que importa depois de uma dificuldade é a forma como escolhes continuar."],["equilíbrio","Um excelente desempenho também depende de respeitares o teu ritmo e manteres a cabeça clara."],["consistência","São as pequenas conquistas de hoje que constroem os grandes resultados de amanhã."],["dedicação","O cuidado que colocas nas pequenas tarefas dá valor ao trabalho que realizas."],["humildade","Celebra aquilo que corre bem e conserva a abertura para aprender com o que pode melhorar."],["entusiasmo","Leva contigo a satisfação de ajudar alguém a encontrar uma solução que lhe seja útil."],["perseverança","Uma sequência de esforços bem orientados pode mudar o rumo de um dia inteiro."],["serenidade","Responde aos imprevistos com ponderação e não permitas que te roubem a qualidade do atendimento."],["compromisso","Faz com que a última conversa do turno receba o mesmo cuidado que a primeira."],["imaginação","Uma boa ideia aplicada no momento certo pode transformar uma conversa comum numa oportunidade."],["otimismo","Um novo atendimento é uma possibilidade em aberto, independentemente do que aconteceu antes."],["profissionalismo","Deixa que a qualidade das tuas ações fale pelo teu trabalho."],["propósito","Recorda que um resultado sustentável começa numa relação comercial honesta e útil."],["crescimento","Quando terminares o dia, reconhece também o que aprendeste, não apenas aquilo que vendeste."],["integridade","Escolhe sempre a solução correta para o cliente, mesmo quando isso exige mais esforço."],["vontade","O teu próximo avanço começa na decisão de fazer alguma coisa melhor do que ontem."],["orgulho","Que o teu balanço do dia inclua a satisfação de teres trabalhado com brio e respeito."]]};
+const dailyMotivationSize=22*22*22;
+function dailyMotivationCopy(slot){
+ const {themes,actions,endings}=dailyMotivationBank;
+ const [icon,theme,first]=themes[slot%22], [skill,second]=actions[Math.floor(slot/22)%22], [value,third]=endings[Math.floor(slot/484)%22];
+ return {title:icon+' '+theme+' com '+skill+' e '+value+'!',paragraphs:[first,second,third]};
+}
+function motivationDate(when=new Date()){
+ const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Lisbon',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(when);
+ const field=key=>parts.find(p=>p.type===key)?.value;
+ return field('year')+'-'+field('month')+'-'+field('day');
+}
+function motivationScheduled(storeState,user,date){
+ if(user?.role!=='colaborador'||!Array.isArray(storeState?.schedules))return false;
+ const person=norm(user.employee||user.name||'');if(!person)return false;
+ return storeState.schedules.some(row=>{
+  if(row?.date!==date||norm(row.employee)!==person)return false;
+  const code=String(row.code||'').trim().toUpperCase();
+  if(!['A','B','C','D','E','G','H','I'].includes(code))return false;
+  const hours=storeState.codeTimes?.[code]||START_DATA.codeTimes?.[code]||{};
+  const start=hours.start||row.start,end=hours.end||row.end;
+  const valid=value=>/^(?:[01]?\d|2[0-3]):[0-5]\d$|^24:00$/.test(String(value||''));
+  return valid(start)&&valid(end)&&String(start)!==String(end);
+ });
+}
+let dailyMotivationBusy=false,dailyMotivationChecked='';
+async function showDailyMotivation(){
+ if(dailyMotivationBusy||signingOut||profile?.role!=='colaborador'||session?.role!=='colaborador'||document.hidden||document.getElementById('macEmployeeWelcome')||document.getElementById('macDailyMotivation'))return;
+ const owner=profile.user_id,person=session,shop=currentShopId,date=motivationDate(),key=owner+'|'+date;
+ if(dailyMotivationChecked===key||!motivationScheduled(state,person,date))return;
+ dailyMotivationBusy=true;
+ const valid=()=>!signingOut&&profile?.user_id===owner&&session===person&&currentShopId===shop&&motivationDate()===date&&motivationScheduled(state,person,date);
+ const existing=()=>authRequest('/rest/v1/mac_vision_daily_motivation?select=slot&user_id=eq.'+encode(owner)+'&work_date=eq.'+encode(date)+'&limit=1');
+ try{
+  if((await existing()).length){dailyMotivationChecked=key;return;}
+  if(!valid())return;
+  let slot=null;
+  const first=crypto.getRandomValues(new Uint32Array(1))[0]%dailyMotivationSize;
+  for(let i=0;i<dailyMotivationSize&&valid();i++){
+   const candidate=(first+i)%dailyMotivationSize;
+   const result=await authRequest('/rest/v1/rpc/mac_claim_daily_motivation',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_slot:candidate})});
+   if(Number.isInteger(result)&&result===candidate){slot=result;break;}
+   if((await existing()).length){dailyMotivationChecked=key;return;}
+   if(i>=127){console.warn('Sem mensagem disponível nesta tentativa.');return;}
+  }
+  if(slot===null||!valid())return;
+  dailyMotivationChecked=key;
+  const copy=dailyMotivationCopy(slot),user=currentStore()?.users?.find(u=>String(u.id)===String(person.id));
+  const name=String(person.name||person.employee||''),firstName=name.trim().split(/\s+/)[0]||name;
+  const greeting=['masculino','feminino','neutro'].includes(user?.welcomeGreeting)?user.welcomeGreeting:suggestWelcomeGreeting(name);
+  const dialog=document.createElement('dialog');dialog.id='macDailyMotivation';dialog.lang='pt-PT';dialog.setAttribute('aria-labelledby','macDailyMotivationTitle');
+  dialog.innerHTML='<div class="daily-photo"></div><h2 id="macDailyMotivationTitle"></h2><p class="daily-profile"></p><p class="daily-date"></p><div class="daily-message"><h3></h3><div class="daily-paragraphs"></div></div><button type="button" class="btn primary">Começar a vender →</button>';
+  const avatar=document.querySelector('#activeUserPhoto .employee-avatar'),mark=dialog.querySelector('.daily-photo');
+  if(avatar)mark.append(avatar.cloneNode(true));else mark.innerHTML=avatarFor(name,user?.photo||'');
+  dialog.querySelector('h2').textContent=(greeting==='feminino'?'Bem-vinda, ':greeting==='masculino'?'Bem-vindo, ':'Boas-vindas, ')+firstName+'!';
+  dialog.querySelector('.daily-profile').textContent=name+' · '+(document.getElementById('activeUserCargo')?.textContent?.trim()||'Colaborador');
+  dialog.querySelector('.daily-date').textContent=new Intl.DateTimeFormat('pt-PT',{timeZone:'Europe/Lisbon',dateStyle:'long'}).format(new Date());
+  dialog.querySelector('h3').textContent=copy.title;
+  for(const sentence of copy.paragraphs){const p=document.createElement('p');p.textContent=sentence;dialog.querySelector('.daily-paragraphs').append(p);}
+  dialog.querySelector('button').addEventListener('click',()=>dialog.close());
+  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+  document.body.append(dialog);dialog.showModal();
+ }catch(error){console.warn('Motivação diária indisponível:',error.message);}
+ finally{dailyMotivationBusy=false;}
+}
+const dailyStyle=document.createElement('style');dailyStyle.id='mac-daily-motivation-style';dailyStyle.textContent=`
+#macDailyMotivation{width:min(450px,calc(100vw - 28px));max-height:calc(100dvh - 36px);overflow:auto;box-sizing:border-box;border:1px solid var(--border);border-radius:22px;padding:24px;background:var(--surface);color:var(--text);box-shadow:0 25px 80px #0006;text-align:center}
+#macDailyMotivation::backdrop{background:rgba(10,15,23,.54);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#macDailyMotivation .daily-photo{display:grid;place-items:center;width:76px;height:76px;margin:0 auto 13px;border-radius:50%;overflow:hidden;background:var(--surface2)}
+#macDailyMotivation .daily-photo .employee-avatar{width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;border-radius:50%!important;display:grid!important;place-items:center!important;overflow:hidden!important;font-size:26px!important}
+#macDailyMotivation .daily-photo img{width:100%;height:100%;object-fit:cover}
+#macDailyMotivation h2{font-size:23px;margin:0 0 6px;line-height:1.25}
+#macDailyMotivation .daily-profile,#macDailyMotivation .daily-date{font-size:12px;color:var(--muted);margin:5px 0}
+#macDailyMotivation .daily-message{background:var(--surface2);border:1px solid var(--border);border-radius:14px;padding:16px;margin:17px 0}
+#macDailyMotivation h3{font-size:16px;line-height:1.4;margin:0 0 14px;text-wrap:balance}
+#macDailyMotivation .daily-paragraphs{display:grid;gap:14px}
+#macDailyMotivation .daily-paragraphs p{font-size:14px;line-height:1.6;color:var(--text);margin:0;text-align:center;word-break:normal;overflow-wrap:normal;hyphens:none!important;-webkit-hyphens:none!important}
+#macDailyMotivation button{width:100%;min-height:43px;white-space:normal}
+@media(max-width:380px){#macDailyMotivation{padding:16px}#macDailyMotivation .daily-message{padding:12px}}
+@media(prefers-reduced-motion:no-preference){#macDailyMotivation[open]{animation:macDailyMotivationEnter .24s ease-out}@keyframes macDailyMotivationEnter{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}}
+`;document.head.append(dailyStyle);
+async function showWelcomeFlow(){
+ try{await showFirstEmployeeWelcome();}catch(e){console.warn('Boas-vindas indisponíveis.',e.message);}
+ await showDailyMotivation();
+}
+window.addEventListener('focus',()=>void showDailyMotivation());
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)void showDailyMotivation();});
+
 async function autoLogin(){
  if(!profile)throw Error('Sem perfil Cloud.');
  const accountId=profile.app_user_id;
@@ -987,7 +1078,7 @@ async function autoLogin(){
  try{restoreCloudNavigation(savedNavigation);}catch(e){console.warn('Não foi possível recuperar a página anterior.',e);}
  resumeCloudNavigation=false;installCloudNavigationTracking();saveCloudNavigation();
  endTransition();
- if(['colaborador','gestor'].includes(profile?.role))void showFirstEmployeeWelcome().catch(e=>console.warn('Boas-vindas indisponíveis.',e.message));
+ if(['colaborador','gestor'].includes(profile?.role))void showWelcomeFlow();
 }
 async function bindIdentity(id){
  if(profile?.role!=='admin')throw Error('Só um administrador pode associar esta conta.');
