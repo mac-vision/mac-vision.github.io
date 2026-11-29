@@ -2233,7 +2233,7 @@ body.mac-starting:not(.mac-cloud-transition) #macStartupLoading{position:fixed;i
  <div id="macSharedCommissionStatus" class="mac-shared-commission-status" aria-live="polite"></div><div id="weightsGrid"></div></div></div>
  <div class="config-subview" id="configPanelData" hidden>
   <div class="surface card"><div class="section-head"><div><div class="mac-settings-title-row"><button type="button" class="btn ghost mac-settings-back-arrow" data-config-back aria-label="Voltar às Definições" title="Voltar às Definições">←</button><h2>🗂️ Gestão de Dados</h2></div><p class="muted smalltext">As operações de dados por loja mantêm o respetivo âmbito.</p></div>
-   <div class="field mac-data-store-field" hidden><label for="macGlobalDataStore">Loja para operações de dados</label><select id="macGlobalDataStore" title="Loja para backup, restauro e eliminação por categoria"></select></div></div>
+   <div class="field mac-data-store-field" hidden><select id="macGlobalDataStore" aria-label="Selecionar loja" title="Selecionar loja"><option value="__rc_all_data_stores__">Todas as Lojas</option></select></div></div>
    <div id="dataMenuHome" class="data-menu-grid">
      <button type="button" class="config-menu-tile" data-data-target="backup"><span class="config-menu-icon">📦</span><span><strong>Cópias de Segurança</strong><small>Guardar e restaurar dados; exportar CSV</small></span><span class="config-chevron">›</span></button>
      <button type="button" class="config-menu-tile" data-data-target="audit"><span class="config-menu-icon">📋</span><span><strong>Log de Acesso</strong><small>Consultar e exportar a atividade registada</small></span><span class="config-chevron">›</span></button>
@@ -11077,6 +11077,8 @@ window.macRefreshWalletLabel=function(){const el=document.getElementById('profil
  // Acrescentar «Todas as Lojas» às Definições, em modo de consulta.
  const storeSelect=el('storeSelect'),settings=el('page-config');
  let settingsAll=false;
+ const dataAllValue="__rc_all_data_stores__";
+ let dataStoreChoice=dataAllValue,dataStoreSwitching=false;
  const pane=document.createElement('div');pane.id='rcSettingsAllStores';pane.className='surface card';pane.hidden=true;
  settings?.prepend(pane);
  function allowed(){return typeof accessibleManagerStores==='function'&&session?.role==='gestor'?accessibleManagerStores():[];}
@@ -11094,8 +11096,9 @@ window.macRefreshWalletLabel=function(){const el=document.getElementById('profil
   if(dataPicker){
    dataPicker.closest('.field').hidden=!global;
    if(global){const list=allowed();const sig=list.map(s=>s.id+'|'+s.name).join(';');
-    if(dataPicker.dataset.sig!==sig){dataPicker.replaceChildren(...list.map(s=>new Option(s.name,s.id)));dataPicker.dataset.sig=sig;}
-    dataPicker.value=currentShopId||'';
+    if(dataPicker.dataset.sig!==sig){dataPicker.replaceChildren(new Option('Todas as Lojas',dataAllValue),...list.map(s=>new Option(s.name,s.id)));dataPicker.dataset.sig=sig;}
+    if(dataStoreChoice!==dataAllValue&&(!list.some(s=>s.id===dataStoreChoice)||(!dataStoreSwitching&&dataStoreChoice!==currentShopId)))dataStoreChoice=dataAllValue;
+    dataPicker.value=dataStoreChoice;
    }
   }
  }
@@ -11157,11 +11160,28 @@ window.macRefreshWalletLabel=function(){const el=document.getElementById('profil
  };
  const oldRenderOptions=renderOptions;
  renderOptions=function(){const value=oldRenderOptions.apply(this,arguments);refreshSelect();return value;};
+ const previousDataConfigView=showConfigView;
+ showConfigView=function(view='home'){
+  if(!dataStoreSwitching)dataStoreChoice=dataAllValue;
+  const result=previousDataConfigView.apply(this,arguments);
+  refreshSelect();
+  return result;
+ };
+ const previousDataSubmenu=showDataSubmenu;
+ showDataSubmenu=function(tab='home'){
+  if(tab!=='home'&&macGlobalSettingsScope()&&(dataStoreChoice===dataAllValue||dataStoreSwitching||dataStoreChoice!==currentShopId)){
+   toast('Seleciona uma loja para realizar esta operação.',true);return;
+  }
+  return previousDataSubmenu.apply(this,arguments);
+ };
  el('macGlobalDataStore')?.addEventListener('change',async e=>{
   if(!macGlobalSettingsScope())return;
   const picker=e.target,id=picker.value;
+  if(id===dataAllValue){dataStoreChoice=dataAllValue;refreshSelect();return;}
   if(!allowed().some(s=>s.id===id)){refreshSelect();return;}
-  picker.disabled=true;try{await switchManagerStore(id);}catch(err){toast(err.message,true);}finally{picker.disabled=false;refreshSelect();}
+  dataStoreChoice=id;dataStoreSwitching=true;picker.disabled=true;
+  try{await switchManagerStore(id);}catch(err){toast(err.message,true);}
+  finally{dataStoreSwitching=false;if(currentShopId!==id)dataStoreChoice=dataAllValue;picker.disabled=false;refreshSelect();}
  });
 
  // Evita gerar HTML de painéis ocultos em cada registo de venda, alteração de escala ou receção de senhas.
@@ -14333,13 +14353,15 @@ html[data-theme="uni"].mac-dark #mainApp #accessAdminsPanel #macNewAreaManager{b
 
 </style>
 <style id="mac-data-header-store-20261129">
-#mainApp #configPanelData>.surface.card:not(.mac-data-subpage)>.section-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px 22px;margin-bottom:20px;flex-wrap:wrap}
-#mainApp #configPanelData>.surface.card:not(.mac-data-subpage)>.section-head>div:first-child{flex:1 1 260px;min-width:0}
-#mainApp #configPanelData .mac-data-store-field:not([hidden]){display:flex;flex-direction:column;align-items:stretch;gap:6px;flex:0 1 340px;width:340px;max-width:100%;min-width:0;margin:0 0 0 auto}
+#mainApp #configPanelData>.surface.card:not(.mac-data-subpage)>.section-head{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,340px);align-items:center;gap:12px 20px;margin-bottom:20px}
+#mainApp #configPanelData>.surface.card:not(.mac-data-subpage)>.section-head>div:first-child{display:contents}
+#mainApp #configPanelData>.surface.card:not(.mac-data-subpage)>.section-head .mac-settings-title-row{grid-column:1;grid-row:1;min-width:0}
+#mainApp #configPanelData>.surface.card:not(.mac-data-subpage)>.section-head>div:first-child>p{grid-column:1/-1;grid-row:2;margin:0}
+#mainApp #configPanelData .mac-data-store-field:not([hidden]){display:flex;grid-column:2;grid-row:1;justify-self:end;width:100%;min-width:0;margin:0}
 #mainApp #configPanelData .mac-data-store-field[hidden]{display:none!important}
-#mainApp #configPanelData .mac-data-store-field>label{color:var(--muted);font-size:11px;font-weight:700;line-height:1.3}
 #mainApp #configPanelData .mac-data-store-field>#macGlobalDataStore{box-sizing:border-box;width:100%!important;max-width:100%!important;min-width:0;margin:0}
-@media(max-width:670px){#mainApp #configPanelData>.surface.card:not(.mac-data-subpage)>.section-head{flex-direction:column;align-items:stretch;gap:12px;margin-bottom:16px}#mainApp #configPanelData>.surface.card:not(.mac-data-subpage)>.section-head>div:first-child{flex:0 0 auto}#mainApp #configPanelData .mac-data-store-field:not([hidden]){flex:0 0 auto;width:100%;margin:0}}
+#mainApp #configPanelData>.surface.card:not(.mac-data-subpage)>.section-head:has(.mac-data-store-field[hidden]){grid-template-columns:minmax(0,1fr)}
+@media(max-width:670px){#mainApp #configPanelData>.surface.card:not(.mac-data-subpage)>.section-head:has(.mac-data-store-field:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(0,42%);gap:10px 8px;margin-bottom:16px}#mainApp #configPanelData .mac-data-store-field>#macGlobalDataStore{font-size:12px;padding:8px 6px}}
 </style>
 </body>
 </html>
