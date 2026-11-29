@@ -5256,7 +5256,7 @@ for(const id of ['macTimeZone','macRegionalFormat'])$(id)?.addEventListener('cha
 // Access to shared data and device layout are fully local; master role uses existing manager authorization.
 
 </script>
-<script src="/mac-vision/portability-rules.js"></script>
+<script src="/mac-vision/portability-rules.js?v=20261129-2"></script>
 <script src="/mac-vision/cloud-adapter.js"></script>
 <script>
 start().catch(err=>{console.error(err);toast('Erro ao iniciar: '+err.message,true)});
@@ -10922,8 +10922,9 @@ html[data-theme="uni"].mac-dark #accessStoresPanel #macOpenNewStorePopup{color:#
  function updateShopFilter(el){
    if(!el)return;
    const stores=allowed(),old=el.value;
-   el.hidden=stores.length<=1;
-   if(stores.length<=1)return;
+   const minimum=el===historyFilter?1:2;
+   el.hidden=stores.length<=minimum;
+   if(stores.length<=minimum)return;
    const ids=stores.map(x=>x.id);
    const signature=ids.join('|');if(el.dataset.signature!==signature){
      el.innerHTML='<option value="__all__">Todas as lojas</option>'+stores.map(st=>`<option value="${escapeHTML(st.id)}">${escapeHTML(st.name)}</option>`).join('');
