@@ -2170,7 +2170,7 @@ body.mac-starting:not(.mac-cloud-transition) #macStartupLoading{position:fixed;i
   <div class="section-head mac-create-user-heading"><h2 id="newUserDialogTitle">👤 Criar acesso para colaborador</h2><button type="button" class="btn small" id="cancelNewUserDialogTop" aria-label="Fechar popup">✕</button></div>
 <form autocomplete="off" class="auth-block" id="newUserForm">
       <div class="field"><label for="newUserEmployee">Nome do colaborador</label><input id="newUserEmployee" type="text" maxlength="90" minlength="2" list="newUserEmployeeSuggestions" placeholder="Nome completo" autocomplete="off" required><datalist id="newUserEmployeeSuggestions"></datalist></div>
-      <div class="field"><label for="newUserMoviik">Nome em MOVIIK</label><select id="newUserMoviik"><option value="">Selecionar utilizador MOVIIK</option></select></div><div class="field"><label for="newUserCargo">Cargo</label><select id="newUserCargo"><option value="">Selecionar cargo</option><option>CE</option><option>CE Jr</option><option>AL Sénior +</option><option>AL Sénior</option><option>AL Best</option><option>AL Embaixador</option><option>AL</option><option>AL Jr</option><option>Formando</option><option>Gestor de Loja</option><option>Gestor de Área</option><option>Gestor Beta Tester</option><option>Gestor MAC Vision</option></select></div>
+      <div class="field"><label for="newUserMoviik">Nome em MOVIIK</label><div class="mac-daily-target-trigger-row"><select id="newUserMoviik"><option value="">Selecionar utilizador MOVIIK</option></select><button class="btn small mac-daily-target-trigger" type="button" id="newUserDailyTargetsBtn" title="Editar objetivos diários" aria-label="Editar objetivos diários" aria-haspopup="dialog">🏪</button></div></div><div class="field"><label for="newUserCargo">Cargo</label><select id="newUserCargo"><option value="">Selecionar cargo</option><option>CE</option><option>CE Jr</option><option>AL Sénior +</option><option>AL Sénior</option><option>AL Best</option><option>AL Embaixador</option><option>AL</option><option>AL Jr</option><option>Formando</option><option>Gestor de Loja</option><option>Gestor de Área</option><option>Gestor Beta Tester</option><option>Gestor MAC Vision</option></select></div>
       <div class="access-contact-grid">
        <div class="field"><label for="newUserCAV">CAV</label><input id="newUserCAV" maxlength="40" placeholder="N.º do CAV"></div>
        <div class="field"><label for="newUserSFID">SFID</label><input id="newUserSFID" maxlength="40" placeholder="N.º do SFID"></div>
@@ -2190,7 +2190,7 @@ body.mac-starting:not(.mac-cloud-transition) #macStartupLoading{position:fixed;i
    <input id="editUserId" type="hidden"><input id="editUserStoreId" type="hidden">
    <div class="mac-popup-form-row" id="editUserNameRow">
     <div class="field"><label for="editUserName" id="editUserNameLabel">Nome do utilizador</label><input id="editUserName" maxlength="90" minlength="2" placeholder="Nome completo" required></div>
-    <div class="field" id="editUserMoviikField"><label for="editUserMoviik">Nome em MOVIIK</label><select id="editUserMoviik"><option value="">Selecionar utilizador MOVIIK</option></select></div>
+    <div class="field" id="editUserMoviikField"><label for="editUserMoviik">Nome em MOVIIK</label><div class="mac-daily-target-trigger-row"><select id="editUserMoviik"><option value="">Selecionar utilizador MOVIIK</option></select><button class="btn small mac-daily-target-trigger" type="button" id="editUserDailyTargetsBtn" title="Editar objetivos diários" aria-label="Editar objetivos diários" aria-haspopup="dialog">🏪</button></div></div>
    </div>
    <div class="mac-popup-form-row wide3" id="editUserCargoRow">
     <div class="field" id="editUserCargoField"><label for="editUserCargo">Cargo</label><select id="editUserCargo"><option value="">Selecionar cargo</option><option>Gestor de Loja</option><option>CE</option><option>CE Jr</option><option>AL Sénior +</option><option>AL Best</option><option>AL Sénior</option><option>AL</option><option>AL Jr</option><option>Formando</option><option>AL Embaixador</option><option>Gestor de Área</option><option>Gestor Beta Tester</option><option>Gestor MAC Vision</option></select></div>
@@ -3490,7 +3490,7 @@ async function submitNewUser(e){
   const user=await makeUser(name,role,pass,role==='colaborador'?(employee?.name||name):'');
   Object.assign(user,details);
   if(photo){user.photo=photo;if(role==='colaborador'&&employee)employee.photo=photo}
-  if(employee&&role==='colaborador')Object.assign(employee,details);
+  if(employee&&role==='colaborador'){Object.assign(employee,details);if(macNewDailyTargets!==null)employee.dailyTargets=clone(macNewDailyTargets);}
   // Primeiro persiste dados do colaborador, depois a autorização.
   if(role==='colaborador'){await writeKey('store:'+shopId,data);if(shopId===currentShopId)state=data}
   shop.users.push(user);await saveRegistry();
@@ -3534,6 +3534,7 @@ function openUserProfileEditor(id){
  (async()=>{
   const data=await dataForStore(shop.id);
   const staff=data.employees.find(x=>norm(x.name)===norm(u.employee||u.name));
+  macEditDailyTargets=null;macEditDailyTargetsInitial=clone(staff?.dailyTargets||{});macUpdateDailyTargetButtons();
   const p=profileFields(u,staff);
   $('editUserId').value=u.id;$('editUserStoreId').value=shop.id;
   $('editUserName').value=u.name;
@@ -3596,6 +3597,7 @@ async function submitUserProfileEdit(e){
    if(targetShopId===oldShopId&&employee.name!==name)employee.name=name;
    employee.alias=clean($('editUserMoviik').value);
    Object.assign(employee,details);
+   if(macEditDailyTargets!==null)employee.dailyTargets=clone(macEditDailyTargets);
    if(newPhoto!==undefined)employee.photo=newPhoto;
    u.employee=employee.name;
   }else u.employee='';
@@ -6402,7 +6404,17 @@ window.macCloud.loadGate()
   const summarize=(rows,ts)=>{const k=salesKpis(rows),att=ts.filter(isTerminated),canc=ts.filter(isCancelled);const pts=rows.reduce((sum,x)=>sum+num(x.points),0);const pointsFor=kind=>rows.filter(x=>x.kind===kind).reduce((sum,x)=>sum+num(x.points),0);const energyAlarm=rows.filter(x=>x.kind==='business'&&norm(x.label).includes('ENERGIA')&&norm(x.label).includes('ALARME')).reduce((sum,x)=>sum+num(x.qty),0);return {points:pts,fixed:pointsFor('fixed'),mobile:pointsFor('mobile'),marks:pointsFor('mark'),business:pointsFor('business'),nc:k.nc,alarms:k.alarms,alarmPme:k.alarmsPme,energyTv:k.energyTv||0,energyAlarm,standalone:k.energyStandalone||0,attended:att.length,te:att.length?100*pts/att.length:null,td:att.length?100*canc.length/att.length:null,tma:att.length?avg(att.map(x=>num(x.serviceSec))):null};};
   const summary=summarize(sales,tickets);
   const format=(key,value)=>{if(value==null)return '—'; if(key==='te'||key==='td')return nf(value,1)+'%'; if(key==='tma')return secTime(value); return nf(value,pointKeys.has(key)?2:0);};
-  const cells=data=>defs.map(([label,key])=>{const n=data[key],zero=(n===0||n==null),plain=['te','td','tma'].includes(key);return `<div class="mac-ios-value ${zero?'mac-ios-zero':plain?'mac-ios-neutral':'mac-ios-positive'}" data-ios-key="${h(key)}" title="${h(label)}: ${h(format(key,n))}">${h(format(key,n))}</div>`}).join('');
+  const cells=(data,targets=null)=>defs.map(([label,key])=>{
+   const n=data[key],zero=(n===0||n==null),plain=['te','td','tma'].includes(key);
+   const target=targets?.[key],hasTarget=typeof target==='number'&&Number.isFinite(target);
+   let color=zero?'mac-ios-zero':plain?'mac-ios-neutral':'mac-ios-positive';
+   let hint=label.replace('|',' ') + ': '+format(key,n);
+   if(targets!==null){
+    if(hasTarget){hint+=' · Objetivo diário: '+format(key,target);color=n==null?'mac-ios-neutral':n>=target?'mac-ios-goal-met':'mac-ios-goal-missed';}
+    else color='mac-ios-neutral';
+   }
+   return `<div class="mac-ios-value ${color}" data-ios-key="${h(key)}" title="${h(hint)}">${h(format(key,n))}</div>`;
+  }).join('');
   const headers=defs.map(([label,key])=>{const [emoji,name]=label.split('|');return `<div class="mac-ios-heading" data-ios-key="${h(key)}" title="${h(name)}"><span class="mac-ios-heading-icon">${h(emoji)}</span><span class="mac-ios-heading-label">${h(name)}</span></div>`}).join('');
   const header=`<div class="mac-ios-row mac-ios-table-header"><div class="mac-ios-heading mac-ios-label"></div>${headers}</div>`;
   const shopLabel=currentStore()?.name||state.store||'Loja';
@@ -6423,8 +6435,8 @@ window.macCloud.loadGate()
    if(key&&!scheduledNames.has(key))scheduledNames.set(key,canonical);
   }
   const names=[...scheduledNames.values()];
-  const people=names.map(name=>{const id=iosPersonKey(name);const s=sales.filter(x=>iosPersonKey(x.employee)===id);const t=tickets.filter(x=>iosPersonKey(x.employee)===id);return {name,data:summarize(s,t)};}).sort((a,b)=>b.data.points-a.data.points||a.name.localeCompare(b.name,'pt'));
-  const employeeRows=people.map((item,i)=>`<div class="mac-ios-row mac-ios-person-row"><div class="mac-ios-label mac-ios-person"><span class="mac-ios-rank">${i+1}</span>${avatarFor(item.name,employeePhotoIn(state,item.name),'small')}<span class="mac-ios-employee-name" title="${h(item.name)}">${h(item.name)}</span></div>${cells(item.data)}</div>`).join('');
+  const people=names.map(name=>{const id=iosPersonKey(name);const s=sales.filter(x=>iosPersonKey(x.employee)===id);const t=tickets.filter(x=>iosPersonKey(x.employee)===id);const staff=state.employees.find(e=>iosPersonKey(e.name)===id);return {name,data:summarize(s,t),targets:(isCollaborator()||period==='day')?(staff?.dailyTargets||{}):null};}).sort((a,b)=>b.data.points-a.data.points||a.name.localeCompare(b.name,'pt'));
+  const employeeRows=people.map((item,i)=>`<div class="mac-ios-row mac-ios-person-row"><div class="mac-ios-label mac-ios-person"><span class="mac-ios-rank">${i+1}</span>${avatarFor(item.name,employeePhotoIn(state,item.name),'small')}<span class="mac-ios-employee-name" title="${h(item.name)}">${h(item.name)}</span></div>${cells(item.data,item.targets)}</div>`).join('');
   const noScheduled='';
   $id('iosTable').innerHTML=`<div class="mac-ios-scroll mac-ios-table" id="macIosPeopleGrid">${header}${employeeRows||noScheduled}</div>`;
 
@@ -11794,6 +11806,7 @@ html[data-theme="uni"].mac-dark #accessStoresPanel #macOpenNewStorePopup{color:#
          let staff=data.employees.find(x=>normalize(x.name)===normalize(name));
          if(!staff){staff={name,alias:'',target:9,targets:{},photo:''};data.employees.push(staff)}
          Object.assign(staff,details);if(photo)staff.photo=photo;
+         if(macNewDailyTargets!==null)staff.dailyTargets=clone(macNewDailyTargets);
          if(shop.id===currentShopId){state=data;await persist()}else await writeKey('store:'+shop.id,data);
        }
      }
@@ -14144,5 +14157,83 @@ html body #mainApp #page-schedule #shiftLegend .mac-shift-legend-group>.tag .mac
 #page-config .mac-global-user-group>.mac-user-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
 #page-config #macGlobalDataStore{width:100%;max-width:400px}
 </style>
+<style id="mac-daily-ios-target-styles">
+.mac-daily-target-trigger-row{display:flex;align-items:stretch;gap:7px;min-width:0;width:100%}
+.mac-daily-target-trigger-row>select{flex:1 1 0;min-width:0!important;width:0!important}
+.mac-daily-target-trigger-row>.mac-daily-target-trigger{flex:0 0 42px;min-width:42px;width:42px;padding:0!important;align-self:stretch;display:grid;place-items:center;font-size:19px}
+#macDailyTargetsDialog{width:min(580px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;box-sizing:border-box;padding:20px;border:1px solid var(--border);border-radius:16px;background:var(--surface);color:var(--text);box-shadow:0 20px 70px #0005}
+#macDailyTargetsDialog::backdrop{background:#0007}
+#macDailyTargetsDialog h2{margin:0 0 8px;font-size:20px}
+#macDailyTargetsDialog .mac-target-header,#macDailyTargetsDialog .mac-target-line{display:grid;grid-template-columns:minmax(0,1fr) minmax(100px,28%);align-items:center;gap:12px}
+#macDailyTargetsDialog .mac-target-header{font-weight:750;margin:15px 0 8px;padding:0 10px}
+#macDailyTargetsDialog .mac-target-line{background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:8px 10px;margin-bottom:5px}
+#macDailyTargetsDialog .mac-target-line input{box-sizing:border-box;width:100%;min-width:0;min-height:36px;margin:0}
+#macDailyTargetsDialog .mac-target-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+html body #mainApp #page-ios .mac-ios-row .mac-ios-goal-met{background:#e3f1c3!important;color:#386b00!important;border-color:#a9ce71!important;font-weight:800}
+html body #mainApp #page-ios .mac-ios-row .mac-ios-goal-missed{background:#fde3e6!important;color:#a91f32!important;border-color:#e6a3ac!important;font-weight:800}
+html.mac-dark body #mainApp #page-ios .mac-ios-row .mac-ios-goal-met{background:#164a32!important;color:#a7f6c6!important;border-color:#337950!important}
+html.mac-dark body #mainApp #page-ios .mac-ios-row .mac-ios-goal-missed{background:#572530!important;color:#ffb8c2!important;border-color:#a14d5e!important}
+@media(max-width:480px){#macDailyTargetsDialog{padding:14px}#macDailyTargetsDialog .mac-target-line{padding:6px 8px;gap:8px}#macDailyTargetsDialog .mac-target-header{font-size:12px}}
+</style>
+<dialog id="macDailyTargetsDialog" aria-labelledby="macDailyTargetsTitle">
+ <form id="macDailyTargetsForm" autocomplete="off">
+ <h2 id="macDailyTargetsTitle">Editar Objetivos</h2>
+ <p class="smalltext muted" id="macDailyTargetsName"></p>
+ <div class="mac-target-header"><span>Indicador</span><span>Objetivo diário</span></div>
+ <div id="macDailyTargetsRows"></div>
+ <p class="smalltext muted">Deixa em branco os indicadores sem objetivo. Grava depois a ficha do colaborador para aplicar as alterações.</p>
+ <div class="mac-target-actions"><button type="submit" class="btn primary">Gravar</button><button type="button" class="btn" id="macDailyTargetsCancel">Cancelar</button></div>
+ </form>
+</dialog>
+<script id="mac-daily-ios-target-code">
+var macNewDailyTargets=null,macEditDailyTargets=null,macEditDailyTargetsInitial={};
+function macUpdateDailyTargetButtons(){
+ for(const [id,draft] of [['newUserDailyTargetsBtn',macNewDailyTargets],['editUserDailyTargetsBtn',macEditDailyTargets??macEditDailyTargetsInitial]]){
+  const btn=document.getElementById(id);if(btn){const n=Object.keys(draft||{}).length;btn.title=n?'Objetivos diários · '+n+' definido(s)':'Editar objetivos diários';btn.classList.toggle('primary',n>0);}
+ }
+}
+(function(){
+ 'use strict';
+ const E=id=>document.getElementById(id),dlg=E('macDailyTargetsDialog'),form=E('macDailyTargetsForm');
+ const defs=[['points','⚖️ PONDERADOS'],['fixed','🏠 FIXO'],['mobile','📱 MÓVEL'],['marks','🎯 MARCAÇÕES'],['business','💼 + NEGÓCIOS'],['nc','📺 NC'],['alarms','🚨 ALARMES'],['energyTv','⚡ TV'],['attended','👨🏻‍💻 ATD'],['te','📈 TE (%)'],['td','🚨 TD (%)'],['tma','📈 TMA (min:ss)']];
+ let editing='';
+ const fieldId=k=>'macDailyTarget_'+k;
+ for(const [key,label] of defs){
+  const row=document.createElement('div');row.className='mac-target-line';
+  const l=document.createElement('label');l.htmlFor=fieldId(key);l.textContent=label;
+  const input=document.createElement('input');input.id=fieldId(key);input.name=key;
+  if(key==='tma'){input.type='text';input.inputMode='text';input.placeholder='10:00';input.pattern='[0-9]+:[0-5][0-9]';input.title='Tempo em minutos e segundos (ex.: 10:00)';}
+  else {input.type='number';input.min='0';input.step=['nc','alarms','energyTv','attended'].includes(key)?'1':'any';if(key==='te'||key==='td')input.placeholder='35';}
+  row.append(l,input);E('macDailyTargetsRows').append(row);
+ }
+ async function open(mode){
+  if(session?.role!=='gestor')return;
+  const prefix=mode==='new'?'newUser':'editUser';
+  const role=E(prefix+'Role')?.value,shopId=E(prefix+'Store')?.value;
+  if(role!=='colaborador'||!macCanAdministerStore(shopId))return toast('Seleciona uma loja e um colaborador autorizados.',true);
+  const name=clean(E(mode==='new'?'newUserEmployee':'editUserName').value);
+  let values=mode==='new'?macNewDailyTargets:macEditDailyTargets??macEditDailyTargetsInitial;
+  if(mode==='new'&&values===null&&name){try{const data=await dataForStore(shopId);if(!E('newUserDialog').open)return;values=data.employees.find(x=>norm(x.name)===norm(name))?.dailyTargets||{};}catch(err){return toast(err.message,true);}}
+  editing=mode;E('macDailyTargetsName').textContent=name||'Novo colaborador';
+  for(const [key] of defs){const v=values?.[key];E(fieldId(key)).value=typeof v==='number'&&Number.isFinite(v)?(key==='tma'?Math.floor(v/60)+':'+String(v%60).padStart(2,'0'):String(v)):'';}
+  dlg.showModal();
+ }
+ E('newUserDailyTargetsBtn').addEventListener('click',()=>open('new'));
+ E('editUserDailyTargetsBtn').addEventListener('click',()=>open('edit'));
+ E('newUserForm').addEventListener('reset',()=>{macNewDailyTargets=null;macUpdateDailyTargetButtons();});
+ E('macDailyTargetsCancel').addEventListener('click',()=>dlg.close());
+ form.addEventListener('submit',e=>{
+  e.preventDefault();if(!editing||!form.reportValidity())return;
+  const out={};
+  for(const [key] of defs){const raw=E(fieldId(key)).value.trim();if(raw==='')continue;
+   const n=key==='tma'?Number(raw.split(':')[0])*60+Number(raw.split(':')[1]):Number(raw);
+   if(!Number.isFinite(n)||n<0)return toast('Introduz um objetivo válido.',true);out[key]=n;
+  }
+  if(editing==='new')macNewDailyTargets=out;else macEditDailyTargets=out;
+  macUpdateDailyTargetButtons();dlg.close();
+ });
+ dlg.addEventListener('close',()=>{editing='';});
+})();
+</script>
 </body>
 </html>
