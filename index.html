@@ -15669,7 +15669,7 @@ html[data-theme] body #productivityTable .tbl td.traffic-bad{color:#ff667e!impor
  let previousPage='dashboard',owner=null;
  function sync(){
   if(owner!==session){owner=session;previousPage='dashboard';}
-  if(allowed()){const title=managerView()?'Visão Colaborador':'📫 MAC Mail';photo.setAttribute('role','button');photo.tabIndex=0;photo.setAttribute('aria-label','Abrir '+title);photo.title=title;pages[target][0]=title;document.getElementById('macMailboxPageTitle').textContent=managerView()?'👤 Visão Colaborador':'📫 MAC Mail';}
+  if(allowed()){const title='Visão Colaborador';photo.setAttribute('role','button');photo.tabIndex=0;photo.setAttribute('aria-label','Abrir '+title);photo.title=title;pages[target][0]=title;document.getElementById('macMailboxPageTitle').textContent=managerView()?'👤 Visão Colaborador':'Visão Colaborador';}
   else{photo.removeAttribute('role');photo.removeAttribute('tabindex');photo.removeAttribute('aria-label');photo.removeAttribute('title');}
  }
  function open(){
