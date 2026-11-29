@@ -2037,8 +2037,25 @@ body.mac-starting:not(.mac-cloud-transition) #macStartupLoading{position:fixed;i
      <button type="button" class="config-menu-tile" data-config-target="appearance"><span class="config-menu-icon">🎨</span><span><strong>Aparência e Temas</strong><small>Personalizar o aspeto da aplicação</small></span><span class="config-chevron">›</span></button>
      <button type="button" class="config-menu-tile" data-config-target="vision"><span class="config-menu-icon">⚙️</span><span><strong data-rc-config-brand>Configurações do MAC Vision</strong><small>Visibilidade dos menus por perfil de acesso</small></span><span class="config-chevron">›</span></button>
      <button type="button" class="config-menu-tile" data-config-target="language"><span class="config-menu-icon">🌐</span><span><strong>Língua e Região</strong><small>Idioma e formato de apresentação</small></span><span class="config-chevron">›</span></button>
+     <button type="button" class="config-menu-tile" id="macFaqTile" data-config-target="faq" hidden><span class="config-menu-icon">💬</span><span><strong>FAQ</strong><small>Aprende a utilizar o MAC Vision, passo a passo</small></span><span class="config-chevron">›</span></button>
      <button type="button" class="config-menu-tile" id="macInstallEmployeeShortcut" hidden><span class="config-menu-icon">📲</span><span><strong>Instalar no telemóvel</strong><small>Versão mobile · iOS e Android</small></span><span class="config-chevron">›</span></button>
    </div></div>
+ </div>
+ <div class="config-subview" id="configPanelFAQ" hidden>
+  <div class="surface card mac-faq-card">
+   <div class="section-head"><div><div class="mac-settings-title-row"><button type="button" class="btn ghost mac-settings-back-arrow" data-config-back aria-label="Voltar às Definições" title="Voltar às Definições">←</button><h2>💬 FAQ</h2></div><p class="smalltext muted">Aprende a utilizar o MAC Vision ao teu ritmo.</p></div><span class="tag ok">GUIA INTERATIVO</span></div>
+   <div id="macFaqHome"><div class="mac-faq-intro"><div><h3>Bem-vindo ao centro de ajuda!</h3><p class="smalltext muted">Escolhe um tutorial ou começa pela primeira lição. Os exercícios são simulações e não alteram os dados da loja.</p></div><button type="button" id="macFaqStart" class="btn primary">Começar tutorial →</button></div>
+    <div class="mac-faq-progress"><div><strong id="macFaqProgressLabel">0 tutoriais concluídos</strong><span id="macFaqProgressPercent" class="muted smalltext"></span></div><progress id="macFaqProgress" value="0" max="1" aria-label="Progresso dos tutoriais"></progress></div>
+    <label class="mac-faq-search-label" for="macFaqSearch">Procurar ajuda</label><input id="macFaqSearch" type="search" placeholder="🔎 Ex.: vendas, portabilidade, escala, chat…" autocomplete="off">
+    <div id="macFaqTopics" class="config-menu-grid" aria-live="polite"></div>
+    <div class="mac-faq-questions"><h3>Perguntas frequentes</h3><div id="macFaqQuestions"></div></div>
+    <button type="button" id="macFaqReset" class="btn ghost small">Reiniciar progresso dos tutoriais</button>
+   </div>
+   <div id="macFaqLesson" hidden><div class="mac-faq-lesson-top"><button type="button" id="macFaqBack" class="btn ghost small">← Todos os tutoriais</button><span id="macFaqStepCount" class="tag"></span></div><progress id="macFaqStepProgress" value="1" max="1" aria-label="Progresso da lição"></progress>
+    <h3 id="macFaqLessonTitle"></h3><div id="macFaqStep" aria-live="polite"></div>
+    <div class="mac-faq-actions"><button type="button" id="macFaqPrev" class="btn ghost">← Anterior</button><button type="button" id="macFaqOpenMenu" class="btn" hidden>Abrir menu ↗</button><button type="button" id="macFaqNext" class="btn primary">Seguinte →</button></div>
+   </div>
+  </div>
  </div>
  <div class="config-subview" id="configPanelAppearance" hidden>
  <div class="surface card" style="margin-bottom:16px" id="appearanceSettings">
@@ -2615,10 +2632,11 @@ function refreshNavigation(){if(!session)return;const isManager=session.role==='
 function refreshSettingsRoleUI(){
  if(!session)return;
  const manager=session.role==='gestor';
- const permitted=new Set(['appearance','language']);
+ const permitted=new Set(['appearance','language','faq']);
  $$('#configHome [data-config-target]').forEach(el=>{
   el.hidden=!manager&&!permitted.has(el.dataset.configTarget);
  });
+ const faq=$('macFaqTile');if(faq)faq.hidden=manager;
  const install=$('macInstallEmployeeShortcut');
  if(install)install.hidden=manager;
  const panel=$('page-config');
@@ -4219,8 +4237,8 @@ if(window.MutationObserver){
  translationObserver.observe(document.documentElement,{subtree:true,childList:true,characterData:true});
 }
 
-const SETTINGS_VIEWS={vision:['⚙️ Configurações do MAC Vision','configPanelVision'],appearance:['🎨 Aparência e Temas','configPanelAppearance'],access:['Lojas e Utilizadores','configPanelAccess'],employees:['Colaboradores e Mapeamento MOVIIK','configPanelEmployees'],weights:['⚖️ Ponderação e Comissionamento','configPanelWeights'],data:['Gestão de Dados','configPanelData'],language:['🌐 Língua e Região','configPanelLanguage']};
-function showConfigView(view='home'){if(!session)return;if(isCollaborator()&&!['home','appearance','language'].includes(view)&&!(view==='weights'&&macCan('weights.manage'))&&!(view==='data'&&macCan('data.export'))&&!(view==='employees'&&macCan('employees.manage')))return;configView=Object.hasOwn(SETTINGS_VIEWS,view)?view:'home';if(configView==='data')showDataSubmenu('home');if(configView==='access')showAccessSubmenu('home');if(configView==='language')refreshLanguageChoices();$('configHome').hidden=configView!=='home';for(const [key,info] of Object.entries(SETTINGS_VIEWS))$(info[1]).hidden=key!==configView;$('page-title').textContent=configView==='home'?'Definições':SETTINGS_VIEWS[configView][0];$('page-description').textContent=configView==='home'?'Seleciona o menu que pretendes configurar.':'Definições · '+SETTINGS_VIEWS[configView][0];window.scrollTo({top:0,behavior:'instant'});}
+const SETTINGS_VIEWS={vision:['⚙️ Configurações do MAC Vision','configPanelVision'],appearance:['🎨 Aparência e Temas','configPanelAppearance'],access:['Lojas e Utilizadores','configPanelAccess'],employees:['Colaboradores e Mapeamento MOVIIK','configPanelEmployees'],weights:['⚖️ Ponderação e Comissionamento','configPanelWeights'],data:['Gestão de Dados','configPanelData'],language:['🌐 Língua e Região','configPanelLanguage'],faq:['💬 FAQ','configPanelFAQ']};
+function showConfigView(view='home'){if(!session)return;if(view==='faq'&&!isCollaborator())return;if(isCollaborator()&&!['home','appearance','language','faq'].includes(view)&&!(view==='weights'&&macCan('weights.manage'))&&!(view==='data'&&macCan('data.export'))&&!(view==='employees'&&macCan('employees.manage')))return;configView=Object.hasOwn(SETTINGS_VIEWS,view)?view:'home';if(configView==='data')showDataSubmenu('home');if(configView==='access')showAccessSubmenu('home');if(configView==='language')refreshLanguageChoices();$('configHome').hidden=configView!=='home';for(const [key,info] of Object.entries(SETTINGS_VIEWS))$(info[1]).hidden=key!==configView;$('page-title').textContent=configView==='home'?'Definições':SETTINGS_VIEWS[configView][0];$('page-description').textContent=configView==='home'?'Seleciona o menu que pretendes configurar.':'Definições · '+SETTINGS_VIEWS[configView][0];window.scrollTo({top:0,behavior:'instant'});}
 
 function syncPromoHint(){
  const eligible=$('saleKind').value==='fixed'&&['NC','NCPME','NOVOCLIENTE','NOVOCLIENTEPME'].includes(norm($('saleLabel').value));
@@ -11184,7 +11202,7 @@ window.macRefreshWalletLabel=function(){const el=document.getElementById('profil
  function displaySettingsAll(){
   if(!settings)return;
   pane.hidden=!settingsAll;
-  for(const child of settings.children){if(child===pane)continue;child.hidden=settingsAll||(!settingsAll&&child.id!=='configHome'&&child.id!=='configPanelAppearance'&&child.id!=='configPanelAccess'&&child.id!=='configPanelEmployees'&&child.id!=='configPanelWeights'&&child.id!=='configPanelData'&&child.id!=='configPanelVision'&&child.id!=='configPanelLanguage')?true:child.hidden;}
+  for(const child of settings.children){if(child===pane)continue;child.hidden=settingsAll||(!settingsAll&&child.id!=='configHome'&&child.id!=='configPanelAppearance'&&child.id!=='configPanelAccess'&&child.id!=='configPanelEmployees'&&child.id!=='configPanelWeights'&&child.id!=='configPanelData'&&child.id!=='configPanelVision'&&child.id!=='configPanelLanguage'&&child.id!=='configPanelFAQ')?true:child.hidden;}
   if(settingsAll){for(const child of settings.children)if(child!==pane)child.hidden=true;renderAllSettings();}
   else if(typeof showConfigView==='function'&&page==='config')showConfigView('home');
  }
@@ -14977,5 +14995,163 @@ html[data-theme] body #trafficDetail strong.traffic-bad,
 html[data-theme] body #ticketsByEmployee .tbl td.traffic-bad,
 html[data-theme] body #productivityTable .tbl td.traffic-bad{color:#ff667e!important;font-weight:800}
 </style>
+<style id="mac-faq-employee-style">
+#configPanelFAQ[hidden],#macFaqHome[hidden],#macFaqLesson[hidden],#macFaqOpenMenu[hidden],#macFaqTile[hidden]{display:none!important}
+#configPanelFAQ .mac-faq-card{min-width:0}
+#configPanelFAQ .mac-faq-intro{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:16px;border:1px solid var(--border);border-radius:12px;background:var(--surface2)}
+#configPanelFAQ h3{margin:0 0 8px;line-height:1.35;overflow-wrap:normal;hyphens:none}
+#configPanelFAQ p{margin:5px 0;line-height:1.55;word-break:normal;overflow-wrap:break-word;hyphens:none}
+#configPanelFAQ .mac-faq-progress{margin:18px 0;display:grid;gap:8px}
+#configPanelFAQ .mac-faq-progress>div{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#configPanelFAQ progress{display:block;width:100%;height:9px;accent-color:var(--accent);border:0;border-radius:20px;overflow:hidden}
+#configPanelFAQ progress::-webkit-progress-bar{background:var(--surface2);border-radius:20px}
+#configPanelFAQ progress::-webkit-progress-value{background:var(--accent);border-radius:20px}
+#configPanelFAQ progress::-moz-progress-bar{background:var(--accent);border-radius:20px}
+#configPanelFAQ #macFaqSearch{width:100%;margin:7px 0 16px;min-height:44px}
+#configPanelFAQ .mac-faq-search-label{font-size:13px;font-weight:700}
+#configPanelFAQ #macFaqTopics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px}
+#configPanelFAQ .mac-faq-questions{margin:22px 0 16px}
+#configPanelFAQ details{border:1px solid var(--border);border-radius:9px;margin:8px 0;padding:12px;background:var(--surface2)}
+#configPanelFAQ summary{cursor:pointer;font-size:14px;font-weight:700;line-height:1.45}
+#configPanelFAQ .mac-faq-lesson-top,#configPanelFAQ .mac-faq-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 14px}
+#configPanelFAQ #macFaqLessonTitle{margin:20px 0 12px}
+#configPanelFAQ .mac-faq-demo{padding:18px;border:1px solid var(--border);background:var(--surface2);border-radius:12px;margin:15px 0;display:grid;gap:10px}
+#configPanelFAQ .mac-faq-demo strong{font-size:15px}
+#configPanelFAQ .mac-faq-demo .mac-faq-path{font-size:13px;font-weight:750;color:var(--text);line-height:1.5}
+#configPanelFAQ .mac-faq-tip{border-left:3px solid var(--accent);padding:10px 12px;margin:12px 0 20px;background:var(--surface2);border-radius:5px}
+#configPanelFAQ .mac-faq-quiz-options{display:grid;gap:8px}
+#configPanelFAQ .mac-faq-quiz-options .btn{white-space:normal;text-align:left;justify-content:flex-start}
+#configPanelFAQ .mac-faq-quiz-feedback{min-height:20px;font-weight:700}
+#configPanelFAQ #macFaqNext{margin-left:auto}
+@media(max-width:600px){#configPanelFAQ .mac-faq-intro .btn{width:100%}#configPanelFAQ .mac-faq-actions .btn{flex:1 1 auto}#configPanelFAQ .mac-faq-demo{padding:12px}}
+</style>
+<script id="mac-faq-employee-guide">
+(function(){
+ 'use strict';
+ const E=id=>document.getElementById(id);
+ const root=E('configPanelFAQ');if(!root)return;
+ const lesson=(id,icon,title,desc,menu,steps,quiz)=>({id,icon,title,desc,menu,steps,quiz});
+ const lessons=[
+ lesson('start','🔐','Acesso e primeiros passos','Iniciar sessão, navegar e terminar sessão',null,[
+ ['Entrar na aplicação','Seleciona o acesso Colaborador, a tua loja, o teu nome e introduz a palavra-passe.','Acesso → Loja → Colaborador → Password','Se a palavra-passe falhar, verifica os dados ou fala com o Gestor de Loja.'],
+ ['Horário de acesso','Quando a segurança pela escala está ativa, o acesso é permitido desde 15 minutos antes do turno até 15 minutos após a saída.','🔒 ACESSO RESTRITO','Se não tens turno ou aparece acesso restrito, contacta o Gestor de Loja.'],
+ ['Navegar e sair','Usa o menu principal para alternar entre as áreas autorizadas. No fim do turno, seleciona Terminar Sessão.','Menu principal → Terminar Sessão','Não partilhes a tua palavra-passe.']],['O que fazer se o acesso estiver restrito?',['Contactar o Gestor de Loja','Usar a conta de outro colaborador','Registar uma venda novamente'],0]),
+ lesson('dashboard','◈','Visão Geral','Consultar vendas, objetivos, tráfego e ranking','dashboard',[
+ ['Escolher o período','Consulta os resultados da tua loja. Quando disponível, seleciona a data e alterna entre Diário e Mensal.','Visão Geral → Diário / Mensal','A exportação pelo botão ▲ usa os resultados do dia selecionado.'],
+ ['Ler os resultados','Analisa as caixas de vendas, pontos, novos clientes, alarmes e os indicadores de tráfego.','Vendas → Tráfego','Os resultados dependem das vendas guardadas e das senhas MOVIIK importadas.'],
+ ['Consultar ranking e partilhar','Vê o ranking, a distribuição de pontos e a escala quando disponíveis. O botão ▲ gera uma imagem JPEG para partilhar.','🏆 Ranking de Vendas → ▲','Confirma a loja e a data antes de partilhar.']],['De onde vêm os indicadores de tráfego?',['Das senhas MOVIIK importadas','Das mensagens do chat','Da escolha do tema'],0]),
+ lesson('sales','＋','Registo de Vendas','Registar produtos, quantidades e portabilidade','sales',[
+ ['Identificar a venda','Abre Registo de Vendas. Confirma o colaborador e a data apresentados.','Registo de Vendas → Colaborador / Data','Só regista vendas efetivamente realizadas.'],
+ ['Selecionar família e produto','Escolhe a família (Fixo, Móvel, Marcações, Mais negócios, VAR ou TLMK, conforme catálogo) e depois o produto.','Família → Produto / tipo de venda','As opções dependem do catálogo da loja.'],
+ ['Quantidade e ponderação','Introduz a quantidade e confirma o total ponderado calculado automaticamente. Se necessário, acrescenta observações sem dados pessoais desnecessários.','Quantidade → TOTAL PONDERADO','A ponderação depende do produto e catálogo configurado.'],
+ ['Portabilidade e guardar','Se surgir o aviso de móvel com portabilidade numa venda convergente, responde ✅ ou ❌ conforme a venda. Guarda e verifica o registo no resumo.','📲 MÓVEL COM PORTABILIDADE? → ✅ / ❌','Não confirmes portabilidade quando não ocorreu.']],['Antes de guardar uma venda, o que deves verificar?',['Produto, quantidade e total ponderado','Apenas a cor do tema','O ranking do dia'],0]),
+ lesson('history','≡','Histórico de Vendas','Pesquisar, consultar e corrigir registos autorizados','history',[
+ ['Filtrar registos','Usa os filtros de data, família e colaborador que estiverem disponíveis para encontrar uma venda.','Histórico de Vendas → Filtros','Todas as datas amplia o período consultado quando autorizado.'],
+ ['Consultar ou corrigir','Verifica os detalhes e total de pontos. Se tiveres permissão, usa ✏️ para corrigir o registo; confirma antes de guardar.','Histórico → ✏️ Editar','Quando não tens permissão, pede ajuda ao gestor.'],
+ ['Portabilidade e nova venda','Se o botão 📲 estiver disponível numa venda convergente, permite consultar ou atualizar a portabilidade. + NOVA VENDA abre o registo.','📲 Portabilidade / ＋ NOVA VENDA','Evita duplicar vendas existentes.']],['Se não conseguires editar uma venda, deves…',['Pedir ajuda ao gestor','Criar uma venda duplicada','Mudar o idioma'],0]),
+ lesson('ios','▤','Quadro IOS','Interpretar resultados e objetivos da equipa','ios',[
+ ['Consultar o quadro','Abre o Quadro IOS e observa a linha da loja e a tabela de vendas por colaborador.','Quadro IOS → Loja / Colaboradores','A lista diária considera colaboradores com turno de trabalho.'],
+ ['Interpretar indicadores','Ponderados, Fixo, Móvel, Marcações, + Negócios, NC, Alarmes e TV mostram produção. ATD indica atendidos; TE, TD e TMA resumem atendimento.','ATD · TE · TD · TMA','TE e TD são percentagens; TMA é tempo médio de atendimento.'],
+ ['Objetivos e partilha','As cores identificam resultados e objetivos configurados. Usa ▲ para exportar o quadro diário em JPEG.','Quadro IOS → ▲','Confirma a data e a loja; a imagem não contém os botões de edição.']],['O botão ▲ do Quadro IOS serve para…',['Gerar uma imagem dos resultados','Apagar vendas','Editar a escala'],0]),
+ lesson('schedule','▦','Escala Mensal','Ver turnos, folgas e horários','schedule',[
+ ['Consultar o mês','Abre a Escala Mensal, escolhe o mês quando o seletor estiver disponível e encontra o teu nome.','Escala Mensal → Mês','A escala depende dos horários publicados pelo gestor.'],
+ ['Ler os códigos','Seleciona uma letra da grelha para consultar o horário. Usa a legenda para distinguir turnos, folgas e ausências.','A · B · C · D · E · G · H · I','Não alteres horários sem autorização.'],
+ ['Confirmar o turno','Verifica a hora de início e fim antes do dia de trabalho. Se existir divergência, comunica ao gestor.','Legenda dos horários → Gestor de Loja','O horário também pode determinar o acesso à aplicação.']],['Onde confirmas o significado de um código?',['Na legenda dos horários','No chat de todos','No tema escuro'],0]),
+ lesson('imports','⇪','Importações MOVIIK','Carregar senhas e verificar importações autorizadas','imports',[
+ ['Preparar ficheiro','Exporta o ficheiro MOVIIK autorizado em Excel ou CSV e abre Importações.','Importações MOVIIK → Selecionar senhas','Usa apenas ficheiros oficiais da loja.'],
+ ['Carregar e verificar','Seleciona o ficheiro e verifica o resultado e histórico de importações. A distribuição segue as lojas reconhecidas.','Importar Senhas → Histórico de Importações','Se houver erros ou lojas não reconhecidas, comunica ao gestor.']],['Que ficheiro é usado nesta área?',['Excel ou CSV MOVIIK','Uma fotografia JPEG','Um ficheiro de áudio'],0]),
+ lesson('daily','🎫','Importação diária','Carregar senhas diárias quando autorizado','daily',[
+ ['Selecionar ficheiro','Abre a importação diária e seleciona o Excel ou CSV MOVIIK da loja da sessão.','Tráfego → Selecionar ficheiros','Verifica a loja antes de importar.'],
+ ['Conferir resultado','Confirma as últimas importações e comunica eventuais erros ao gestor.','Últimas importações','Não uses ficheiros de outras lojas sem autorização.']],['Antes de importar, verifica…',['A loja e o ficheiro','O tipo de letra','A palavra-passe de outro utilizador'],0]),
+ lesson('tickets','☷','Tráfego e atendimento','Analisar senhas, tempos e ociosidade','tickets',[
+ ['Consultar qualidade','Abre Tráfego e analisa entradas, atendidos, TME e TMA.','Tráfego → Qualidade do Atendimento','TME é tempo médio de espera e TMA tempo médio de atendimento.'],
+ ['Consultar por colaborador e hora','Vê as senhas por colaborador, entradas por hora e ócio médio/dia, quando apresentados.','Senhas por colaborador → Entradas por hora','Os valores são calculados a partir dos registos importados.'],
+ ['Pesquisar senhas','Usa a pesquisa para encontrar uma senha, AL ou serviço quando disponível.','Senhas importadas → Procurar','Comunica diferenças ao gestor.']],['O que significa TME?',['Tempo médio de espera','Total mensal de energia','Tempo máximo de escala'],0]),
+ lesson('chat','💬','Chat Vision','Conversas, notificações, stickers e Nudge','chat',[
+ ['Abrir conversa','Clica no balão 💬 e depois em 👥 para selecionar um utilizador disponível ou Todos.','💬 → 👥 → Conversa','Usa o chat para comunicação profissional.'],
+ ['Enviar mensagem','Escreve a mensagem e usa ➤. O botão 😊 permite escolher stickers quando disponível.','Escrever mensagem → ➤','Confirma o destinatário antes de enviar.'],
+ ['Nudge e estado','Usa 👋 para chamar a atenção de um colega quando necessário. Consulta o estado online ou última atividade, quando apresentado.','👋 Nudge · Lida','O som e movimento dependem das preferências e do dispositivo.'],
+ ['Notificações','As mensagens podem gerar aviso visual e sonoro sem abrir automaticamente a conversa. Ajusta os sons em Definições.','Definições → Aparência e Temas → Áudio','Evita enviar informações pessoais de clientes.']],['Qual é o botão para escolher um destinatário?',['👥','▲','🌙'],0]),
+ lesson('display','🖥️','Display e Night Shift','Tamanho da página, menu e filtro de luz','appearance',[
+ ['Abrir Display','Nas Definições, seleciona Aparência e Temas e abre Display.','Definições → Aparência e Temas → Display','As preferências ajustam a apresentação no dispositivo.'],
+ ['Ajustar tamanho','Move os controlos de Tamanho da página e Tamanho do Menu Principal até ficares confortável.','Tamanho da página · Tamanho do Menu Principal','Se ficar demasiado pequeno, volta a aproximar de 100%.'],
+ ['Ativar Night Shift','Usa o botão 🌙 para ligar ou desligar o filtro e o controlo de intensidade para ajustar a tonalidade.','🌙 Night Shift','Night Shift é diferente do modo escuro.']],['Onde ajustas o tamanho do menu?',['Display','Histórico de Vendas','Quadro IOS'],0]),
+ lesson('themes','🎨','Temas e tipos de letra','Personalizar cores, modo escuro e fontes','appearance',[
+ ['Escolher tema','Abre Aparência e Temas → Temas e seleciona o aspeto disponível.','🎨 Temas','O tema altera a apresentação, não os resultados.'],
+ ['Modo escuro','Abre Modo Escuro e escolhe Automático, Manual ou Desativado. No modo manual usa o respetivo interruptor.','☾ Modo Escuro','O modo automático usa horários solares aproximados.'],
+ ['Tipos de letra','Abre Fonts e escolhe Arial, Aptos, Azo Sans ou uma fonte adicionada quando disponível.','🖋️ Fonts','Se uma fonte não estiver instalada, pode ser usada Arial.']],['Mudar o tema altera as vendas?',['Não','Sim','Só em modo escuro'],0]),
+ lesson('audio','🔊','Áudio e notificações','Configurar sons, volume e avisos','appearance',[
+ ['Abrir Áudio','Seleciona Definições → Aparência e Temas → Áudio.','🔊 Áudio','Cada opção controla um tipo de aviso.'],
+ ['Personalizar avisos','Ativa ou desativa sons das vendas, mensagens, Nudge e notificações visuais, conforme as opções.','Som das mensagens · Nudge · Notificações visuais','A disponibilidade pode depender das permissões do navegador.'],
+ ['Ajustar e testar','Ajusta o volume e usa Testar Nudge ou os testes de som disponíveis.','Volume do áudio → Testar','Se não ouvires som, verifica o volume e permissões do dispositivo.']],['Onde podes testar o Nudge?',['Áudio','Escala Mensal','Língua e Região'],0]),
+ lesson('language','🌐','Língua e Região','Alterar o idioma da aplicação','language',[
+ ['Selecionar idioma','Nas Definições, abre Língua e Região e escolhe o idioma pretendido.','Definições → Língua e Região','A escolha é guardada para a tua conta neste navegador.'],
+ ['Confirmar apresentação','Confirma se os textos e formatos aparecem como desejas. Podes voltar ao português quando quiseres.','Idioma → Português','A mudança não altera as vendas guardadas.']],['Alterar idioma elimina dados?',['Não','Sim','Apenas o histórico'],0]),
+ lesson('install','📲','Instalar no telemóvel','Adicionar o MAC Vision ao ecrã principal','install',[
+ ['Abrir atalho','Nas Definições, escolhe Instalar no telemóvel. Segue as instruções mostradas pelo navegador.','Definições → Instalar no telemóvel','A opção depende do dispositivo e navegador.'],
+ ['iPhone e Android','No iPhone, usa Safari → Partilhar → Adicionar ao ecrã principal. No Android, procura Instalar aplicação ou Adicionar ao ecrã principal no menu do navegador.','📲 Adicionar ao ecrã principal','Se o botão não aparecer, abre a aplicação num navegador compatível.']],['No iPhone, onde procuras Adicionar ao ecrã principal?',['No menu Partilhar do Safari','No Quadro IOS','Na Escala Mensal'],0]),
+ lesson('commission','⚖️','Ponderação e Comissões','Compreender os valores de vendas e comissões disponíveis','commission',[
+ ['Consultar valores','Quando a loja e o perfil têm acesso, consulta as ponderações e comissões que aparecem no Registo de Vendas ou Histórico.','Registo de Vendas / Histórico → Comissão','Os valores são definidos pelo catálogo em vigor.'],
+ ['Confirmar diferenças','Confere produto, quantidade e valor apresentados. Se houver divergência, fala com o gestor.','Produto → Quantidade → Ponderação','Não alteres regras de comissionamento sem autorização.']],['Quem pode esclarecer uma divergência na comissão?',['O Gestor de Loja','Outro cliente','O botão Night Shift'],0])
+ ];
+ const faqs=[
+ ['Porque não consigo entrar na aplicação?','Confirma a palavra-passe, loja e horário de trabalho. Se aparecer acesso restrito, contacta o Gestor de Loja.','start'],
+ ['Porque não vejo determinado menu?','Os menus dependem das permissões do teu perfil e loja. Contacta o gestor se precisares de acesso.','start'],
+ ['Registei uma venda errada. O que faço?','Consulta o Histórico de Vendas e edita apenas se tiveres autorização. Caso contrário, contacta o gestor.','history'],
+ ['Porque não aparecem pontos ou vendas?','Confirma a data selecionada, os filtros e se o registo foi guardado.','dashboard'],
+ ['Porque não ouço notificações?','Verifica Definições → Aparência e Temas → Áudio, o volume e as permissões do navegador.','audio'],
+ ['Como partilho o Quadro IOS?','Clica em ▲ no Quadro IOS, confirma a loja e data e partilha ou guarda o JPEG.','ios'],
+ ['O que faço se não encontrar um turno?','Confirma o mês da escala e fala com o Gestor de Loja.','schedule']
+ ];
+ const nav=k=>document.querySelector('#nav button[data-go="'+k+'"]');
+ const allowed=x=>{
+  if(!session||!isCollaborator())return false;
+  const k=x.menu;if(!k)return true;
+  if(k==='chat')return !!E('macChatBubble')&&!E('macChatBubble').hidden;
+  if(k==='commission')return typeof macCanViewCommission==='function'&&macCanViewCommission()&&!!nav('sales')&&!nav('sales').hidden;
+  if(k==='install')return !E('macInstallEmployeeShortcut')?.hidden;
+  if(k==='appearance'||k==='language')return !document.querySelector('#configHome [data-config-target="'+k+'"]')?.hidden;
+  return !!nav(k)&&!nav(k).hidden;
+ };
+ const available=()=>lessons.filter(allowed);
+ let active=null,index=0,answered=false,done=new Set(),ownerKey='';
+ const key=()=> 'mac-faq-progress-v1:'+String(currentShopId||'')+':'+String(session?.id||session?.employee||session?.name||'');
+ function load(){const k=key();if(k===ownerKey)return;ownerKey=k;try{const a=JSON.parse(localStorage.getItem(k)||'[]');done=new Set(Array.isArray(a)?a:[]);}catch{done=new Set();}}
+ function save(){try{localStorage.setItem(ownerKey,JSON.stringify([...done]));}catch{}}
+ function normText(v){return String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();}
+ function node(tag,cls,txt){const el=document.createElement(tag);if(cls)el.className=cls;if(txt!=null)el.textContent=txt;return el;}
+ function updateProgress(){const list=available(),n=list.filter(x=>done.has(x.id)).length;E('macFaqProgressLabel').textContent=n+' de '+list.length+' tutoriais concluídos';E('macFaqProgressPercent').textContent=(list.length?Math.round(n/list.length*100):0)+'%';E('macFaqProgress').max=Math.max(1,list.length);E('macFaqProgress').value=n;E('macFaqStart').textContent=n&&n<list.length?'Continuar tutorial →':'Começar tutorial →';}
+ function home(){
+  load();active=null;E('macFaqHome').hidden=false;E('macFaqLesson').hidden=true;updateProgress();
+  const q=normText(E('macFaqSearch').value.trim()),list=available();const host=E('macFaqTopics');host.replaceChildren();
+  const filtered=list.filter(x=>normText([x.title,x.desc,...x.steps.flat(),...x.quiz.flat()].join(' ')).includes(q));
+  filtered.forEach(x=>{const b=node('button','config-menu-tile');b.type='button';b.dataset.faqLesson=x.id;b.append(node('span','config-menu-icon',x.icon));const label=node('span');label.append(node('strong','',x.title),node('small','',x.desc));b.append(label,node('span','config-chevron',done.has(x.id)?'✓':'›'));host.append(b);});
+  if(!filtered.length)host.append(node('p','muted smalltext','Nenhum tutorial corresponde à pesquisa.'));
+  const fq=E('macFaqQuestions');fq.replaceChildren();faqs.filter(x=>list.some(l=>l.id===x[2])&&normText(x[0]+' '+x[1]).includes(q)).forEach(x=>{const d=node('details');d.append(node('summary','',x[0]),node('p','smalltext muted',x[1]));fq.append(d);});
+  if(!fq.children.length)fq.append(node('p','smalltext muted','Sem perguntas para esta pesquisa.'));
+ }
+ function showLesson(id){const x=available().find(l=>l.id===id);if(!x)return;active=x;index=0;answered=false;E('macFaqHome').hidden=true;E('macFaqLesson').hidden=false;renderStep();}
+ function renderStep(){
+  if(!active||!allowed(active)){home();return;}
+  const total=active.steps.length+1,quiz=index===active.steps.length;E('macFaqStepCount').textContent='Passo '+(index+1)+' de '+total;E('macFaqStepProgress').max=total;E('macFaqStepProgress').value=index+1;E('macFaqLessonTitle').textContent=active.icon+' '+active.title;
+  const host=E('macFaqStep');host.replaceChildren();E('macFaqPrev').disabled=index===0;E('macFaqNext').disabled=quiz&&!answered;E('macFaqNext').textContent=quiz?'Concluir ✓':'Seguinte →';E('macFaqOpenMenu').hidden=!active.menu||active.menu==='install'||active.menu==='commission'||quiz;
+  if(!quiz){
+   const [title,body,path,tip]=active.steps[index];host.append(node('h3','',title),node('p','',body));const demo=node('div','mac-faq-demo');demo.append(node('small','muted','EXEMPLO DE NAVEGAÇÃO'),node('strong','mac-faq-path',path));host.append(demo);const hint=node('div','mac-faq-tip');hint.append(node('strong','','💡 Dica'),node('p','smalltext',tip));host.append(hint);
+  }else{
+   const [question,options,right]=active.quiz;host.append(node('h3','','Verifica o que aprendeste'),node('p','',question));const group=node('div','mac-faq-quiz-options');const feedback=node('p','mac-faq-quiz-feedback');feedback.setAttribute('role','status');
+   options.forEach((v,i)=>{const b=node('button','btn',v);b.type='button';b.addEventListener('click',()=>{answered=i===right;feedback.textContent=answered?'✅ Resposta correta!':'Tenta novamente. Revê os passos anteriores se necessário.';E('macFaqNext').disabled=!answered;[...group.children].forEach(el=>el.setAttribute('aria-pressed',String(el===b)));});group.append(b);});host.append(group,feedback);
+  }
+ }
+ E('macFaqTopics').addEventListener('click',e=>{const b=e.target.closest('[data-faq-lesson]');if(b)showLesson(b.dataset.faqLesson);});
+ E('macFaqSearch').addEventListener('input',home);
+ E('macFaqStart').addEventListener('click',()=>{const list=available(),x=list.find(l=>!done.has(l.id))||list[0];if(x)showLesson(x.id);});
+ E('macFaqBack').addEventListener('click',home);
+ E('macFaqPrev').addEventListener('click',()=>{if(index>0){index--;answered=false;renderStep();}});
+ E('macFaqNext').addEventListener('click',()=>{if(!active||!allowed(active))return;if(index<active.steps.length){index++;answered=false;renderStep();return;}if(!answered)return;done.add(active.id);save();toast('Tutorial concluído!');home();});
+ E('macFaqReset').addEventListener('click',()=>{if(!isCollaborator())return;done.clear();save();home();});
+ E('macFaqOpenMenu').addEventListener('click',()=>{if(!active||!allowed(active))return;const menu=active.menu;if(menu==='chat'){E('macChatBubble')?.click();return;}if(menu==='appearance'||menu==='language'){showConfigView(menu);return;}if(nav(menu)&&!nav(menu).hidden)go(menu);});
+ const prior=showConfigView;showConfigView=function(view='home'){const result=prior.apply(this,arguments);if(view==='faq'&&isCollaborator()&&!root.hidden){E('macFaqSearch').value='';home();}return result;};
+})();
+</script>
 </body>
 </html>
