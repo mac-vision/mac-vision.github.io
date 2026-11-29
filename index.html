@@ -2311,7 +2311,7 @@ body.mac-starting:not(.mac-cloud-transition) #macStartupLoading{position:fixed;i
 </main>
 <dialog id="macShareDialog" class="mac-edit-dialog mac-share-dialog" aria-labelledby="macShareTitle">
  <h2 id="macShareTitle">Imagem da Visão Geral pronta</h2>
- <p>A imagem PNG com compressão sem perda, desde a Visão Geral até à Escala Mensal, foi guardada. A mensagem «Fecho [nome da loja] [data]» está preparada para o WhatsApp. <strong>Anexa o ficheiro PNG</strong> à conversa ou ao grupo pretendido.</p>
+ <p>A imagem JPEG de alta qualidade foi guardada. <strong>Anexa o ficheiro JPEG</strong> à conversa ou ao grupo pretendido no WhatsApp. A mensagem já está preparada.</p>
  <div class="mac-share-actions">
   <button type="button" id="macShareClose" class="btn">Fechar</button>
   <a id="macShareOpenWhatsApp" class="btn primary" href="https://web.whatsapp.com/" target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a>
@@ -5792,13 +5792,13 @@ window.macCloud.loadGate()
 })();
 </script>
 <script>
-/* MAC Vision — exporta a Visão Geral real, em PNG único, com dados do dia escolhido. */
+/* MAC Vision — exporta a Visão Geral real, em JPEG único, com dados do dia escolhido. */
 (function(){
  'use strict';
  const E=id=>document.getElementById(id);
  const shareButton=E('macShareOverview'),shareDialog=E('macShareDialog'),closeButton=E('macShareClose'),whatsappLink=E('macShareOpenWhatsApp');
  if(!shareButton||!shareDialog)return;
- const EXPORT_WIDTH=1024,EXPORT_SCALE=1;
+ const EXPORT_WIDTH=1024,EXPORT_SCALE=1.5,JPEG_QUALITY=0.96;
  let renderer,pendingShare=null;
  function loadRenderer(){
   if(window.html2canvas)return Promise.resolve(window.html2canvas);
@@ -5816,7 +5816,7 @@ window.macCloud.loadGate()
  directShare.addEventListener('click',async()=>{
   const item=pendingShare;if(!item)return;
   try{await navigator.share(item);shareDialog.close();}
-  catch(error){if(error?.name!=='AbortError')toast('Não foi possível partilhar diretamente. Anexa o PNG no WhatsApp.',true);}
+  catch(error){if(error?.name!=='AbortError')toast('Não foi possível partilhar diretamente. Anexa o JPEG no WhatsApp.',true);}
  });
  function downloadFile(blob,filename){
   const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=filename;
@@ -5855,6 +5855,9 @@ window.macCloud.loadGate()
     if(!bottom)throw Error('Resumo de vendas e escala indisponível.');
     for(let node=bottom.nextElementSibling;node;){const next=node.nextElementSibling;node.remove();node=next;}
     doc.getElementById('macAreaOverview')?.remove();
+    // Remove date and send controls only from the export clone, keeping the result date and store.
+    content.querySelector('.topbar .date-share-group')?.remove();
+    doc.getElementById('collabDateLabel')?.remove();
     const style=doc.createElement('style');style.textContent=`
      html,body{width:${EXPORT_WIDTH}px!important;min-width:${EXPORT_WIDTH}px!important;height:auto!important;overflow:visible!important;margin:0!important}
      #mainApp{display:block!important;width:${EXPORT_WIDTH}px!important;min-width:0!important;height:auto!important;min-height:0!important;overflow:visible!important;background:var(--bg)!important}
@@ -5923,7 +5926,7 @@ window.macCloud.loadGate()
     `;doc.head.append(style);
     doc.documentElement.style.zoom='1';doc.body.style.zoom='1';
     root.querySelectorAll('[style*="zoom"]').forEach(node=>{node.style.zoom='1';});
-    const button=doc.getElementById('macShareOverview');if(button){button.textContent='▲';button.disabled=false;}
+    doc.getElementById('macShareOverview')?.remove();
     content.querySelectorAll('img').forEach(image=>{image.loading='eager';});
    }
   });
@@ -5934,17 +5937,17 @@ window.macCloud.loadGate()
   shareButton.disabled=true;const originalText=shareButton.textContent;shareButton.textContent='…';
   try{
    const {canvas,date,shop}=await renderImage();
-   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
-   if(!blob||blob.type!=='image/png')throw Error('Não foi possível gerar a imagem PNG.');
+   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',JPEG_QUALITY));
+   if(!blob||blob.type!=='image/jpeg')throw Error('Não foi possível gerar a imagem JPEG.');
    const description='Fecho '+shop+' '+date.split('-').reverse().join('/');
-   const filename='Fecho_'+shop.replace(/[^a-zA-Z0-9À-ÿ_-]+/g,'_')+'_'+date+'.png';
-   const file=new File([blob],filename,{type:'image/png'}),item={files:[file],title:'Fecho '+shop,text:description};
+   const filename='Fecho_'+shop.replace(/[^a-zA-Z0-9À-ÿ_-]+/g,'_')+'_'+date+'.jpg';
+   const file=new File([blob],filename,{type:'image/jpeg'}),item={files:[file],title:'Fecho '+shop,text:description};
    if(canShare(file)){try{await navigator.share(item);return;}catch(error){if(error?.name==='AbortError')return;}}
    downloadFile(blob,filename);
    pendingShare=item;directShare.hidden=!canShare(file);
    whatsappLink.href='https://api.whatsapp.com/send?text='+encodeURIComponent(description);
    if(typeof shareDialog.showModal==='function')shareDialog.showModal();
-   else alert('Imagem PNG guardada. Abre o WhatsApp e anexa o ficheiro. '+description);
+   else alert('Imagem JPEG guardada. Abre o WhatsApp e anexa o ficheiro. '+description);
   }catch(error){console.error('Exportação da Visão Geral:',error);toast('Não foi possível gerar a imagem: '+error.message,true);}
   finally{shareButton.disabled=false;shareButton.textContent=originalText;}
  });
