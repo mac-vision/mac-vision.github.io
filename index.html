@@ -9442,8 +9442,8 @@ function macRenderManagerStores(){
  <div id="macChatPresenceMenu" role="group" aria-label="Estado de presença" hidden>
  <button type="button" data-chat-status="online"><span class="mac-chat-status-dot online"></span><span>Online</span><span class="mac-chat-status-check">✓</span></button>
  <button type="button" data-chat-status="away"><span class="mac-chat-status-dot away"></span><span>Away</span><span class="mac-chat-status-check">✓</span></button>
- <button type="button" data-chat-status="busy"><span class="mac-chat-status-dot busy"></span><span>Indisponível</span><span class="mac-chat-status-check">✓</span></button>
  <button type="button" data-chat-status="absent"><span class="mac-chat-status-dot absent"></span><span>Ausente</span><span class="mac-chat-status-check">✓</span></button>
+ <button type="button" data-chat-status="busy"><span class="mac-chat-status-dot busy"></span><span>Indisponível</span><span class="mac-chat-status-check">✓</span></button>
 </div>
 <div id="macChatSelectedContact" aria-label="Conversas abertas" hidden></div>
  <div id="macChatParticipants" class="mac-chat-participants" aria-label="Utilizadores disponíveis" hidden></div>
@@ -9489,7 +9489,7 @@ function macRenderManagerStores(){
   const normChat = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/gi, '').toUpperCase();
   const chatToday = () => new Date().toLocaleDateString('pt-PT');
   let cloudReady = false, cloudConnecting = false, cloudReason = 'A ligar à Cloud…';
-  let cloudUser = null, cloudMembers = [], cloudMessages = [], cloudRead = new Set(), cloudPresence = {}, cloudReceipts = {}, cloudPresenceStatus = {};
+  let cloudUser = null, cloudMembers = [], cloudMessages = [], cloudRead = new Set(), cloudPresence = {}, cloudReceipts = {}, cloudPresenceStatus = {}, cloudPresenceDetails = {};
   let cloudSeen = new Set(), cloudInitialLoad = false;
   let chatRecipient = undefined, chatEditMode = false, chatOpen = false, cloudCurrentStore = '', chatPeopleOpen=false;
   let chatTabs=[], chatDrafts=new Map();
@@ -9675,17 +9675,49 @@ function macRenderManagerStores(){
   function chatRPC(action,payload={}) { return macRPC('chat-'+action,payload); }
   const CHAT_PRESENCE_LABELS=Object.freeze({online:'Online',away:'Away',busy:'Indisponível',absent:'Ausente'});
   let presenceSaving=false;
-  function chatPresenceFor(id){
-    if(id===null)return 'online';
-    const seen=cloudPresence[id],age=seen?Date.now()-new Date(seen).getTime():Infinity;
-    if(!Number.isFinite(age)||age>=300000)return 'absent';
-    const status=cloudPresenceStatus[id];
-    if(status&&Object.hasOwn(CHAT_PRESENCE_LABELS,status)&&status!=='online')return status;
-    return age<60000?'online':'away';
+  const CHAT_AWAY_MS=120000,CHAT_ABSENT_MS=300000;
+  let lastUserActivity=Date.now(),lastActivitySent=0,activityOwner='';
+  function noteUserActivity(e){if(!e.isTrusted||!session||document.hidden)return;lastUserActivity=Date.now();}
+  for(const name of ['pointerdown','pointermove','keydown','touchstart','wheel'])document.addEventListener(name,noteUserActivity,{passive:true,capture:true});
+  function presenceActivityPayload(){
+    const owner=String(session?.id||'')+'|'+chatStoreId();
+    if(owner!==activityOwner){activityOwner=owner;lastActivitySent=0;lastUserActivity=Date.now();}
+    const active=lastUserActivity>lastActivitySent;
+    return {active,stamp:lastUserActivity};
+  }
+  async function sendPresenceHeartbeat(){
+    const owner=cloudUser?.id,store=chatStoreId(),{active,stamp}=presenceActivityPayload();
+    await chatRPC('presence',{storeId:store,active});
+    if(session&&cloudUser?.id===owner&&chatStoreId()===store&&active)lastActivitySent=Math.max(lastActivitySent,stamp);
+  }
+  function presenceInfo(id,now=Date.now()){
+    if(id===null)return {status:'online',since:null};
+    const details=cloudPresenceDetails[id]||{},status=cloudPresenceStatus[id],seen=Date.parse(cloudPresence[id]||''),activity=Date.parse(details.activityAt||cloudPresence[id]||''),manualSince=Date.parse(details.statusSince||cloudPresence[id]||'');
+    if(details.connected===false)return {status:'busy',since:Number.isFinite(manualSince)?manualSince:null};
+    if(status&&Object.hasOwn(CHAT_PRESENCE_LABELS,status)&&status!=='online')return {status,since:Number.isFinite(manualSince)?manualSince:null};
+    if(!Number.isFinite(activity))return {status:'busy',since:null};
+    const last=id===cloudUser?.id&&cloudReady?Math.max(activity,lastUserActivity):activity;
+    const age=Math.max(0,now-last);
+    if(age>=CHAT_ABSENT_MS)return {status:'absent',since:last+CHAT_ABSENT_MS};
+    if(age>=CHAT_AWAY_MS)return {status:'away',since:last+CHAT_AWAY_MS};
+    return {status:'online',since:null};
+  }
+  function chatPresenceFor(id){return presenceInfo(id).status;}
+  function presenceDuration(since,now=Date.now()){
+    if(since==null||!Number.isFinite(since))return '';
+    const minutes=Math.floor(Math.max(0,now-since)/60000);
+    if(minutes<1)return 'há menos de 1 min';
+    if(minutes<60)return 'há '+minutes+' min';
+    const hours=Math.floor(minutes/60),rest=minutes%60;
+    if(hours<24)return 'há '+hours+' h'+(rest?' '+rest+' min':'');
+    const days=Math.floor(hours/24);return 'há '+days+(days===1?' dia':' dias')+(hours%24?' '+hours%24+' h':'');
+  }
+  function presenceLabel(id){
+    const info=presenceInfo(id),elapsed=info.status==='online'?'':presenceDuration(info.since);
+    return CHAT_PRESENCE_LABELS[info.status]+(elapsed?' · '+elapsed:'');
   }
   function ownPresence(){
-    const status=cloudPresenceStatus[cloudUser?.id];
-    return cloudReady&&chatPermitted()?(Object.hasOwn(CHAT_PRESENCE_LABELS,status)?status:'online'):'absent';
+    return cloudReady&&chatPermitted()?(cloudUser?.id?chatPresenceFor(cloudUser.id):'online'):'busy';
   }
   function setPresenceMenu(open){
     const menu=el('macChatPresenceMenu'),button=el('macChatPresenceBtn');if(!menu||!button)return;
@@ -9695,11 +9727,11 @@ function macRenderManagerStores(){
     const button=el('macChatPresenceBtn'),menu=el('macChatPresenceMenu');if(!button||!menu)return;
     const status=ownPresence();
     button.className='mac-chat-status-dot '+status;
-    button.title='Alterar estado · '+CHAT_PRESENCE_LABELS[status];
+    button.title='Alterar estado · '+(cloudReady&&cloudUser?.id?presenceLabel(cloudUser.id):CHAT_PRESENCE_LABELS[status]);
     button.setAttribute('aria-label',button.title);
     if(!session||!chatOpen)setPresenceMenu(false);
     for(const option of menu.querySelectorAll('[data-chat-status]')){
-      const selected=option.dataset.chatStatus===status;
+      const selected=option.dataset.chatStatus===(cloudPresenceStatus[cloudUser?.id]||'online');
       option.setAttribute('aria-pressed',String(selected));option.disabled=presenceSaving||!chatPermitted();
     }
   }
@@ -9714,7 +9746,9 @@ function macRenderManagerStores(){
     try{
       await chatRPC('presence',{storeId:store,status});
       if(!session||cloudUser?.id!==owner||chatStoreId()!==store)return;
-      cloudPresenceStatus[owner]=status;cloudPresence[owner]=new Date().toISOString();
+      const now=new Date().toISOString(),previous=cloudPresenceStatus[owner];cloudPresenceStatus[owner]=status;cloudPresence[owner]=now;
+      cloudPresenceDetails[owner]={...cloudPresenceDetails[owner],connected:true,statusSince:previous===status?(cloudPresenceDetails[owner]?.statusSince||now):now,activityAt:status==='online'?now:(cloudPresenceDetails[owner]?.activityAt||now)};
+      if(status==='online'){lastUserActivity=Date.now();lastActivitySent=lastUserActivity;}
       setPresenceMenu(false);renderChatCloud();scheduleChatLoad();
     }catch(error){if(cloudUser?.id===owner)toast('Não foi possível alterar o estado: '+error.message,true);}
     finally{presenceSaving=false;renderPresenceMenu();}
@@ -9739,11 +9773,11 @@ function macRenderManagerStores(){
       if(!own)throw Error('O utilizador não pertence à loja selecionada.');
       if(normChat(own.display_name)!==normChat(chatUserName()))throw Error('A identidade Cloud não corresponde à conta selecionada.');
       if(cloudUser&&cloudUser.id!==res.user.id){cloudSeen.clear();chatReadPending.clear();resetChatTabs();}
-      if(!cloudUser||cloudUser.id!==res.user.id)cloudPresenceStatus={};
+      if(!cloudUser||cloudUser.id!==res.user.id){cloudPresenceStatus={};cloudPresenceDetails={};lastUserActivity=Date.now();lastActivitySent=0;activityOwner='';}
       cloudUser=res.user;cloudMembers=members; cloudCurrentStore=chatStoreId();
       window.__macChatStoreEnabled = res.settings?.[cloudCurrentStore] !== false;
       cloudLastSession=fingerprint;cloudReady=true;cloudInitialLoad=false;setChatStatus('● Cloud · ligado',true);
-      await chatRPC('presence',{storeId:chatStoreId()}).catch(()=>{});
+      await sendPresenceHeartbeat().catch(()=>{});
       await loadChatCloud();
     }catch(err){cloudReady=false;cloudUser=null;cloudMembers=[];cloudMessages=[];cloudRead=new Set();setChatStatus('● Cloud indisponível · '+err.message,false);renderChatCloud();}
     finally{cloudConnecting=false;}
@@ -9761,6 +9795,7 @@ function macRenderManagerStores(){
       cloudReceipts=data.receipts||{};
       cloudPresence=data.presence||{};
       cloudPresenceStatus=data.presenceStatus||{};
+      cloudPresenceDetails=data.presenceDetails||{};
       // As mensagens de Todos abrangem as lojas autorizadas devolvidas pela Cloud.
       // Recuperar também avisos de grupo não lidos após início/religação da sessão.
       const incoming=cloudMessages.filter(m=>chatIncoming(m)&&!cloudRead.has(m.id)&&!cloudSeen.has(m.id)&&(cloudInitialLoad||chatGroupMessage(m)||(isNudge(m)&&Date.now()-new Date(m.created_at).getTime()<60000)));
@@ -9836,7 +9871,7 @@ function macRenderManagerStores(){
     const unread=chatUnread();
     const markup=chatTabs.map((id,i)=>{
       const group=id===null,name=group?'Todos':memberName(id);
-      const status=chatPresenceFor(id),statusLabel=group?'Conversa de grupo':CHAT_PRESENCE_LABELS[status];
+      const status=chatPresenceFor(id),statusLabel=group?'Conversa de grupo':presenceLabel(id);
       const count=unread.filter(m=>group?chatGroupMessage(m):m.recipient_id!=null&&m.sender_id===id).length;
       const avatar=group?'<span class="employee-avatar mac-chat-group-avatar" aria-hidden="true">👥</span>':avatarFor(name,chatContactPhoto(id),'small');
       return '<div class="mac-chat-selected-chip '+(id===chatRecipient?'active':'')+'"><button type="button" class="mac-chat-tab-select" data-chat-tab="'+i+'" aria-pressed="'+(id===chatRecipient)+'" title="'+escChat(name)+'">'+avatar+'<span class="mac-chat-selected-name">'+escChat(name)+'</span><span class="mac-chat-selected-presence '+status+'" title="'+statusLabel+'" aria-label="'+statusLabel+'"></span>'+(count?'<span class="mac-chat-tab-count">'+Math.min(count,99)+'</span>':'')+'</button><button type="button" class="mac-chat-tab-close" data-chat-close="'+i+'" aria-label="Fechar conversa de '+escChat(name)+'" title="Fechar conversa">×</button></div>';
@@ -9891,7 +9926,7 @@ function macRenderManagerStores(){
       const count=unread.filter(msg=>m.user_id===null?chatGroupMessage(msg):msg.recipient_id!=null&&msg.sender_id===m.user_id).length;
       const p=cloudPresence[m.user_id]||'';
       const presence=chatPresenceFor(m.user_id);
-      const lastSeen=m.user_id===null?'':(CHAT_PRESENCE_LABELS[presence]+(presence==='absent'&&p?' · '+chatLastSeenLabel(p):''));
+      const lastSeen=m.user_id===null?'':presenceLabel(m.user_id);
       const lastSeenTime=p&&Number.isFinite(new Date(p).getTime())?new Date(p).toLocaleString('pt-PT'):'';
       return '<button type="button" class="mac-chat-person '+(chatRecipient===m.user_id?'active':'')+'" data-cloud-person="'+escChat(m.user_id??'todos')+'"><span class="mac-chat-presence mac-chat-status-dot '+presence+'" title="'+CHAT_PRESENCE_LABELS[presence]+'" aria-label="'+CHAT_PRESENCE_LABELS[presence]+'"></span>'+(m.user_id===null?'<span class="mac-chat-avatar-fallback" aria-hidden="true">👥</span>':avatarFor(m.display_name,chatContactPhoto(m.user_id),'small'))+'<span class="mac-chat-person-label"><span class="mac-chat-person-name">'+escChat(m.display_name)+'</span>'+(lastSeen?'<small class="mac-chat-last-seen" title="'+escChat(lastSeenTime)+'">'+escChat(lastSeen)+'</small>':'')+'</span>'+(count?'<span class="mac-chat-person-count">'+count+'</span>':'')+'</button>';
     }).join('') : '<div class="smalltext muted" style="padding:12px">'+escChat(cloudReason)+'</div>';
@@ -10031,7 +10066,7 @@ function macRenderManagerStores(){
   const previousGo=go;go=function(){const value=previousGo.apply(this,arguments);if(session && cloudLastSession!==String(session.id)+'|'+chatStoreId())void connectChatCloud(true);renderChatCloud();return value;};
   const previousRender=render;render=function(){const value=previousRender.apply(this,arguments);if(chatOpen)renderChatCloud();return value;};
   const previousLogin=loginToStore;loginToStore=async function(){const value=await previousLogin.apply(this,arguments);chatOpen=false;syncChatPanel(true);resetChatTabs();cloudLastSession='';await connectChatCloud(true);return value;};
-  const previousLogout=logout;logout=async function(){if(session&&cloudReady)await chatRPC('offline',{storeId:chatStoreId()}).catch(()=>{});const value=await previousLogout.apply(this,arguments);chatOpen=false;cloudReady=false;cloudUser=null;cloudMembers=[];cloudMessages=[];cloudRead.clear();cloudSeen.clear();chatReadPending.clear();chatLoadAgain=false;resetChatTabs();cloudLastSession='';cloudPresenceStatus={};cloudPresence={};setPresenceMenu(false);syncChatPanel(true);renderChatCloud();return value;};
+  const previousLogout=logout;logout=async function(){if(session&&cloudReady)await chatRPC('offline',{storeId:chatStoreId()}).catch(()=>{});const value=await previousLogout.apply(this,arguments);chatOpen=false;cloudReady=false;cloudUser=null;cloudMembers=[];cloudMessages=[];cloudRead.clear();cloudSeen.clear();chatReadPending.clear();chatLoadAgain=false;resetChatTabs();cloudLastSession='';cloudPresenceStatus={};cloudPresenceDetails={};cloudPresence={};activityOwner='';lastActivitySent=0;setPresenceMenu(false);syncChatPanel(true);renderChatCloud();return value;};
   const previousShowConfig=showConfigView;showConfigView=function(){const value=previousShowConfig.apply(this,arguments);if(arguments[0]==='appearance')refreshAudioUI();return value;};
   document.querySelectorAll('[data-appearance-target="audio"]').forEach(btn=>btn.addEventListener('click',()=>{
     const home=el('macAppearanceHome'),audio=el('macAppearanceAudio');if(home)home.hidden=true;
@@ -10042,7 +10077,7 @@ function macRenderManagerStores(){
     const home=el('macAppearanceHome'),audio=el('macAppearanceAudio');if(audio)audio.hidden=true;if(home)home.hidden=false;
   }));
   let lastPresence=0;
-  setInterval(()=>{if(document.hidden||!session)return;if(!cloudReady||cloudLastSession!==String(session.id)+'|'+chatStoreId()){void connectChatCloud(true);return;}if(Date.now()-lastPresence>=20000){lastPresence=Date.now();void chatRPC('presence',{storeId:chatStoreId()}).catch(()=>{});}if(Date.now()-cloudLastLoad>=(chatOpen?1400:2900))void loadChatCloud();},1500);
+  setInterval(()=>{if(document.hidden||!session)return;if(!cloudReady||cloudLastSession!==String(session.id)+'|'+chatStoreId()){void connectChatCloud(true);return;}if(Date.now()-lastPresence>=20000){lastPresence=Date.now();void sendPresenceHeartbeat().catch(()=>{});}if(Date.now()-cloudLastLoad>=(chatOpen?1400:2900))void loadChatCloud();},1500);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden && session){void connectChatCloud();if(cloudReady)void loadChatCloud();}});
   setChatStatus('● Cloud · inicia sessão',false);
   renderChatCloud();
@@ -15493,8 +15528,8 @@ html[data-theme] body #productivityTable .tbl td.traffic-bad{color:#ff667e!impor
 #macChatPanel #macChatPresenceBtn:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 #macChatPanel :is(.mac-chat-status-dot,.mac-chat-selected-presence).online{background:#10b981!important}
 #macChatPanel :is(.mac-chat-status-dot,.mac-chat-selected-presence).away{background:#eab308!important}
-#macChatPanel :is(.mac-chat-status-dot,.mac-chat-selected-presence).busy{background:#ef4444!important}
-#macChatPanel :is(.mac-chat-status-dot,.mac-chat-selected-presence).absent{background:transparent!important;border:1px solid var(--muted,#929292)!important}
+#macChatPanel :is(.mac-chat-status-dot,.mac-chat-selected-presence).absent{background:#ef4444!important;border:1px solid transparent!important}
+#macChatPanel :is(.mac-chat-status-dot,.mac-chat-selected-presence).busy{background:transparent!important;border:1px solid var(--muted,#929292)!important}
 #macChatPanel #macChatPresenceMenu[hidden]{display:none!important}
 #macChatPanel #macChatPresenceMenu{display:grid;gap:3px;flex:0 0 auto;z-index:5;align-self:stretch;margin:5px 10px 8px;padding:6px;border:1px solid var(--border);border-radius:10px;background:var(--surface2,var(--surface));box-shadow:0 6px 16px #0002;animation:macPresenceEnter .18s ease-out}
 #macChatPanel #macChatPresenceMenu button{display:flex;align-items:center;gap:10px;width:100%;min-height:36px;border:0;border-radius:6px;padding:7px 10px;background:transparent;color:var(--text);cursor:pointer;text-align:left;font:inherit;font-size:12px}
