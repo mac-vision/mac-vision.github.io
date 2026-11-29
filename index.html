@@ -5062,13 +5062,15 @@ async function start(){
  const formsBox=storesPanel?.querySelector('.manager-form')?.parentElement;
  if(formsBox){
   const toolbar=document.createElement('div');toolbar.className='mac-toolbar';
-  toolbar.innerHTML='<button type="button" class="tag ok" id="macOpenNewStorePopup">＋ Loja</button>';
+  toolbar.innerHTML='<button type="button" class="tag ok" id="macOpenNewStorePopup">+ LOJA</button>';
   const shopsHeader=[...storesPanel.querySelectorAll('h3')].find(x=>/Lojas Disponíveis/.test(x.textContent));
   // Botões verdes na mesma linha do título «🏬 Lojas», alinhados à direita.
   toolbar.classList.add('mac-stores-top-actions');
   const storeCard=storesPanel.querySelector(':scope > .surface.card');
   const storeHeading=storeCard?.querySelector('.section-head');
-  if(storeHeading)storeHeading.appendChild(toolbar);
+  const storeTitleRow=storeHeading?.querySelector('.mac-settings-title-row');
+  if(storeTitleRow)storeTitleRow.appendChild(toolbar);
+  else if(storeHeading)storeHeading.appendChild(toolbar);
   else if(storeCard)storesPanel.insertBefore(toolbar,storeCard);
   else if(shopsHeader)shopsHeader.parentElement.insertBefore(toolbar,shopsHeader);
   // Mantém as estruturas originais acessíveis por popup, sem os formulários duplicados na página.
@@ -14274,6 +14276,10 @@ html[data-theme="uni"] #mainApp #accessStoresPanel #macOpenNewStorePopup{backgro
 html[data-theme="uni"].mac-dark #mainApp #accessStoresPanel #macOpenNewStorePopup{background:#45454e!important;border-color:#666a51!important;color:#dafa75!important}
 #mainApp #accessStoresPanel #macOpenNewStorePopup:not([hidden]):hover{filter:brightness(.96)!important}
 #mainApp #accessStoresPanel #macOpenNewStorePopup[hidden]{display:none!important}
+#mainApp #accessStoresPanel .mac-settings-title-row{display:flex;align-items:center;flex-wrap:nowrap;width:100%;gap:8px}
+#mainApp #accessStoresPanel .mac-settings-title-row .mac-stores-top-actions{margin-left:auto!important;flex:0 0 auto!important;flex-wrap:nowrap!important;width:auto!important}
+#mainApp #accessStoresPanel .mac-settings-title-row>h2{white-space:nowrap;flex:1 1 auto}
+#mainApp #accessStoresPanel .mac-settings-title-row> .mac-settings-back-arrow{flex-shrink:0}
 </style>
 </body>
 </html>
