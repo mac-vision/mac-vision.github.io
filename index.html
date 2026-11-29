@@ -7686,44 +7686,33 @@ html[data-theme="uni"] #macCollapseSidebar{background:#34353e!important;color:#f
  const oldLogout=logout;
  const oldAddImport=addImport;
  const perms=()=>{state.macPagePermissions??={};return state.macPagePermissions};
+ const permissionProfile=()=>session?.role==='gestor'?(macIsAreaSession()?(macSessionProfileLabel()==='Gestor MAC Vision'?'mac':'administrador'):'gestor'):'colaborador';
+ const editableRoles=()=>{const profile=permissionProfile();return profile==='mac'?['administrador','gestor','colaborador']:profile==='administrador'?['gestor','colaborador']:profile==='gestor'?['colaborador']:[];};
  const canShow=(key,role=session?.role,preview=false)=>{
   if(!session)return false;
+  const profile=preview?role:role==='gestor'?permissionProfile():role;
+  if(profile==='mac')return true;
+  const rule=perms()[key]?.[profile];
   if(key==='schedule'){
-   const rule=perms().schedule?.[role];
-   if(role==='gestor'){
-    if(!preview&&macIsAreaSession())return macSessionProfileLabel()==='Gestor MAC Vision';
-    return typeof rule==='boolean'?rule:false;
-   }
-   if(role==='colaborador'){
+   if(profile==='administrador'||profile==='gestor')return typeof rule==='boolean'?rule:false;
+   if(profile==='colaborador'){
     if(preview)return typeof rule==='boolean'?rule:macIsCommissionScheduleStore(currentStore());
     return rule!==false&&macCan('schedule.view');
    }
    return false;
   }
-  // Administradores mantêm acesso integral; Gestores de Loja seguem a visibilidade configurada.
-  if(role==='gestor'){
-   if(!preview&&macIsAreaSession())return true;
-   const rule=perms()[key]?.gestor;
-   return typeof rule==='boolean'?rule:true;
-  }
-  if(key==='sales')return true;
-  // A visibilidade de Importações MOVIIK segue o interruptor da loja, sem alterar a autorização Cloud.
-  // Por defeito, o módulo continua disponível para colaboradores com autorização de importação.
-  if(key==='imports'&&role==='colaborador'){
-   const configured=perms().imports?.colaborador;
-   if(typeof configured==='boolean')return configured;
-   return preview|| (typeof macCan==='function'&&(macCan('imports.view')||macCan('imports.moviik')));
-  }
-  // Permissão individual delegada pelo Administrador (validada nas permissões locais).
-  if(!preview&&role==='colaborador'&&typeof macCan==='function'&&macCan(key+'.view'))return true;
-  const rule=perms()[key]?.[role];
+  if(profile==='administrador'||profile==='gestor')return typeof rule==='boolean'?rule:true;
   if(typeof rule==='boolean')return rule;
+  if(key==='sales')return true;
+  if(key==='imports'&&profile==='colaborador')return preview|| (typeof macCan==='function'&&(macCan('imports.view')||macCan('imports.moviik')));
+  if(!preview&&profile==='colaborador'&&typeof macCan==='function'&&macCan(key+'.view'))return true;
   return ['dashboard','sales','history','daily','ios','config','schedule'].includes(key);
  };
  const isAdmin=()=>session?.role==='gestor';
  const labelFor=key=>macPages.find(x=>x[0]===key)?.[2]||key;
  function renderPermissions(){const root=el('macVisionPermissions');if(!root)return;
-  root.innerHTML=macPages.map(([key,icon,title])=>`<div class="mac-permission-row"><div><div class="mac-permission-title">${esc(icon)} ${esc(title)}</div><div class="mac-permission-note">Gestor de Loja e Colaborador: visibilidade configurável</div></div>${['gestor','colaborador'].map(role=>`<label class="mac-permission-toggle" ${role==='gestor'&&!macGlobalSettingsScope()?'title="Apenas a administração pode alterar a visibilidade dos gestores"':''}><input type="checkbox" data-mac-permission="${key}" data-mac-role="${role}" ${canShow(key,role,true)?'checked':''} ${role==='gestor'&&!macGlobalSettingsScope()?'disabled':''}><span class="mac-toggle-track" aria-hidden="true"></span><span>${role==='gestor'?'Gestor':'Colaborador'}</span></label>`).join('')}</div>`).join('')+`<div class="mac-permission-row mac-schedule-access-row"><div><div class="mac-permission-title">🔒 Segurança de acesso pela escala</div><div class="mac-permission-note">Por defeito, colaboradores entram apenas desde 15 minutos antes do turno até à hora de saída. Folga, férias, faltas e dias sem escala bloqueiam. Administradores e Gestores de Loja têm acesso sem escala e podem gerir esta opção.</div></div><label class="mac-permission-toggle"><input type="checkbox" id="macRequireScheduledShift" ${state.macRequireScheduledShift!==false?'checked':''}><span class="mac-toggle-track" aria-hidden="true"></span><span>${state.macRequireScheduledShift!==false?'Ativa':'Desativada'}</span></label></div>`;
+  const roles=editableRoles();root.dataset.permissionColumns=String(roles.length);
+  root.innerHTML=macPages.map(([key,icon,title])=>`<div class="mac-permission-row"><div><div class="mac-permission-title">${esc(icon)} ${esc(title)}</div><div class="mac-permission-note">Visibilidade configurável por perfil</div></div>${roles.map(role=>`<label class="mac-permission-toggle"><input type="checkbox" data-mac-permission="${key}" data-mac-role="${role}" ${canShow(key,role,true)?'checked':''}><span class="mac-toggle-track" aria-hidden="true"></span><span>${({administrador:'Administrador',gestor:'Gestor',colaborador:'Colaborador'})[role]}</span></label>`).join('')}</div>`).join('')+`<div class="mac-permission-row mac-schedule-access-row"><div><div class="mac-permission-title">🔒 Segurança de acesso pela escala</div><div class="mac-permission-note">Por defeito, colaboradores entram apenas desde 15 minutos antes do turno até à hora de saída. Folga, férias, faltas e dias sem escala bloqueiam. Administradores e Gestores de Loja têm acesso sem escala e podem gerir esta opção.</div></div><label class="mac-permission-toggle"><input type="checkbox" id="macRequireScheduledShift" ${state.macRequireScheduledShift!==false?'checked':''}><span class="mac-toggle-track" aria-hidden="true"></span><span>${state.macRequireScheduledShift!==false?'Ativa':'Desativada'}</span></label></div>`;
   const gate=root.querySelector('.mac-schedule-access-row');
   const shiftRow=root.querySelector('input[data-mac-permission="schedule"]')?.closest('.mac-permission-row');
   if(gate&&shiftRow)shiftRow.appendChild(gate);
@@ -7744,7 +7733,7 @@ html[data-theme="uni"] #macCollapseSidebar{background:#34353e!important;color:#f
   const box=e.target.closest('input[data-mac-permission]');if(!box)return;
   if(!isAdmin()){box.checked=!box.checked;return;}
   const name=box.dataset.macPermission,role=box.dataset.macRole;
-  if(role==='gestor'&&!macGlobalSettingsScope()){renderPermissions();return;} // Apenas administração gere a visibilidade dos Gestores de Loja.
+  if(!editableRoles().includes(role)||!macPages.some(([key])=>key===name)||!macCan('settings.manage')){renderPermissions();return;} // Apenas perfis inferiores e lojas autorizadas.
   if(macGlobalSettingsScope()){
    const value=box.checked;
    if(macGlobalSettingBusy){renderPermissions();return;}
@@ -14435,6 +14424,18 @@ html[data-theme="uni"]:not(.mac-dark) #macPersonalizationBadge{
  font-size:11px;
  font-weight:760;
  white-space:nowrap;
+}
+</style>
+<style id="mac-permission-hierarchy-20261129">
+@media(min-width:901px){
+#macVisionPermissions[data-permission-columns="3"]>.mac-permission-row{grid-template-columns:minmax(0,1fr) repeat(3,minmax(120px,145px))!important}
+#macVisionPermissions[data-permission-columns="2"]>.mac-permission-row{grid-template-columns:minmax(0,1fr) 125px 145px!important}
+#macVisionPermissions[data-permission-columns="1"]>.mac-permission-row{grid-template-columns:minmax(0,1fr) 145px!important}
+}
+@media(max-width:900px){
+#macVisionPermissions>.mac-permission-row{display:flex!important;flex-wrap:wrap;align-items:center!important;gap:12px!important}
+#macVisionPermissions>.mac-permission-row>div:first-child{flex:1 1 100%;min-width:0}
+#macVisionPermissions>.mac-permission-row>.mac-permission-toggle{flex:0 1 auto}
 }
 </style>
 </body>
