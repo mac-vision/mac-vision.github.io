@@ -19,3 +19,6 @@ Cache IndexedDB cifrada por sessão e separador preparada: leitura só após val
 
 ## Validação antes de publicar
 Testar numa instalação de ensaio: login por cada perfil, restrição de escalas, vendas simultâneas, alterações da mesma venda, perda e recuperação da rede, mudança de loja, logout, importações e fotografias, chat e notificações. Confirmar que falhas Cloud nunca apresentam sucesso e que não há acesso cruzado entre utilizadores. Preservar os dados e fazer backup antes da mudança de arquitetura.
+
+## Recuperação de gravações
+Antes de uma gravação da loja, o cliente tenta guardar a alteração e a revisão/base original num diário IndexedDB cifrado. A confirmação da Cloud remove o diário; falhas de rede e timeout acionam até três novas tentativas com espera progressiva. Um refresh na mesma sessão/separador pode recuperar o diário e repetir a gravação com controlo de conflitos. O diário depende da chave temporária da sessão; fechar o separador, limpar dados ou expirar a sessão pode impedir a recuperação. Não é uma fila offline permanente entre sessões. Operações administrativas e uploads ainda usam a confirmação Cloud original.

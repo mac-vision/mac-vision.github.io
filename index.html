@@ -2624,9 +2624,9 @@ async function readKey(key){
  try{const raw=localStorage.getItem(MAC_LOCAL_KV_PREFIX+key);return raw===null?undefined:JSON.parse(raw)}
  catch(err){throw Error('Não foi possível ler os dados locais: '+err.message)}
 }
-async function writeKey(key,value){
+async function writeKey(key,value,context){
  if(window.macCloud?.shared(key)){
-  const done=await window.macCloud.put(key,value);
+  const done=await window.macCloud.put(key,value,context);
   if(done.merged && key==='store:'+currentShopId){
    window.__macCloudMergedState=done.data;
   }
@@ -2692,15 +2692,22 @@ async function loadState(){if(!currentShopId)throw Error('Seleciona uma loja pri
 let macStateDirty=false;
 let macStateRevision=0;
 let macSaveQueue=Promise.resolve(true);
-let macLastSaveFailureAt=0;
-function macMarkUnsaved(){macStateDirty=true;macStateRevision++;}
+let macLastSaveFailureAt=0,macRetryTimer=null,macRetryCount=0;
+function macMarkUnsaved(){macStateDirty=true;macStateRevision++;macRetryCount=0;}
+function macScheduleRetry(shopId,owner){if(macRetryTimer!==null||macRetryCount>=3||!navigator.onLine)return;const delay=[3000,10000,30000][macRetryCount++];macRetryTimer=setTimeout(()=>{macRetryTimer=null;if(session===owner&&currentShopId===shopId&&macStateDirty&&saveTimer===null)void macFlushChangesForExit();},delay);}
 async function persist(){
  if(!currentShopId||!session)return true;
- const shopId=currentShopId,snapshot=structuredClone(state),revision=macStateRevision;
+ const shopId=currentShopId,snapshot=structuredClone(state),revision=macStateRevision,owner=session;
  // A escrita seguinte começa apenas depois de a anterior terminar.
  const task=macSaveQueue.catch(()=>false).then(async()=>{
   try{
-   await writeKey('store:'+shopId,snapshot);
+   const key='store:'+shopId;
+   if(session!==owner||currentShopId!==shopId)return false;
+   const context=await window.macCloud?.stagePending?.(key,snapshot);
+   if(session!==owner||currentShopId!==shopId)return false;
+   await writeKey(key,snapshot,context);
+   await window.macCloud?.clearPending?.(key,context);
+   clearTimeout(macRetryTimer);macRetryTimer=null;macRetryCount=0;
    if(currentShopId===shopId&&macStateRevision===revision){
     const merged=window.__macCloudMergedState;window.__macCloudMergedState=null;
     if(merged){const date=state.selectedDate;state=shape(merged);state.selectedDate=date;updateDateView();render();}
@@ -2716,7 +2723,9 @@ async function persist(){
    const quota=err?.name==='QuotaExceededError'||/quota|storage.*full|space|capacidade|espaço/i.test(String(err?.message||''));
    const remote=Boolean(window.macCloud?.shared('store:'+shopId));
    const status=Number(err?.status||0),detail=String(err?.message||'');
-   const reason=status===401||/sessão expirada|JWT/i.test(detail)?'Sessão Cloud expirada.'
+   const timedOut=err?.code==='57014'||/statement timeout|canceling statement/i.test(detail);
+   if(remote&&(timedOut||status>=500||!navigator.onLine||/failed to fetch|network|load failed/i.test(detail)))macScheduleRetry(shopId,owner);
+   const reason=timedOut?'A Cloud demorou demasiado a responder. A gravação será tentada novamente.':status===401||/sessão expirada|JWT/i.test(detail)?'Sessão Cloud expirada.'
      :status===403||/permission|permissão|row.level.security/i.test(detail)?'Sem autorização para guardar na Cloud.'
      :/conflito|simultâneo|alterada muitas vezes/i.test(detail)?'Conflito de alterações na Cloud.'
      :!navigator.onLine||/failed to fetch|network|load failed/i.test(detail)?'Ligação à Cloud indisponível.'
@@ -2739,6 +2748,17 @@ async function macFlushChangesForExit(){
  return await persist();
 }
 
+// Called only after login and an authorized store read.
+async function macRestorePendingDraft(){
+ const owner=session,shop=currentShopId;if(!owner||!shop||!window.macCloud?.readPending||macStateDirty)return;
+ try{
+  const pending=await window.macCloud.readPending('store:'+shop);
+  if(!pending||session!==owner||currentShopId!==shop||macStateDirty)return;
+  const date=state.selectedDate;state=shape(pending.value);state.selectedDate=date;
+  macMarkUnsaved();updateDateView();render();toast('Alterações locais recuperadas. A sincronizar com a Cloud…');
+  void macFlushChangesForExit();
+ }catch(e){console.warn('Recuperação local',e);toast(e.message||'Não foi possível recuperar alterações pendentes.',true);}
+}
 // Limpeza inicial desta revisão: não recupera contas, senhas, vendas ou importações antigas.
 // Executa uma única vez por navegador/origem e mantém dados criados DEPOIS dessa limpeza.
 const MAC_CLEAN_START_KEY='rc-clean-install-20261110-initial-clean-2026-11-06-v1';
@@ -2899,7 +2919,7 @@ async function switchManagerStore(storeId){
   showConfigView(previousConfig);
   if(previousConfig==='access')showAccessSubmenu(previousSubview);
  }
- rememberLocalSession();toast('A visualizar: '+currentStore().name);
+ rememberLocalSession();toast('A visualizar: '+currentStore().name);void macRestorePendingDraft();
 }
 function applySalesRoleUI(){const collab=isCollaborator();const dateField=$('saleDate')?.closest('.field'),empField=$('saleEmployee')?.closest('.field'),unitField=$('saleUnitPoints')?.closest('.field');if(dateField)dateField.hidden=false;if(empField)empField.hidden=false;if(unitField)unitField.hidden=collab;$('globalDate').disabled=collab;$('globalDate').hidden=collab;$('openCalendar').hidden=collab;$('collabDateLabel').hidden=true;$('globalDateView').readOnly=true;if(collab)updateDateView();$('saleUnitPoints').readOnly=collab;$('saleUnitPoints').tabIndex=collab?-1:0;if(collab)lockCollaboratorDate();else{$('globalDate').min='';$('globalDate').max='';$('saleDate').min='';$('saleDate').max=''}}
 function authError(message=''){$('authError').textContent=message}
@@ -5700,13 +5720,15 @@ async function macRPC(action,args={}){
 }
 </script>
 <script src="./legacy-github-upload/cloud-config.js"></script>
-<script src="./legacy-github-upload/cloud-bridge.js?v=20261129-independent-cache2"></script>
+<script src="./legacy-github-upload/cloud-bridge.js?v=20261129-independent-cache3"></script>
 <script>
 window.macCloud.loadGate()
  .then(()=>start())
  .then(()=>window.macCloud.autoLogin())
+ .then(()=>macRestorePendingDraft())
  .then(()=>{setInterval(()=>{if(session && !document.hidden)void macRefreshLocalState()},30000);
- window.addEventListener('online',()=>{if(session&&currentShopId&&macStateDirty&&saveTimer===null)void macFlushChangesForExit();});
+ window.addEventListener('online',()=>{macRetryCount=0;clearTimeout(macRetryTimer);macRetryTimer=null;if(session&&currentShopId&&macStateDirty&&saveTimer===null)void macFlushChangesForExit();});
+ window.addEventListener('beforeunload',event=>{if(macStateDirty||saveTimer!==null){event.preventDefault();event.returnValue='';}});
  })
  .catch(async err=>{console.error('MAC Cloud:',err);alert('MAC Vision: '+err.message);if(window.macCloud?.session){await window.macCloud.signOut();}else{window.macCloud?.endTransition?.();}});
 

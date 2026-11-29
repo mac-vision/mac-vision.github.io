@@ -262,6 +262,53 @@ async function writeStoreCache(key,row){
   });
  }catch{/* Cache opcional: a gravação Cloud continua a ser a confirmação. */}
 }
+// Recoverable write journal. Only the authenticated session which created a draft can read it.
+async function readPending(key){
+ if(!/^store:[^:]+$/.test(String(key)))return null;
+ const owner=profile?.user_id,scope=cacheScope(owner);if(!scope)return null;
+ let row;
+ try{row=await cacheTransaction('readonly',store=>store.get(scope.id+'|pending:'+key));}
+ catch{return null;}
+ if(!row)return null;
+ if(profile?.user_id!==owner||cacheScopeMemory?.id!==scope.id||row.expires<Date.now())return null;
+ try{
+  const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:row.iv,additionalData:cacheAad(scope,'pending:'+key,row.revision)},await cacheCrypto(scope),row.cipher);
+  if(profile?.user_id!==owner||cacheScopeMemory?.id!==scope.id)throw Error('A sessão mudou.');
+  const draft=JSON.parse(new TextDecoder().decode(bytes));
+  if(!draft||draft.key!==key||!Number.isSafeInteger(draft.revision)||!draft.id||!draft.value)throw Error('Registo inválido.');
+  return draft;
+ }catch{throw Error('Não foi possível recuperar a gravação local pendente. Não substituas os dados sem confirmação.');}
+}
+async function stagePending(key,value){
+ if(!/^store:[^:]+$/.test(String(key)))return null;
+ const owner=profile?.user_id,scope=cacheScope(owner);
+ const old=scope?await readPending(key):null;
+ if(profile?.user_id!==owner)throw Error('A sessão mudou.');
+ const revision=old?.revision??Number(versions.get(key)||0);
+ const base=old?old.base:clone(bases.get(key));
+ const draft={key,id:globalThis.crypto?.randomUUID?.()||String(Date.now()),revision,base,value:clone(value)};
+ if(!scope)return {...draft,stored:false};
+ try{
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:cacheAad(scope,'pending:'+key,revision)},await cacheCrypto(scope),new TextEncoder().encode(JSON.stringify(draft)));
+  if(profile?.user_id!==owner||cacheScopeMemory?.id!==scope.id)throw Error('A sessão mudou.');
+  await cacheTransaction('readwrite',store=>store.put({id:scope.id+'|pending:'+key,scope:scope.id,revision,iv,cipher,expires:Date.now()+cacheMaxAge,draftId:draft.id}));
+  return {...draft,stored:true};
+ }catch(e){
+  if(profile?.user_id!==owner)throw e;
+  // Do not block a healthy Cloud save when storage is disabled/full.
+  return {...draft,stored:false};
+ }
+}
+async function clearPending(key,draft){
+ if(!draft)return;
+ const owner=profile?.user_id,scope=cacheScope(owner);if(!scope)return;
+ try{await cacheTransaction('readwrite',store=>{
+  const id=scope.id+'|pending:'+key,req=store.get(id);
+  req.onsuccess=()=>{if(req.result?.draftId===draft.id&&profile?.user_id===owner&&cacheScopeMemory?.id===scope.id)store.delete(id);};
+  return req;
+ });}catch{}
+}
 function clearStoreCache(){
  let scope=cacheScopeMemory;cacheScopeMemory=null;
  try{scope=scope||JSON.parse(sessionStorage.getItem(cacheSessionKey)||'null');sessionStorage.removeItem(cacheSessionKey);}catch{}
@@ -550,7 +597,7 @@ function storePatch(before,after){
  }
  return ops.length<=512?ops:null;
 }
-async function put(key,value){
+async function put(key,value,context){
  if(!shared(key))throw Error('Chave não partilhada.');
  // A lista de colaboradores inteira é uma operação administrativa; não substituir dados silenciosamente.
  if(key===registryKey){
@@ -612,7 +659,7 @@ async function put(key,value){
   }
   bases.set(key,clone(value));return {data:clone(value),merged:false};
  }
- let base=clone(bases.get(key)),revision=Number(versions.get(key)||0),candidate=clone(value);
+ let base=clone(context?context.base:bases.get(key)),revision=Number(context?context.revision:versions.get(key)||0),candidate=clone(value);
  let patchBase=base;
  for(let attempt=0;attempt<4;attempt++){
   try{
@@ -1044,7 +1091,7 @@ async function chat(action,args={}){
  try{observeNativeChat(action,args,result);}catch(e){console.warn('Notificações do dispositivo indisponíveis.');}
  return result;
 }
-window.macCloud={shared,get,peekSales,put,remove,readBrand,loadGate,autoLogin,bindIdentity,signOut,factoryReset,chat,beginTransition,endTransition,uploadAttachment,downloadAttachment,removeAttachment,
+window.macCloud={shared,get,peekSales,put,stagePending,readPending,clearPending,remove,readBrand,loadGate,autoLogin,bindIdentity,signOut,factoryReset,chat,beginTransition,endTransition,uploadAttachment,downloadAttachment,removeAttachment,
  get profile(){return profile},get access(){return access},get session(){return tokens},get lastCloudError(){return lastCloudError}
 };
 })();
