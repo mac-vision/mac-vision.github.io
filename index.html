@@ -1749,9 +1749,7 @@ input.mac-calendar-only[type="datetime-local"]{
 @media(max-width:700px){#macChatPanel .mac-chat-message small{font-size:8.5px!important}}
 </style>
 <style id="rc-aggregate-and-idle">
-#page-dashboard.mac-area-all-selected .dash-three{grid-template-columns:repeat(2,minmax(0,1fr))!important}
-#page-dashboard.mac-area-all-selected .dash-three>.surface.card:has(#todaySchedule){display:none!important}
-@media(max-width:870px){#page-dashboard.mac-area-all-selected .dash-three{grid-template-columns:1fr!important}}
+/* A escala diária também integra a visão consolidada de todas as lojas. */
 #page-sales #saleForm .field:has(#saleEmployee){display:flex!important}
 #macTrafficPeriodToolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:18px}
 #macTrafficPeriodToolbar .seg{margin-left:auto}
@@ -3892,7 +3890,13 @@ function renderDashboard(){const s=stats(),ranking=rank(s.sales),max=Math.max(..
  $('breakdown').innerHTML=types.length?types.map(x=>`<div class="chart-row"><div class="label">${h(x.name)}</div><div class="bar-bg"><div class="bar" style="width:${100*x.pts/mx}%"></div></div><div class="n">${nf(x.pts)}</div></div>`).join(''):'<div class="empty">As ponderações das vendas aparecem aqui.</div>';
  let names=new Set([...ranking.map(r=>r.name),...s.terminated.map(t=>employeeName(t.employee))]);let results=[...names].filter(Boolean).map(name=>{let p=ranking.find(x=>x.name===name)?.points||0,ts=s.terminated.filter(t=>employeeName(t.employee)===name);return{name,pts:p,stars:ranking.find(x=>x.name===name)?.stars||0,atd:ts.length,tep:ts.length?p/ts.length:0,tma:avg(ts.map(t=>num(t.serviceSec))),tme:avg(ts.map(t=>num(t.wait))),idle:s.gaps[name]?.total||0,idleMaxGap:s.gaps[name]?.maxGap||0,idleSampleCount:s.gaps[name]?.count||0}}).sort((a,b)=>b.pts-a.pts||b.atd-a.atd);
  $('productivityTable').innerHTML=results.length?`<table class="tbl productivity-grid"><thead><tr><th class="mac-collab-center">Colaborador</th><th>Pontos</th><th>Senhas</th><th>Pontos/Senha</th><th>TMA</th><th>TME</th><th>Ociosidade</th></tr></thead><tbody>${results.map(x=>`<tr><td class="emph">${h(x.name)}</td><td class="numeric pos">${nf(x.pts)}</td><td class="numeric">${x.atd}</td><td class="numeric">${nf(x.tep,3)}</td><td class="numeric ${x.atd?(x.tma>=600&&x.tma<=900?'traffic-good':'traffic-bad'):'traffic-none'}">${secTime(x.tma)}</td><td class="numeric ${x.atd?(x.tme<=300?'traffic-good':'traffic-bad'):'traffic-none'}">${secTime(x.tme)}</td><td class="numeric ${x.idleSampleCount?(x.idle>90?'traffic-bad':'traffic-good'):'traffic-none'}">${x.idleSampleCount?secTime(x.idle):'—'}</td></tr>`).join('')}</tbody></table><p class="smalltext muted idle-note">* Ociosidade total diária: soma dos intervalos entre o fim de uma senha e a chamada da próxima pelo mesmo AL. Pode incluir pausas e tarefas sem senha.</p>`:'<div class="empty">Importa vendas e senhas MOVIIK para comparares a produtividade.</div>';
- let schedule=state.schedules.filter(x=>x.date===state.selectedDate&&x.code&&!offCodes[x.code]&&!isScheduleHeadingName(x.employee));$('todaySchedule').innerHTML=schedule.length?schedule.sort((a,b)=>String(a.code||'').localeCompare(String(b.code||''),'pt')||a.employee.localeCompare(b.employee,'pt')).map(x=>`<div class="rank-row" style="margin:10px 0"><div style="flex:1;font-weight:700">${h(x.employee)}</div><span class="tag ok">${h(x.code||'—')}</span><span class="smalltext muted">${h(x.start&&x.end?`${x.start}–${x.end}`:'')}</span></div>`).join(''):'<div class="empty">Sem colaboradores escalados nesta data.</div>'; 
+ const workingCodes=new Set(['A','B','C','D','E','G','H','I']);
+ const schedule=(state.schedules||[]).filter(x=>x.date===state.selectedDate&&workingCodes.has(String(x.code||'').trim().toUpperCase())&&!isScheduleHeadingName(x.employee)).map(x=>{
+  const code=String(x.code).trim().toUpperCase(),times=x.macDashboardTimes||state.codeTimes?.[code]||{};
+  return {...x,code,start:x.start||times.start||'',end:x.end||times.end||''};
+ });
+ schedule.sort((a,b)=>(a.start||'99:99').localeCompare(b.start||'99:99')||a.code.localeCompare(b.code,'pt')||a.employee.localeCompare(b.employee,'pt'));
+ $('todaySchedule').innerHTML=schedule.length?schedule.map(x=>`<div class="rank-row"><div style="font-weight:700">${h(x.employee)}</div><span class="tag ok">${h(x.code)}</span><span class="smalltext muted">${h(x.start&&x.end?x.start+'–'+x.end:'—')}</span></div>`).join(''):'<div class="empty">Sem colaboradores escalados nesta data.</div>';
  let all=s.tickets.length,ended=s.terminated.length,cancel=s.cancelled.length,td=ended?nf(cancel/ended*100,1)+'%':'—';let peak={};for(let t of s.tickets){let k=clean(t.time).slice(0,2);if(k)peak[k]=(peak[k]||0)+1}let high=Object.entries(peak).sort((a,b)=>b[1]-a[1])[0];$('trafficDetail').innerHTML=`<div class="layout-3"><div><div class="muted smalltext">Entradas</div><div class="value blue" style="font-size:27px">${all}</div></div><div><div class="muted smalltext">Atendidas</div><div class="value green" style="font-size:27px">${ended}</div></div><div><div class="muted smalltext">Canceladas</div><div class="value orange" style="font-size:27px">${cancel}</div></div></div><div class="smalltext muted" style="margin-top:11px">TD: <strong>${td}</strong> · canceladas / atendidas</div><hr class="divider"><div class="hours-bar" style="justify-content:space-between"><span class="muted smalltext">Hora com maior emissão</span><strong>${high?high[0]+':00 · '+high[1]+' senhas':'—'}</strong></div><div class="hours-bar" style="justify-content:space-between;margin-top:14px"><span class="muted smalltext">Média de espera</span><strong class="${ended?(s.tme<=300?'traffic-good':'traffic-bad'):'traffic-none'}">${ended?secTime(s.tme):'—'}</strong></div>`;
 }
 // Hora da criação: preferir carimbo ISO; registos manuais antigos têm data de criação no ID.
@@ -6110,7 +6114,7 @@ window.macCloud.loadGate()
      for(const sale of data.sales||[])sales.push({...sale,employee:(sale.employee||'Sem colaborador')+label});
      for(const ticket of data.tickets||[])tickets.push({...ticket,employee:(ticket.employee||'Sem colaborador')+label});
      for(const employee of data.employees||[])employees.push({...employee,name:(employee.name||'Sem colaborador')+label,alias:''});
-     for(const shift of data.schedules||[])schedules.push({...shift,employee:(shift.employee||'Sem colaborador')+label});
+     for(const shift of data.schedules||[]){if(isScheduleHeadingName(shift.employee))continue;const code=String(shift.code||'').trim().toUpperCase();schedules.push({...shift,employee:(shift.employee||'Sem colaborador')+label,macDashboardTimes:data.codeTimes?.[code]||{}});}
    }
    return {...base,sales,tickets,employees,schedules,selectedDate:base.selectedDate};
  }
@@ -13656,11 +13660,20 @@ html[data-theme="uni"].mac-dark #accessStoresPanel #macOpenNewStorePopup {
 })();
 </script>
 <style id="mac-no-schedule-no-commission">
-#mainApp:not(.mac-schedule-enabled) #nav [data-go="schedule"],#mainApp:not(.mac-schedule-enabled) #page-schedule,[data-go="schedule"]:not(#nav [data-go="schedule"]),#iosCollaboratorSchedule,.dash-three>.surface.card:has(#todaySchedule),.mac-schedule-access-row,#macShareSchedule,#mainApp:not(.mac-commission-enabled) #page-sales .mac-commission-preview,#mainApp:not(.mac-commission-enabled) #page-history #macHistoryCommissionTotal,#mainApp:not(.mac-commission-enabled) #page-history .mac-sale-hist-money{display:none!important}
+#mainApp:not(.mac-schedule-enabled) #nav [data-go="schedule"],#mainApp:not(.mac-schedule-enabled) #page-schedule,[data-go="schedule"]:not(#nav [data-go="schedule"]),#iosCollaboratorSchedule,.mac-schedule-access-row,#macShareSchedule,#mainApp:not(.mac-commission-enabled) #page-sales .mac-commission-preview,#mainApp:not(.mac-commission-enabled) #page-history #macHistoryCommissionTotal,#mainApp:not(.mac-commission-enabled) #page-history .mac-sale-hist-money{display:none!important}
 #mainApp:not(.mac-commission-enabled) #page-sales .mac-sale-preview-grid{grid-template-columns:minmax(0,1fr)!important}
 #mainApp.mac-commission-enabled #page-schedule .mac-shift-small-actions{display:none!important}
-#page-dashboard .dash-three{grid-template-columns:repeat(2,minmax(0,1fr))}
-@media(max-width:900px){#page-dashboard .dash-three{grid-template-columns:1fr}}
+#page-dashboard .dash-three{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
+@media(max-width:1250px){#page-dashboard .dash-three{grid-template-columns:repeat(2,minmax(0,1fr))}#page-dashboard .dash-three>.surface.card:has(#todaySchedule){grid-column:1/-1}}
+@media(max-width:900px){#page-dashboard .dash-three{grid-template-columns:minmax(0,1fr)}}
+#page-dashboard #todaySchedule .rank-row{display:grid!important;grid-template-columns:minmax(0,1fr) 30px max-content;gap:8px;align-items:center;margin:10px 0!important}
+#page-dashboard #todaySchedule .rank-row>div:first-child{min-width:0;white-space:normal;overflow-wrap:normal;hyphens:none}
+#page-dashboard #todaySchedule .mac-cell-user{display:flex;align-items:center;gap:8px;min-width:0}
+#page-dashboard #todaySchedule .mac-cell-user>.employee-avatar{flex-shrink:0}
+#page-dashboard #todaySchedule .mac-cell-user>span:last-child{min-width:0;white-space:normal;overflow-wrap:normal;word-break:normal;hyphens:none}
+#page-dashboard #todaySchedule .rank-row>.tag{width:30px;height:30px;box-sizing:border-box;display:grid;place-items:center;padding:0;border-radius:9px;font-weight:800!important}
+#page-dashboard #todaySchedule .rank-row>.smalltext{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right}
+
 </style>
 <style id="mac-chat-compact-people-20261125">
 #macChatParticipants[hidden]{display:none!important}
