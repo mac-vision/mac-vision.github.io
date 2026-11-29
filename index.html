@@ -4628,8 +4628,9 @@ async function start(){
  const authErrorOld=authError;
  authError=function(message=''){
   if(/Palavra-passe incorreta|Password incorreta/i.test(String(message))){
-   $id('authError').textContent='';$id('macInvalidPasswordPopup').hidden=false;
-   $id('macBadPasswordClose').focus();return;
+   $id('authError').textContent='';
+   if(typeof window.macShowNoPermissionPopup==='function'){window.macShowNoPermissionPopup('password');return;}
+   $id('macInvalidPasswordPopup').hidden=false;$id('macBadPasswordClose').focus();return;
   }
   return authErrorOld(message);
  };
@@ -5650,7 +5651,7 @@ async function macRPC(action,args={}){
 }
 </script>
 <script src="./legacy-github-upload/cloud-config.js"></script>
-<script src="./legacy-github-upload/cloud-bridge.js?v=20261129-daily-ios-targets"></script>
+<script src="./legacy-github-upload/cloud-bridge.js?v=20261129-password-popup"></script>
 <script>
 window.macCloud.loadGate()
  .then(()=>start())
@@ -6291,11 +6292,12 @@ window.macCloud.loadGate()
  const pointKeys=new Set(['points','fixed','mobile','marks','business']);
  if(!$id('macNoPermissionPopup')){
   document.body.insertAdjacentHTML('beforeend',`<div id="macNoPermissionPopup" hidden><div class="mac-no-access-card" role="dialog" aria-modal="true" aria-labelledby="macNoAccessTitle"><div id="macNoAccessTitle" class="mac-no-access-title">🔒 ACESSO RESTRITO</div><p class="mac-no-access-text">Para obteres autorização de acesso, contacta o teu Gestor de Loja.</p><button type="button" id="macNoAccessClose" class="mac-no-access-close">OK</button></div></div>`);
-  $id('macNoAccessClose')?.addEventListener('click',()=>{$id('macNoPermissionPopup').hidden=true;});
+  $id('macNoAccessClose')?.addEventListener('click',()=>{const pop=$id('macNoPermissionPopup');pop.hidden=true;if(pop.dataset.reason==='password')($id('macCloudPassword')||$id('loginPassword'))?.focus();});
+   $id('macNoPermissionPopup')?.addEventListener('keydown',e=>{if(e.key==='Escape'){$id('macNoAccessClose')?.click();}});
  }
- const showNoPermissionPopup=()=>{const pop=$id('macNoPermissionPopup');
-  // Nunca interromper a página «Bem-vindo» sem uma tentativa de login.
-  if(pop){pop.hidden=false; $id('macNoAccessClose')?.focus();}
+ const showNoPermissionPopup=(reason='shift')=>{const pop=$id('macNoPermissionPopup');
+  // Reutilizar o mesmo diálogo sem alterar a validação de acesso.
+  if(pop){const password=reason==='password';pop.dataset.reason=password?'password':'shift';$id('macNoAccessTitle').textContent=password?'🔑 PASSWORD INCORRETA':'🔒 ACESSO RESTRITO';pop.querySelector('.mac-no-access-text').textContent=password?'A palavra-passe introduzida não é válida. Verifica os dados e tenta novamente. Caso o problema persista, contacta o teu Gestor de Loja.':'Para obteres autorização de acesso, contacta o teu Gestor de Loja.';pop.hidden=false;$id('macNoAccessClose')?.focus();}
  };
  window.macShowNoPermissionPopup=showNoPermissionPopup;
  const toMinutes=value=>{if(!value||!/^\d{1,2}:\d{2}$/.test(String(value)))return null; const [h,m]=String(value).split(':').map(Number); return h*60+m;};
