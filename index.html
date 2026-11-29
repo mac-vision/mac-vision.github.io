@@ -1954,7 +1954,7 @@ body.mac-starting:not(.mac-cloud-transition) #macStartupLoading{position:fixed;i
  <div class="metrics commercial-metrics" id="metrics"></div>
  <div class="dash-section-heading traffic-heading"><div class="dash-heading-icon">🎫</div><div><h2>Tráfego</h2><p class="smalltext muted">MOVIIK · entrados, atendidos e qualidade de atendimento</p></div></div>
  <div class="metrics traffic-metrics" id="trafficMetrics"></div>
- <div class="dash-three"><div class="surface card"><div class="section-head"><div><h2>🏆 Ranking de Vendas</h2><p class="smalltext muted">Ponderação total por colaborador</p></div><span class="tag" id="rankLabel">Pontos</span></div><div id="ranking"></div></div><div class="surface card"><div class="section-head"><div><h2>📈 Distribuição de Vendas</h2><p class="smalltext muted">Pontos por família de produto</p></div></div><div id="breakdown" class="chart-col"></div></div><div class="surface card"><div class="section-head"><div><h2>📆 Escala Mensal</h2><p class="smalltext muted" style="margin:5px 0 0">Controlo de horas diárias</p></div><span class="tag">Escala</span></div><div id="todaySchedule"></div></div></div>
+ <div class="dash-three"><div class="surface card"><div class="section-head"><div><h2>🏆 Ranking de Vendas</h2><p class="smalltext muted">Ponderação total por colaborador</p></div><span class="tag" id="rankLabel">Pontos</span></div><div id="ranking"></div></div><div class="surface card"><div class="section-head"><div><h2>📈 Distribuição de Vendas</h2><p class="smalltext muted">Pontos por família de produto</p></div></div><div id="breakdown" class="chart-col"></div></div><div class="surface card"><div class="section-head"><div><h2>📆 Escala Mensal</h2><p class="smalltext muted" style="margin:5px 0 0">Controlo de horas diárias</p></div><button type="button" class="tag ok" id="macOverviewScheduleButton" data-go="schedule" title="Abrir Escala Mensal" hidden>Escala</button></div><div id="todaySchedule"></div></div></div>
  <div class="surface card"><div class="section-head"><div><h2>👨‍💻 Produtividade e Atendimento</h2><p class="smalltext muted">Senhas importadas do MOVIIK e vendas registadas</p></div><button class="btn small" data-go="tickets">Ver senhas</button></div><div class="tablewrap" id="productivityTable"></div></div>
 
 </section>
@@ -7694,7 +7694,7 @@ html[data-theme="uni"] #macCollapseSidebar{background:#34353e!important;color:#f
   if(profile==='mac')return true;
   const rule=perms()[key]?.[profile];
   if(key==='schedule'){
-   if(profile==='administrador'||profile==='gestor')return typeof rule==='boolean'?rule:false;
+   if(profile==='administrador'||profile==='gestor')return typeof rule==='boolean'?rule:profile==='administrador';
    if(profile==='colaborador'){
     if(preview)return typeof rule==='boolean'?rule:macIsCommissionScheduleStore(currentStore());
     return rule!==false&&macCan('schedule.view');
@@ -7720,6 +7720,7 @@ html[data-theme="uni"] #macCollapseSidebar{background:#34353e!important;color:#f
  function updateNav(){if(!session)return;
   oldNavigation();
   el('mainApp')?.classList.toggle('mac-schedule-enabled',canShow('schedule'));
+  const overviewSchedule=el('macOverviewScheduleButton');if(overviewSchedule)overviewSchedule.hidden=!canShow('schedule');
   el('mainApp')?.classList.toggle('mac-commission-enabled',macCan('commission.view')&&macTargetCollaborator());
   document.querySelectorAll('#nav button[data-go]').forEach(b=>{b.hidden=!canShow(b.dataset.go)});
   const panel=el('configHome')?.querySelector('[data-config-target="vision"]');if(panel)panel.hidden=!isAdmin();
@@ -13673,7 +13674,7 @@ html[data-theme="uni"].mac-dark #accessStoresPanel #macOpenNewStorePopup {
 })();
 </script>
 <style id="mac-no-schedule-no-commission">
-#mainApp:not(.mac-schedule-enabled) #nav [data-go="schedule"],#mainApp:not(.mac-schedule-enabled) #page-schedule,[data-go="schedule"]:not(#nav [data-go="schedule"]),#iosCollaboratorSchedule,#macShareSchedule,#mainApp:not(.mac-commission-enabled) #page-sales .mac-commission-preview,#mainApp:not(.mac-commission-enabled) #page-history #macHistoryCommissionTotal,#mainApp:not(.mac-commission-enabled) #page-history .mac-sale-hist-money{display:none!important}
+#mainApp:not(.mac-schedule-enabled) #nav [data-go="schedule"],#mainApp:not(.mac-schedule-enabled) #page-schedule,[data-go="schedule"]:not(#nav [data-go="schedule"]):not(#macOverviewScheduleButton),#iosCollaboratorSchedule,#macShareSchedule,#mainApp:not(.mac-commission-enabled) #page-sales .mac-commission-preview,#mainApp:not(.mac-commission-enabled) #page-history #macHistoryCommissionTotal,#mainApp:not(.mac-commission-enabled) #page-history .mac-sale-hist-money{display:none!important}
 #mainApp:not(.mac-commission-enabled) #page-sales .mac-sale-preview-grid{grid-template-columns:minmax(0,1fr)!important}
 #mainApp.mac-commission-enabled #page-schedule .mac-shift-small-actions{display:none!important}
 #page-dashboard .dash-three{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
@@ -14437,6 +14438,10 @@ html[data-theme="uni"]:not(.mac-dark) #macPersonalizationBadge{
 #macVisionPermissions>.mac-permission-row>div:first-child{flex:1 1 100%;min-width:0}
 #macVisionPermissions>.mac-permission-row>.mac-permission-toggle{flex:0 1 auto}
 }
+</style>
+<style id="mac-overview-schedule-access-20261129">
+#macOverviewScheduleButton{cursor:pointer;align-self:flex-start}
+#macOverviewScheduleButton[hidden],#mainApp:not(.mac-schedule-enabled) #macOverviewScheduleButton{display:none!important}
 </style>
 </body>
 </html>
