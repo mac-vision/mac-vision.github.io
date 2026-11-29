@@ -2139,7 +2139,7 @@ body.mac-starting:not(.mac-cloud-transition) #macStartupLoading{position:fixed;i
   <div id="accessManagersPanel" hidden>
    <div class="surface card">
     <div class="section-head"><div><div class="mac-settings-title-row"><button type="button" class="btn ghost mac-settings-back-arrow" data-config-back aria-label="Voltar a Lojas e Utilizadores" title="Voltar a Lojas e Utilizadores">←</button><h2>🔐 Gestores</h2></div></div>
-     <div class="mac-user-header-actions"><span class="tag" id="accessCurrentManagerStore"></span><div class="mac-create-user-trigger"><button id="openNewManagerDialog" class="btn primary" type="button">＋ Criar Gestor</button></div></div>
+     <div class="mac-user-header-actions" hidden><span class="tag" id="accessCurrentManagerStore"></span></div><button id="openNewManagerDialog" type="button" class="tag ok"><span>+ GESTOR</span></button>
     </div>
     <div class="access-users-grid"><div class="access-section"><h3>Contas dos Gestores</h3>
      <div class="access-store-choice"><label for="accessManagersView">Ver gestores da loja</label><select id="accessManagersView" aria-label="Ver gestores de uma loja"></select></div>
@@ -14296,6 +14296,23 @@ html[data-theme="uni"].mac-dark #mainApp #accessUsersPanel #openNewUserDialog{ba
 @media(max-width:600px){#mainApp #accessUsersPanel .surface.card>.section-head:has(>#openNewUserDialog){gap:9px}}
 
 #mainApp #accessUsersPanel .mac-user-header-actions[hidden]{display:none!important}
+</style>
+<style id="mac-manager-add-quick-tag-20261129">
+#mainApp #accessManagersPanel #openNewManagerDialog{background:#174337!important;border:1px solid #266e56!important;color:var(--accent)!important;background-image:none!important;box-shadow:none!important;cursor:pointer;text-transform:none!important}
+html:is([data-theme="claro"],[data-theme="nos"],[data-theme="sand"]) #mainApp #accessManagersPanel #openNewManagerDialog{background:#e2f7ec!important;border-color:#266e56!important;color:#087346!important}
+html[data-theme="uni"] #mainApp #accessManagersPanel #openNewManagerDialog{background:#ecf6d4!important;border-color:#bad68a!important;color:#507900!important}
+html[data-theme="uni"].mac-dark #mainApp #accessManagersPanel #openNewManagerDialog{background:#45454e!important;border-color:#666a51!important;color:#dafa75!important}
+#mainApp #accessManagersPanel #openNewManagerDialog:not([hidden]):hover{filter:brightness(.96)!important}
+#mainApp #accessManagersPanel #openNewManagerDialog[hidden]{display:none!important}
+/* Match the settings role badge, including its intrinsic width and top-right placement. */
+#mainApp #accessManagersPanel .surface.card>.section-head:has(>#openNewManagerDialog){align-items:flex-start!important;justify-content:space-between!important;flex-wrap:nowrap!important;gap:10px}
+#mainApp #accessManagersPanel .section-head:has(>#openNewManagerDialog)>div:first-child{flex:1 1 0;min-width:0}
+#mainApp #accessManagersPanel #openNewManagerDialog:not([hidden]){display:inline-grid!important;grid-template-columns:auto;align-items:center!important;justify-items:center;align-self:flex-start!important;flex:0 0 auto!important;width:auto!important;min-width:0!important;max-width:none!important;height:auto!important;min-height:0!important;max-height:none!important;margin:0!important;padding:4px 8px!important;font-size:11px!important;font-weight:760!important;line-height:inherit!important;letter-spacing:normal!important;border-radius:8px!important;white-space:nowrap!important;appearance:none}
+#mainApp #accessManagersPanel #openNewManagerDialog>span{white-space:nowrap}
+@media(max-width:600px){#mainApp #accessManagersPanel .surface.card>.section-head:has(>#openNewManagerDialog){gap:9px}}
+
+#mainApp #accessManagersPanel .mac-user-header-actions[hidden]{display:none!important}
+
 </style>
 </body>
 </html>
