@@ -2536,6 +2536,12 @@ function macTargetCollaborator(shopId=currentShopId){
  const shop=currentStore();if(!macIsCommissionScheduleStore(shop)||!shop?.users?.some(u=>String(u.id)===String(session.id)&&u.role==='colaborador'))return false;
  const cloud=window.macCloud;return !cloud?.session||(cloud.profile?.role==='colaborador'&&cloud.access.some(a=>String(a.shop_id)===String(shopId)));
 }
+function macCanViewCommission(shopId=currentShopId){
+ if(!macCan('commission.view',shopId))return false;
+ if(macTargetCollaborator(shopId))return true;
+ const cloud=window.macCloud;
+ return !!(macIsAreaSession()&&macSessionProfileLabel()==='Gestor MAC Vision'&&(!cloud?.session||cloud.profile?.role==='admin'));
+}
 function storeOptions(selectId,preferred=currentShopId){const el=$(selectId);if(!el)return;const prior=el.value||preferred||currentShopId;el.innerHTML=shopRegistry.slice().sort(macCompareStores).map(s=>`<option value="${h(s.id)}">${h(s.name)}</option>`).join('');el.value=shopRegistry.some(s=>s.id===prior)?prior:currentShopId;}
 function initials(name){return clean(name).split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase()||'👤'}
 function avatarFor(name,photo,size=''){const valid=typeof photo==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(photo)&&photo.length<220000;return `<span class="employee-avatar ${size}" aria-label="Fotografia de ${h(name)}">${valid?`<img src="${photo}" alt="">`:h(initials(name))}</span>`}
@@ -7472,7 +7478,7 @@ html[data-theme="uni"] #page-history .mac-history-commission-total{background:#f
    byId('saleUnitPoints').value=String(x.unitPoints||0);
    byId('salePreview').textContent=pts(x.totalPoints);
    const out=byId('saleCommissionPreview');
-   out.textContent=macTargetCollaborator()?euro(x.totalCommission):'—';out.classList.toggle('is-unmatched',x.totalCommission===null);
+   out.textContent=macCanViewCommission()?euro(x.totalCommission):'—';out.classList.toggle('is-unmatched',x.totalCommission===null);
    const hint=byId('saleCatalogHint');
    if(usesMobilePackage()){
      if(x.mobileRow){hint.textContent=`✓ Pacote e tarifário identificados.`;hint.className='mac-catalog-hint ok';}
@@ -7518,7 +7524,7 @@ html[data-theme="uni"] #page-history .mac-history-commission-total{background:#f
    syncPromoHint();renderSaleSummary();renderHistory();
    if(i<0){macPlaySaleNotification();window.macSaleBroadcast?.(record);}
    const commissionPending=mobile&&x.unitCommission===null;
-   toast(macTargetCollaborator()?(i>=0?(commissionPending?'Venda atualizada: ponderação guardada; comissão por associar.':'Venda atualizada com comissão e ponderação.'):(commissionPending?'Venda registada: ponderação guardada; comissão por associar.':'Venda registada com comissão e ponderação.')):(i>=0?'Venda atualizada com sucesso.':'Venda registada com sucesso.'));
+   toast(macCanViewCommission()?(i>=0?(commissionPending?'Venda atualizada: ponderação guardada; comissão por associar.':'Venda atualizada com comissão e ponderação.'):(commissionPending?'Venda registada: ponderação guardada; comissão por associar.':'Venda registada com comissão e ponderação.')):(i>=0?'Venda atualizada com sucesso.':'Venda registada com sucesso.'));
  }
  byId('saleForm').addEventListener('submit',e=>{
    if(pendingLegacyEdit)return;
@@ -7568,7 +7574,7 @@ html[data-theme="uni"] #page-history .mac-history-commission-total{background:#f
    if(!panel){panel=document.createElement('div');panel.className='mac-history-commission-total';panel.id='macHistoryCommissionTotal';panel.innerHTML='<span>Total Comissão</span><strong id="macHistoryCommissionValue">—</strong>';}
    const parent=byId('historyTotalPoints')?.closest('.mac-history-totals')||byId('historyTotalPoints')?.parentElement?.parentElement;
    if(parent&&!panel.isConnected)parent.appendChild(panel);
-   const showCommission=macTargetCollaborator();
+   const showCommission=macCanViewCommission();
    panel.hidden=!showCommission;
    byId('macHistoryCommissionValue').textContent=showCommission&&known.length?euro(sum):'—';
    byId('historyTotalPoints').textContent=pts(sales.reduce((a,s)=>a+Number(s.points||0),0));
@@ -7747,7 +7753,8 @@ html[data-theme="uni"] #macCollapseSidebar{background:#34353e!important;color:#f
   el('mainApp')?.classList.toggle('mac-schedule-enabled',canShow('schedule'));
   const overviewSchedule=el('macOverviewScheduleButton');if(overviewSchedule)overviewSchedule.hidden=!canShow('schedule');
   el('mainApp')?.classList.toggle('mac-overview-admin-no-schedule',permissionProfile()==='administrador');
-  el('mainApp')?.classList.toggle('mac-commission-enabled',macCan('commission.view')&&macTargetCollaborator());
+  el('mainApp')?.classList.toggle('mac-commission-enabled',macCanViewCommission());
+   el('mainApp')?.classList.toggle('mac-collaborator-commission',macTargetCollaborator());
   document.querySelectorAll('#nav button[data-go]').forEach(b=>{b.hidden=!canShow(b.dataset.go)});
   const panel=el('configHome')?.querySelector('[data-config-target="vision"]');if(panel)panel.hidden=!isAdmin();
   if(!canShow(page)){
@@ -11944,12 +11951,16 @@ html[data-theme="uni"].mac-dark #accessStoresPanel #macOpenNewStorePopup{color:#
    const employee=E('historyEmployee')?.value||'',kind=E('historyKind')?.value||'',date=E('historyDate')?.value||'';
    const results=rows.filter(x=>(!employee||x.employee===employee)&&(!kind||x.kind===kind)&&(!date||x.date===date))
      .sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
-   const total=results.reduce((sum,s)=>sum+Number(s.points||0),0),commission=results.reduce((sum,s)=>sum+Number(s.meta?.catalogCommissionTotal||0),0);
+   const total=results.reduce((sum,s)=>sum+Number(s.points||0),0);
+   const showCommission=macCanViewCommission(),knownCommission=results.filter(s=>macCanViewCommission(s.shop.id)&&s.meta?.catalogCommissionTotal!=null&&Number.isFinite(Number(s.meta.catalogCommissionTotal)));
+   const commission=knownCommission.reduce((sum,s)=>sum+Number(s.meta.catalogCommissionTotal),0);
+   const money=value=>value==null||!Number.isFinite(Number(value))?'—':Number(value).toLocaleString('pt-PT',{style:'currency',currency:'EUR'});
    E('historyTotalPoints').textContent=total.toLocaleString('pt-PT',{minimumFractionDigits:2,maximumFractionDigits:2});
-   if(E('macHistoryCommissionValue'))E('macHistoryCommissionValue').textContent=commission.toLocaleString('pt-PT',{style:'currency',currency:'EUR'});
+   if(E('macHistoryCommissionTotal'))E('macHistoryCommissionTotal').hidden=!showCommission;
+   if(E('macHistoryCommissionValue'))E('macHistoryCommissionValue').textContent=showCommission&&knownCommission.length?money(commission):'—';
    const fam=typeof family==='object'?family:{};
    E('historyHelp').textContent='Histórico das lojas disponíveis (consulta conjunta; para editar, seleciona a loja).';
-   E('historyTable').innerHTML=results.length?`<table class="tbl history-grid"><thead><tr><th>Loja</th><th>Data</th><th>Colaborador</th><th>Família</th><th>Produto / Ação</th><th>Qtd.</th><th>Pond.</th></tr></thead><tbody>${results.slice(0,350).map(r=>`<tr><td>${escapeHTML(r.shop.name)}</td><td>${escapeHTML(r.date)}</td><td>${escapeHTML(r.employee)}</td><td>${escapeHTML(fam[r.kind]||r.kind)}</td><td>${escapeHTML(r.meta?.catalogProduct||r.label)}</td><td>${Number(r.qty)||0}</td><td>${Number(r.points||0).toFixed(2)}</td></tr>`).join('')}</tbody></table>${results.length>350?'<p class="smalltext muted">A mostrar os 350 registos mais recentes.</p>':''}`:'<div class="empty">Sem vendas nas lojas selecionadas.</div>';
+   E('historyTable').innerHTML=results.length?`<table class="tbl history-grid"><thead><tr><th>Loja</th><th>Data</th><th>Colaborador</th><th>Família</th><th>Produto / Ação</th><th>Qtd.</th><th>Pond.</th>${showCommission?'<th class="mac-sale-hist-money">Comissão</th>':''}</tr></thead><tbody>${results.slice(0,350).map(r=>`<tr><td>${escapeHTML(r.shop.name)}</td><td>${escapeHTML(r.date)}</td><td>${escapeHTML(r.employee)}</td><td>${escapeHTML(fam[r.kind]||r.kind)}</td><td>${escapeHTML(r.meta?.catalogProduct||r.label)}</td><td>${Number(r.qty)||0}</td><td>${Number(r.points||0).toFixed(2)}</td>${showCommission?`<td class="mac-sale-hist-money">${macCanViewCommission(r.shop.id)?money(r.meta?.catalogCommissionTotal):'—'}</td>`:''}</tr>`).join('')}</tbody></table>${results.length>350?'<p class="smalltext muted">A mostrar os 350 registos mais recentes.</p>':''}`:'<div class="empty">Sem vendas nas lojas selecionadas.</div>';
  }
  const originalHistory=renderHistory;
  renderHistory=function(...args){const result=originalHistory.apply(this,args);updateShopFilter(historyFilter);if(historyFilter.value==='__all__')void showAllHistory().catch(err=>toast('Erro ao carregar histórico: '+err.message,true));else historyToken++;return result;};
@@ -13702,7 +13713,7 @@ html[data-theme="uni"].mac-dark #accessStoresPanel #macOpenNewStorePopup {
 <style id="mac-no-schedule-no-commission">
 #mainApp:not(.mac-schedule-enabled) #nav [data-go="schedule"],#mainApp:not(.mac-schedule-enabled) #page-schedule,[data-go="schedule"]:not(#nav [data-go="schedule"]):not(#macOverviewScheduleButton),#iosCollaboratorSchedule,#macShareSchedule,#mainApp:not(.mac-commission-enabled) #page-sales .mac-commission-preview,#mainApp:not(.mac-commission-enabled) #page-history #macHistoryCommissionTotal,#mainApp:not(.mac-commission-enabled) #page-history .mac-sale-hist-money{display:none!important}
 #mainApp:not(.mac-commission-enabled) #page-sales .mac-sale-preview-grid{grid-template-columns:minmax(0,1fr)!important}
-#mainApp.mac-commission-enabled #page-schedule .mac-shift-small-actions{display:none!important}
+#mainApp.mac-collaborator-commission #page-schedule .mac-shift-small-actions{display:none!important}
 #page-dashboard .dash-three{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
 @media(max-width:1250px){#page-dashboard .dash-three{grid-template-columns:repeat(2,minmax(0,1fr))}#page-dashboard .dash-three>.surface.card:has(#todaySchedule){grid-column:1/-1}}
 @media(max-width:900px){#page-dashboard .dash-three{grid-template-columns:minmax(0,1fr)}}
