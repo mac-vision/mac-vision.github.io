@@ -14,6 +14,9 @@ describe('Móvel Convergente — Port',()=>{
   expect(rules.eligible({id:'1',kind:'mobile',label:'🌍 Convergente Net Ret'})).toBe(true);
   expect(rules.eligible({id:'1',kind:'fixed',label:'Convergente'})).toBe(false);
   expect(rules.eligible({id:'1',kind:'mobile',label:'Não convergente'})).toBe(false);
+  expect(rules.eligible({id:'1',kind:'mobile',label:'Móvel Convergente'})).toBe(true);
+  expect(rules.eligible({id:'1',kind:'mobile',label:'Convergente_Voz'})).toBe(true);
+  expect(rules.eligible({id:'1',kind:'mobile',label:'Convergente',meta:{catalogProduct:'Nome personalizado'}})).toBe(true);
  });
  it('adds exactly +1 per eligible SIM sale, not the quantity',()=>expect(rules.count([{id:'1',kind:'mobile',label:'Convergente',qty:5,meta:{mobilePortability:true}}])).toBe(1));
  it('does not count NÃO',()=>expect(rules.count([{id:'1',kind:'mobile',label:'Convergente',meta:{mobilePortability:false}}])).toBe(0));
