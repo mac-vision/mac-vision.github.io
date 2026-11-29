@@ -6431,7 +6431,7 @@ window.macCloud.loadGate()
    const qty=nf(s.qty,Number.isInteger(num(s.qty))?0:2),marked=isPromoNc(s)||starUnits(s)>0;
    const item=`${h(s.label)} - ${qty} ${num(s.qty)===1?'venda':'vendas'}${marked?' - ⭐':''}`;
    const clock=saleCreationTime(s);
-   const person=manager?`<strong>${avatarFor(s.employee,employeePhotoIn(state,s.employee),'small')}<span>${h(s.employee)}</span></strong><div class="smalltext" style="margin-top:4px;color:var(--text)">${item}</div>`:`<strong>${item}</strong>`;
+   const person=manager?`<strong class="mac-name-avatar">${avatarFor(s.employee,employeePhotoIn(state,s.employee),'small')}<span>${h(s.employee)}</span></strong><div class="smalltext" style="margin-top:4px;color:var(--text)">${item}</div>`:`<strong>${item}</strong>`;
    return `<div class="sale-latest-row"><div style="min-width:0;flex:1">${person}<div class="smalltext muted" style="margin-top:5px">🕒 ${clock||'Hora indisponível'}</div></div><strong class="standout" style="white-space:nowrap">${fmtPoints(s.points)}</strong></div>`;
   }).join(''):'<div class="empty">Sem vendas nesta data.</div>';
  };
@@ -14507,6 +14507,12 @@ html[data-theme="uni"]:not(.mac-dark) #macPersonalizationBadge{
  html body #mainApp:not(.is-locked)>.sidebar>#nav>button{min-height:36px!important;padding-block:6px!important}
  html body #mainApp:not(.is-locked)>.sidebar>#macSidebarFooterRow .local-health{min-height:51px!important;padding-block:5px!important}
 }
+</style>
+
+<style id="mac-sales-summary-avatar-spacing-20261129">
+#page-sales #recentSales .sale-latest-row .mac-name-avatar{display:inline-flex!important;align-items:center!important;gap:14px!important;max-width:100%;vertical-align:middle}
+#page-sales #recentSales .sale-latest-row .mac-name-avatar>.employee-avatar{flex:0 0 auto!important;margin:0!important}
+#page-sales #recentSales .sale-latest-row .mac-name-avatar>span:last-child{min-width:0;overflow-wrap:anywhere}
 </style>
 </body>
 </html>
