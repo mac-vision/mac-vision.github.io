@@ -1972,6 +1972,7 @@ body.mac-starting:not(.mac-cloud-transition) #macStartupLoading{position:fixed;i
 <div class="topbar"><div><div class="eyebrow" id="profileEyebrow">CARTEIRA EMR - PDS</div><h1 class="heading" id="page-title">Visão Geral</h1><p class="subhead" id="page-description">Acompanha as vendas, a escala e o atendimento num único local.</p></div>
  <div class="top-controls"><select id="storeSelect" aria-label="Loja atual" disabled><option value="">Selecionar loja</option></select><div class="date-share-group"><div class="date-pt-wrap"><input id="globalDateView" type="text" readonly title="Selecionar data no calendário" inputmode="none" placeholder="dd/mm/aaaa" aria-label="Data da análise em dia, mês e ano" maxlength="10" autocomplete="off"><input id="globalDate" type="date" lang="pt-PT" aria-label="Calendário para escolher a data" title="Escolher data"><button type="button" id="openCalendar" class="calendar-open" aria-label="Abrir calendário" title="Abrir calendário"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg></button></div><div id="macShareRow"><button type="button" id="macShareOverview" aria-label="Criar imagem dos resultados e partilhar pelo WhatsApp" title="Partilhar a Visão Geral no WhatsApp">▲</button><button type="button" class="mac-share-ios" id="macShareIOS" title="Partilhar fotografia do Quadro IOS" aria-label="Partilhar imagem do Quadro IOS" hidden>▲</button></div></div><span id="collabDateLabel" class="btn ghost" style="pointer-events:none;white-space:nowrap" hidden></span></div>
 </div>
+<section id="page-collaborator-view" class="page" aria-label="Visão Colaborador"><div class="surface card mac-collaborator-view-card"><div class="section-head"><div class="mac-collaborator-view-heading"><button type="button" class="btn small" id="macCollaboratorViewBack" aria-label="Voltar ao menu anterior" title="Voltar">←</button><h2>👤 Visão Colaborador</h2></div></div></div></section>
 <section id="page-dashboard" class="page active">
  <div class="surface card mac-overview-period-bar"><div class="mac-overview-period-heading"><strong id="displayPeriod" style="font-size:clamp(18px,1.7vw,24px)"><span id="displayPeriodDate">Resultados do dia</span><span id="displayPeriodStore"></span></strong></div><div class="seg" id="periodTabs"><button class="selected" data-period="day">Diário</button><button data-period="month">Mensal</button></div></div>
  <div class="dash-section-heading production-heading"><div class="dash-heading-icon">✦</div><div class="production-heading-copy"><h2>Vendas</h2><p class="smalltext muted">Indicadores comerciais da loja e detalhe por produto</p></div><div class="total-kpi"><span class="mac-total-caption">Total:</span><strong id="totalProductionPoints">0,0</strong></div></div>
@@ -4299,7 +4300,7 @@ async function updateLocalHealth(){
  }catch(err){console.warn('Estado de dados locais',err);if(currentShopId===shopId)setLocalStatus(false)}finally{statusBusy=false}
 }
 function render(){if(!session)return;applySalesRoleUI();renderOptions();renderMetrics();renderDashboard();renderSaleSummary();renderTicketMetrics();renderTickets();renderHistory();renderImports();renderDailyImports();renderSchedule();renderIOS();syncPromoHint();if(page==='config'){renderConfig();renderAccess()}}
-const pages={dashboard:['Visão Geral','Acompanhamento de vendas, objetivos e produtividade em tempo real.'],sales:['Registar venda','Registo de vendas e ponderações por colaborador.'],imports:['Importações','Carrega e consulta os ficheiros de senhas MOVIIK.'],daily:['Tráfego','Carrega as senhas diárias da loja selecionada.'],schedule:['Escala Mensal','Horários, folgas e turnos dos colaboradores.'],tickets:['Tráfego','Tráfego e produtividade a partir das senhas importadas.'],ios:['Quadro IOS','Quadro de resultados calculados a partir das vendas registadas.'],history:['Histórico de Vendas','Consulta, edita e exporta as vendas registadas.'],config:['Definições','Colaboradores, metas, aliases e ponderações.']};
+const pages={'collaborator-view':['Visão Colaborador',''],dashboard:['Visão Geral','Acompanhamento de vendas, objetivos e produtividade em tempo real.'],sales:['Registar venda','Registo de vendas e ponderações por colaborador.'],imports:['Importações','Carrega e consulta os ficheiros de senhas MOVIIK.'],daily:['Tráfego','Carrega as senhas diárias da loja selecionada.'],schedule:['Escala Mensal','Horários, folgas e turnos dos colaboradores.'],tickets:['Tráfego','Tráfego e produtividade a partir das senhas importadas.'],ios:['Quadro IOS','Quadro de resultados calculados a partir das vendas registadas.'],history:['Histórico de Vendas','Consulta, edita e exporta as vendas registadas.'],config:['Definições','Colaboradores, metas, aliases e ponderações.']};
 function go(next){if(!session||!pages[next])return;if(session.role!=='gestor'&&!['dashboard','sales','history','daily','ios','config','schedule'].includes(next)){toast('Esta área é reservada ao gestor.',true);return;}page=next;rememberLocalSession();const shareRow=document.getElementById('macShareRow');if(shareRow)shareRow.hidden=!['dashboard','ios'].includes(next);const iosShare=$('macShareIOS'),overviewShare=$('macShareOverview');if(iosShare)iosShare.hidden=next!=='ios';if(overviewShare)overviewShare.hidden=next!=='dashboard';$$('.page').forEach(e=>e.classList.toggle('active',e.id==='page-'+page));$$('#nav button').forEach(e=>e.classList.toggle('active',e.dataset.go===page));$('page-title').textContent=pages[next][0];$('page-description').textContent=pages[next][1];if(next==='config'){renderConfig();if(session.role==='gestor')renderAccess();refreshSettingsRoleUI();showConfigView('home')}
 if(next==='daily')renderDailyImports();if(next==='history'){const hd=$('historyDate');if(hd){hd.value=localTodayIso();renderHistory()}}
 if(next==='sales'&&!$('saleEditId').value&&!validDateISO($('saleDate').value))$('saleDate').value=isCollaborator()?localTodayIso():state.selectedDate;applySalesRoleUI();window.scrollTo({top:0,behavior:'instant'})}
@@ -15636,5 +15637,42 @@ html[data-theme] body #productivityTable .tbl td.traffic-bad{color:#ff667e!impor
 #macChatPanel #macChatPresenceMenu button{border-radius:10px;min-height:36px}
 #macChatPanel #macChatParticipants .mac-chat-person{border-radius:11px!important;min-height:42px}
 </style>
+<style id="mac-collaborator-view-menu-css">
+#sessionInfo #activeUserPhoto[role="button"]{cursor:pointer;border-radius:50%;transition:filter .18s ease,transform .18s ease}
+#sessionInfo #activeUserPhoto[role="button"]:hover{filter:brightness(1.09)}
+#sessionInfo #activeUserPhoto[role="button"]:active{transform:scale(.96)}
+#sessionInfo #activeUserPhoto[role="button"]:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+#mainApp:has(#page-collaborator-view.active) .topbar .top-controls,#mainApp:has(#page-collaborator-view.active) #page-description{display:none!important}
+#page-collaborator-view .mac-collaborator-view-heading{display:flex;align-items:center;gap:12px;min-width:0}
+#page-collaborator-view .mac-collaborator-view-heading h2{margin:0}
+#macCollaboratorViewBack{width:35px;height:35px;min-width:35px;padding:0;display:grid;place-items:center}
+@media(prefers-reduced-motion:reduce){#sessionInfo #activeUserPhoto[role="button"]{transition:none}}
+</style>
+<script id="mac-collaborator-view-menu-js">
+(function(){
+ 'use strict';
+ const photo=document.getElementById('activeUserPhoto'),back=document.getElementById('macCollaboratorViewBack'),target='collaborator-view';
+ if(!photo||!back)return;
+ const allowed=()=>!!session&&session.role==='gestor'&&macIsAreaSession()&&macSessionProfileLabel()==='Gestor MAC Vision';
+ let previousPage='dashboard',owner=null;
+ function sync(){
+  if(owner!==session){owner=session;previousPage='dashboard';}
+  if(allowed()){photo.setAttribute('role','button');photo.tabIndex=0;photo.setAttribute('aria-label','Abrir Visão Colaborador');photo.title='Visão Colaborador';}
+  else{photo.removeAttribute('role');photo.removeAttribute('tabindex');photo.removeAttribute('aria-label');photo.removeAttribute('title');}
+ }
+ function open(){
+  if(!allowed())return;
+  if(page!==target)previousPage=pages[page]?page:'dashboard';
+  go(target);
+  const mobile=document.getElementById('mobileMenuToggle');if(mobile?.getAttribute('aria-expanded')==='true')mobile.click();
+ }
+ photo.addEventListener('click',open);
+ photo.addEventListener('keydown',event=>{if(allowed()&&(event.key==='Enter'||event.key===' ')){event.preventDefault();open();}});
+ back.addEventListener('click',()=>{if(allowed())go(previousPage===target?'dashboard':previousPage);});
+ const priorGo=go;go=function(next){if(next===target&&!allowed())return;const result=priorGo.apply(this,arguments);sync();return result;};
+ const priorProfile=renderSessionPhoto;renderSessionPhoto=function(){const result=priorProfile.apply(this,arguments);sync();return result;};
+ sync();
+})();
+</script>
 </body>
 </html>
