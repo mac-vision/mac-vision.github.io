@@ -14949,5 +14949,21 @@ html body #mainApp #page-sales #saleForm :is(#saleEmployee,#saleDate,#saleKind,#
  syncButton();
 })();
 </script>
+
+<style id="mac-round-profile-photos-global">
+/* Formato circular consistente para fotografias e iniciais; não altera o tamanho. */
+html body :is(.employee-avatar,.mac-chat-avatar,.mac-chat-avatar-fallback,.mac-chat-message-avatar,.mac-chat-message-avatar-fallback,.rc-setup-photo-avatar,.mac-inline-photo-preview),
+html body #setupManagerForm .rc-setup-photo-avatar{
+ border-radius:50%!important;overflow:hidden!important;aspect-ratio:1 / 1;
+}
+html body :is(.employee-avatar,.rc-setup-photo-avatar,.mac-inline-photo-preview) img,
+html body img:is(.mac-chat-avatar,.mac-chat-message-avatar,.mac-photo-image),
+html body #rcSetupPhotoImage{
+ border-radius:50%!important;object-fit:cover!important;object-position:center;
+}
+html body #macEmployeeWelcome .welcome-mark:has(.employee-avatar){
+ border-radius:50%!important;overflow:hidden!important;
+}
+</style>
 </body>
 </html>
