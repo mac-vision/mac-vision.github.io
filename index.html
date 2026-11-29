@@ -5693,7 +5693,7 @@ async function macRPC(action,args={}){
 }
 </script>
 <script src="./legacy-github-upload/cloud-config.js"></script>
-<script src="./legacy-github-upload/cloud-bridge.js?v=20261129-password-popup"></script>
+<script src="./legacy-github-upload/cloud-bridge.js?v=20261129-sales-notifications"></script>
 <script>
 window.macCloud.loadGate()
  .then(()=>start())
@@ -9451,6 +9451,7 @@ function macRenderManagerStores(){
   catch{oldSaleSound()}}
  macPlaySaleNotification=function(){soundSale(false)};
  window.macVisionTestSaleAudio=()=>soundSale(true);
+ window.macVisionManagerSaleAlert=()=>{const p=prefs();if(p.otherSales&&p.otherSaleSound&&p.volume>0)soundSale(true);return {visual:!!(p.otherSales&&p.visual)};};
  el('macTestSaleSound')?.addEventListener('click',()=>soundSale(true));
  function softAlert(){const p=prefs();if(!p.volume||!p.chatSound)return;try{const AudioContext=window.AudioContext||window.webkitAudioContext;if(!AudioContext)return;const ctx=new AudioContext(),osc=ctx.createOscillator(),gain=ctx.createGain();osc.frequency.value=810;gain.gain.value=(p.volume/100)*0.06;osc.connect(gain);gain.connect(ctx.destination);osc.start();gain.gain.exponentialRampToValueAtTime(0.001,ctx.currentTime+.18);osc.stop(ctx.currentTime+.2);osc.onended=()=>void ctx.close();}catch{}}
   // Chat Vision Cloud: mensagens e identidade validadas pelo Supabase.
@@ -9948,7 +9949,7 @@ function macRenderManagerStores(){
     return response.count??0;
   };
   window.macSaleBroadcast = record => {if(!record||!session)return;try{saleChannel?.postMessage({storeId:chatStoreId(),employee:record.employee,product:record.label,from:String(session.id)})}catch{}};
-  if(saleChannel)saleChannel.onmessage=e=>{const m=e.data;if(!session||!m||m.from===String(session.id))return;const p=prefs();if(p.otherSales&&p.visual)toast('🔔 '+m.employee+' registou uma venda: '+m.product);if(p.otherSales&&p.otherSaleSound)soundSale(true)};
+  if(saleChannel)saleChannel.onmessage=e=>{const m=e.data;if(!session||!m||m.from===String(session.id)||(macIsAreaSession()&&macSessionProfileLabel()==='Gestor MAC Vision'))return;const p=prefs();if(p.otherSales&&p.visual)toast('🔔 '+m.employee+' registou uma venda: '+m.product);if(p.otherSales&&p.otherSaleSound)soundSale(true)};
   const previousGo=go;go=function(){const value=previousGo.apply(this,arguments);if(session && cloudLastSession!==String(session.id)+'|'+chatStoreId())void connectChatCloud(true);renderChatCloud();return value;};
   const previousRender=render;render=function(){const value=previousRender.apply(this,arguments);if(chatOpen)renderChatCloud();return value;};
   const previousLogin=loginToStore;loginToStore=async function(){const value=await previousLogin.apply(this,arguments);chatOpen=false;syncChatPanel(true);resetChatTabs();cloudLastSession='';await connectChatCloud(true);return value;};
@@ -14688,6 +14689,75 @@ html body #mainApp #page-sales #saleForm :is(#saleEmployee,#saleDate,#saleKind,#
  new MutationObserver(()=>{syncFamilies();if(pageEl.classList.contains('active')&&session)renderHistory();}).observe(source,{childList:true,subtree:true,characterData:true});
  window.addEventListener('mac-photos-updated',syncEmployee);
  refresh();
+})();
+</script>
+<style id="mac-manager-sale-notification-style">
+#macManagerSaleAlerts{position:fixed;right:18px;top:18px;z-index:10000;display:flex;flex-direction:column;gap:8px;width:min(350px,calc(100vw - 36px));max-height:70vh;overflow:auto;pointer-events:none}
+#macManagerSaleAlerts:empty{display:none}
+.mac-manager-sale-alert{pointer-events:auto;background:var(--surface);color:var(--text);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:11px;padding:12px 14px;box-shadow:0 6px 24px #0003;display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:13px;overflow-wrap:anywhere}
+.mac-manager-sale-alert strong{font-size:14px;line-height:1.35}
+.mac-manager-sale-alert p{grid-column:1/-1;margin:0;line-height:1.45}
+.mac-manager-sale-alert button{grid-column:2;grid-row:1;border:0;background:transparent;color:var(--muted);font-size:17px;cursor:pointer;padding:0 4px;line-height:1}
+</style>
+<script id="mac-manager-sale-notification-code">
+(function(){
+ 'use strict';
+ const panel=document.createElement('div');panel.id='macManagerSaleAlerts';panel.setAttribute('role','region');panel.setAttribute('aria-label','Notificações de vendas');panel.setAttribute('aria-live','polite');document.body.append(panel);
+ const isManager=()=>!!session&&session.role==='gestor'&&macIsAreaSession()&&macSessionProfileLabel()==='Gestor MAC Vision';
+ let owner='',start=0,seen=new Set(),busy=false,again=false;
+ const identity=()=>isManager()?String(session.id):'';
+ function syncOwner(){
+  const id=identity();
+  if(id!==owner){owner=id;start=id?Date.now():0;seen=new Set();panel.replaceChildren();}
+  return id;
+ }
+ function notify(shop,sale,actor){
+  const settings=window.macVisionManagerSaleAlert?.()||{visual:true};
+  if(!settings.visual)return;
+  const card=document.createElement('article');card.className='mac-manager-sale-alert';
+  const heading=document.createElement('strong');heading.textContent='🔔 NOVA VENDA REGISTADA';
+  const close=document.createElement('button');close.type='button';close.setAttribute('aria-label','Fechar notificação');close.textContent='×';close.addEventListener('click',()=>card.remove());
+  card.append(heading,close);
+  const add=(label,value)=>{const p=document.createElement('p');const b=document.createElement('b');b.textContent=label+': ';p.append(b,document.createTextNode(String(value??'—')));card.append(p);};
+  add('Colaborador',sale.employee||actor||'—');if(actor&&norm(actor)!==norm(sale.employee))add('Registado por',actor);
+  add('Loja',shop.name);add('Produto',sale.meta?.catalogProduct||sale.label||'—');add('Quantidade',sale.qty??1);add('Ponderação',nf(sale.points||0));
+  if(typeof sale.meta?.mobilePortability==='boolean')add('Portabilidade',sale.meta.mobilePortability?'Sim':'Não');
+  panel.append(card);while(panel.children.length>8)panel.firstElementChild.remove();
+  setTimeout(()=>card.remove(),16000);
+ }
+ async function scan(){
+  const id=syncOwner();if(!id)return;
+  if(busy){again=true;return;}busy=true;
+  const since=start,shops=accessibleManagerStores().filter(s=>macCanAdministerStore(s.id));
+  const map=new Map(shops.map(s=>[String(s.id),s]));
+  try{
+   let rows=[];
+   if(typeof macRPC==='function'&&window.parent!==window){
+    rows=await macRPC('sales-notifications',{since:new Date(since).toISOString()});
+   }else if(typeof window.macCloud?.peekSales==='function'){
+    const results=await Promise.allSettled(shops.map(async st=>(await window.macCloud.peekSales(st.id)).map(s=>({store_id:st.id,id:s.id,data:s,created_at:s.createdAt,created_by:s.meta?.registeredById}))));
+    rows=results.flatMap(r=>r.status==='fulfilled'?r.value:[]);
+   }else return;
+   if(identity()!==id||owner!==id||start!==since)return;
+   for(const row of rows||[]){
+    const sale=row.data,shop=map.get(String(row.store_id));
+    if(!shop||!sale?.id||!Number.isFinite(Date.parse(row.created_at))||Date.parse(row.created_at)<since)continue;
+    if(!/^manual-/.test(String(sale.id))&&!/^Registo manual/i.test(String(sale.source||'')))continue;
+    const key=String(row.store_id)+'|'+String(row.id||sale.id);if(seen.has(key))continue;seen.add(key);
+    if(row.created_by&&String(row.created_by)===id)continue;
+    const actor=row.created_by?shopRegistry.flatMap(st=>st.users||[]).find(u=>String(u.id)===String(row.created_by))?.name:sale.meta?.registeredByName;
+    if(!row.created_by&&!actor&&norm(sale.employee)===norm(session.name))continue;
+    notify(shop,sale,actor);
+   }
+  }catch(error){console.warn('Notificações de vendas: leitura Cloud indisponível.',error);}
+  finally{busy=false;if(again){again=false;void scan();}}
+ }
+ const baseRender=render;render=function(...args){const result=baseRender.apply(this,args);const before=owner;if(syncOwner()&&before!==owner)void scan();return result;};
+ const baseLogout=logout;logout=async function(...args){const result=await baseLogout.apply(this,args);syncOwner();return result;};
+ window.addEventListener('message',event=>{if(event.source!==parent||event.origin!==location.origin)return;const d=event.data;if(d?.macVisionBridge===1&&d.event==='data-changed'&&(!d.key||String(d.key).startsWith('store:')))void scan();});
+ window.addEventListener('focus',()=>void scan());
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)void scan();});
+ setInterval(()=>void scan(),12000);void scan();
 })();
 </script>
 </body>
