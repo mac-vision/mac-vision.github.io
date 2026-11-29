@@ -6311,7 +6311,7 @@ window.macCloud.loadGate()
  }
  const showNoPermissionPopup=(reason='shift')=>{const pop=$id('macNoPermissionPopup');
   // Reutilizar o mesmo diálogo sem alterar a validação de acesso.
-  if(pop){const password=reason==='password';pop.dataset.reason=password?'password':'shift';$id('macNoAccessTitle').textContent=password?'🔑 PASSWORD INCORRETA':'🔒 ACESSO RESTRITO';pop.querySelector('.mac-no-access-text').textContent=password?'A palavra-passe introduzida não é válida. Verifica os dados e tenta novamente. Caso o problema persista, contacta o teu Gestor de Loja.':'Para obteres autorização de acesso, contacta o teu Gestor de Loja.';pop.hidden=false;$id('macNoAccessClose')?.focus();}
+  if(pop){const password=reason==='password';pop.dataset.reason=password?'password':'shift';$id('macNoAccessTitle').textContent=password?'🔑 PASSWORD INCORRETA':'🔒 ACESSO RESTRITO';pop.querySelector('.mac-no-access-text').textContent=password?'A palavra-passe introduzida não é válida. Verifica os dados e tenta novamente.':'Para obteres autorização de acesso, contacta o teu Gestor de Loja.';pop.hidden=false;$id('macNoAccessClose')?.focus();}
  };
  window.macShowNoPermissionPopup=showNoPermissionPopup;
  const toMinutes=value=>{if(!value||!/^\d{1,2}:\d{2}$/.test(String(value)))return null; const [h,m]=String(value).split(':').map(Number); return h*60+m;};
