@@ -4831,7 +4831,7 @@ async function start(){
  const originalDash=renderDashboard;
  renderDashboard=function(){originalDash();
   document.querySelectorAll('#productivityTable tbody tr').forEach(tr=>{const c=tr.cells[0];if(!c||c.querySelector('.mac-cell-user'))return;c.innerHTML=cell(c.textContent.trim());
-   const last=tr.cells[tr.cells.length-1];if(last)last.classList.remove('mac-traffic-bad'); // Preserve the classification computed from numeric idle seconds.});
+   const last=tr.cells[tr.cells.length-1];if(last)last.classList.remove('mac-traffic-bad'); /* Preserve the classification computed from numeric idle seconds. */});
   $id('productivityTable').querySelector('.idle-note')?.remove();
   document.querySelectorAll('#todaySchedule .rank-row').forEach(row=>{const name=row.querySelector('div')?.textContent?.trim();if(name){const first=row.querySelector('div');first.innerHTML=cell(name);first.style.textAlign='left'}});
  };
