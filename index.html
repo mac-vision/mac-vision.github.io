@@ -3583,6 +3583,19 @@ async function submitUserProfileEdit(e){
   const targetData=targetShopId===oldShopId?oldData:await dataForStore(targetShopId);
   const formerEmployee=oldData.employees.find(x=>norm(x.name)===norm(u.employee||u.name));
   const avatarFile=$('editUserPhoto').files?.[0],removePhoto=$('editUserRemovePhoto').checked;
+  // Daily targets are store data, not a change to account permissions or identity.
+  const formerDetails=profileFields(u,formerEmployee);
+  const targetOnly=macEditDailyTargets!==null&&u.role==='colaborador'&&role==='colaborador'&&targetShopId===oldShopId&&name===u.name&&!password&&!avatarFile&&!removePhoto&&clean($('editUserMoviik').value)===clean(formerEmployee?.alias||'')&&Object.keys(details).every(key=>clean(details[key])===clean(formerDetails[key]));
+  if(targetOnly){
+   const staff=formerEmployee||{name:u.employee||u.name,alias:'',target:9,targets:{},photo:u.photo||'',...formerDetails};
+   if(!formerEmployee)oldData.employees.push(staff);
+   staff.dailyTargets=clone(macEditDailyTargets);
+   if(oldShopId===currentShopId){macMarkUnsaved();if(!await persist())throw Error('Não foi possível guardar os objetivos na Cloud.');}
+   else await writeKey('store:'+oldShopId,oldData);
+   if(typeof signalMacLocalChange==='function')signalMacLocalChange('store',oldShopId);
+   closeUserProfileEditor();accessViewedStoreId=oldShopId;renderAccess();renderOptions();if(oldShopId===currentShopId)render();
+   toast('Objetivos diários de '+name+' guardados.');return;
+  }
   const newPhoto=avatarFile?await compressPhoto(avatarFile):(removePhoto?'':undefined);
   if(password){await macRPC('password',{id:u.id,password,storeId:oldShopId});}
   if(newPhoto!==undefined)u.photo=newPhoto;
@@ -3602,7 +3615,7 @@ async function submitUserProfileEdit(e){
    u.employee=employee.name;
   }else u.employee='';
   if(formerRole==='gestor'&&role!=='gestor'&&session?.managerAccess?.[oldShopId]===u.id&&u.id!==session.id)delete session.managerAccess[oldShopId];
-  if(targetShopId===currentShopId){state=targetData;await persist()}else await writeKey('store:'+targetShopId,targetData);
+  if(targetShopId===currentShopId){state=targetData;macMarkUnsaved();if(!await persist())throw Error('Não foi possível guardar os dados da loja.')}else await writeKey('store:'+targetShopId,targetData);
   await saveRegistry();
   if(newPhoto!==undefined&&role==='gestor'){
    for(const shop of shopRegistry)for(const linked of shop.users){
@@ -5643,7 +5656,7 @@ async function macRPC(action,args={}){
 }
 </script>
 <script src="./legacy-github-upload/cloud-config.js"></script>
-<script src="./legacy-github-upload/cloud-bridge.js?v=20261128-welcome-auto"></script>
+<script src="./legacy-github-upload/cloud-bridge.js?v=20261129-daily-ios-targets"></script>
 <script>
 window.macCloud.loadGate()
  .then(()=>start())
@@ -6410,7 +6423,7 @@ window.macCloud.loadGate()
    let color=zero?'mac-ios-zero':plain?'mac-ios-neutral':'mac-ios-positive';
    let hint=label.replace('|',' ') + ': '+format(key,n);
    if(targets!==null){
-    if(hasTarget){hint+=' · Objetivo diário: '+format(key,target);color=n==null?'mac-ios-neutral':n>=target?'mac-ios-goal-met':'mac-ios-goal-missed';}
+    if(hasTarget){hint+=' · Objetivo diário: '+format(key,target);color=n==null?'mac-ios-neutral':n+1e-9>=target?'mac-ios-goal-met':'mac-ios-goal-missed';}
     else color='mac-ios-neutral';
    }
    return `<div class="mac-ios-value ${color}" data-ios-key="${h(key)}" title="${h(hint)}">${h(format(key,n))}</div>`;
@@ -14211,9 +14224,9 @@ function macUpdateDailyTargetButtons(){
   const prefix=mode==='new'?'newUser':'editUser';
   const role=E(prefix+'Role')?.value,shopId=E(prefix+'Store')?.value;
   if(role!=='colaborador'||!macCanAdministerStore(shopId))return toast('Seleciona uma loja e um colaborador autorizados.',true);
-  const name=clean(E(mode==='new'?'newUserEmployee':'editUserName').value);
+  const name=clean(E(mode==='new'?'newUserEmployee':'editUserName').value),owner=session;
   let values=mode==='new'?macNewDailyTargets:macEditDailyTargets??macEditDailyTargetsInitial;
-  if(mode==='new'&&values===null&&name){try{const data=await dataForStore(shopId);if(!E('newUserDialog').open)return;values=data.employees.find(x=>norm(x.name)===norm(name))?.dailyTargets||{};}catch(err){return toast(err.message,true);}}
+  if(mode==='new'&&values===null&&name){try{const data=await dataForStore(shopId);if(session!==owner||!E('newUserDialog').open||E('newUserStore').value!==shopId||clean(E('newUserEmployee').value)!==name)return;values=data.employees.find(x=>norm(x.name)===norm(name))?.dailyTargets||{};}catch(err){return toast(err.message,true);}}
   editing=mode;E('macDailyTargetsName').textContent=name||'Novo colaborador';
   for(const [key] of defs){const v=values?.[key];E(fieldId(key)).value=typeof v==='number'&&Number.isFinite(v)?(key==='tma'?Math.floor(v/60)+':'+String(v%60).padStart(2,'0'):String(v)):'';}
   dlg.showModal();
