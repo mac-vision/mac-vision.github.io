@@ -1972,8 +1972,9 @@ body.mac-starting:not(.mac-cloud-transition) #macStartupLoading{position:fixed;i
 <div class="topbar"><div><div class="eyebrow" id="profileEyebrow">CARTEIRA EMR - PDS</div><h1 class="heading" id="page-title">Visão Geral</h1><p class="subhead" id="page-description">Acompanha as vendas, a escala e o atendimento num único local.</p></div>
  <div class="top-controls"><select id="storeSelect" aria-label="Loja atual" disabled><option value="">Selecionar loja</option></select><div class="date-share-group"><div class="date-pt-wrap"><input id="globalDateView" type="text" readonly title="Selecionar data no calendário" inputmode="none" placeholder="dd/mm/aaaa" aria-label="Data da análise em dia, mês e ano" maxlength="10" autocomplete="off"><input id="globalDate" type="date" lang="pt-PT" aria-label="Calendário para escolher a data" title="Escolher data"><button type="button" id="openCalendar" class="calendar-open" aria-label="Abrir calendário" title="Abrir calendário"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg></button></div><div id="macShareRow"><button type="button" id="macShareOverview" aria-label="Criar imagem dos resultados e partilhar pelo WhatsApp" title="Partilhar a Visão Geral no WhatsApp">▲</button><button type="button" class="mac-share-ios" id="macShareIOS" title="Partilhar fotografia do Quadro IOS" aria-label="Partilhar imagem do Quadro IOS" hidden>▲</button></div></div><span id="collabDateLabel" class="btn ghost" style="pointer-events:none;white-space:nowrap" hidden></span></div>
 </div>
-<section id="page-collaborator-view" class="page" aria-label="Visão Colaborador"><div class="surface card mac-collaborator-view-card"><div class="section-head"><div class="mac-collaborator-view-heading"><button type="button" class="btn small" id="macCollaboratorViewBack" aria-label="Voltar ao menu anterior" title="Voltar">←</button><h2 id="macMailboxPageTitle">👤 Visão Colaborador</h2></div><button type="button" class="btn small" id="macAgendaOpen" aria-haspopup="dialog">📅 Agenda</button></div>
-<div id="macMailbox" class="mac-mailbox">
+<section id="page-collaborator-view" class="page" aria-label="Visão Colaborador"><div class="surface card mac-collaborator-view-card"><div class="section-head"><div class="mac-collaborator-view-heading"><button type="button" class="btn small" id="macCollaboratorViewBack" aria-label="Voltar ao menu anterior" title="Voltar">←</button><h2 id="macMailboxPageTitle">👤 Visão Colaborador</h2></div></div>
+<div class="mac-collaborator-actions" role="group" aria-label="Opções da Visão Colaborador"><button type="button" class="btn" id="macMailOpen" aria-controls="macMailbox" aria-expanded="false">📫 MAC Mail</button><button type="button" class="btn" id="macAgendaOpen" aria-controls="macAgendaDialog" aria-expanded="false">📅 Calendário</button></div>
+<div id="macMailbox" class="mac-mailbox" hidden>
 <aside class="mac-mail-folders" aria-label="Pastas de mensagens">
 <button type="button" class="btn primary" id="macMailNew">＋ Nova mensagem</button>
 <nav id="macMailFolders" aria-label="Pastas"></nav>
@@ -1982,7 +1983,9 @@ body.mac-starting:not(.mac-cloud-transition) #macStartupLoading{position:fixed;i
 <div class="mac-mail-toolbar"><strong id="macMailFolderTitle">Caixa de entrada</strong><input type="search" id="macMailSearch" placeholder="Pesquisar mensagens…" aria-label="Pesquisar mensagens"><button type="button" class="btn small" id="macMailRefresh" aria-label="Atualizar mensagens" title="Atualizar">↻</button></div>
 <p id="macMailStatus" class="smalltext muted" role="status"></p>
 <div class="mac-mail-columns"><div id="macMailList" aria-label="Lista de mensagens"></div><div id="macMailReading" aria-label="Mensagem selecionada"></div></div>
-</div></div></div></section>
+</div></div>
+<section id="macAgendaDialog" aria-labelledby="macAgendaTitle" hidden><div class="mac-agenda-head"><h2 id="macAgendaTitle">📅 Calendário</h2></div><div class="mac-agenda-nav"><button type="button" class="btn small" id="macAgendaPrev" aria-label="Mês anterior">‹</button><strong id="macAgendaMonth"></strong><button type="button" class="btn small" id="macAgendaNext" aria-label="Mês seguinte">›</button><button type="button" class="btn small" id="macAgendaToday">Hoje</button></div><div id="macAgendaGrid"></div><div id="macAgendaDetail" aria-live="polite"></div></section>
+</div></section>
 <section id="page-dashboard" class="page active">
  <div class="surface card mac-overview-period-bar"><div class="mac-overview-period-heading"><strong id="displayPeriod" style="font-size:clamp(18px,1.7vw,24px)"><span id="displayPeriodDate">Resultados do dia</span><span id="displayPeriodStore"></span></strong></div><div class="seg" id="periodTabs"><button class="selected" data-period="day">Diário</button><button data-period="month">Mensal</button></div></div>
  <div class="dash-section-heading production-heading"><div class="dash-heading-icon">✦</div><div class="production-heading-copy"><h2>Vendas</h2><p class="smalltext muted">Indicadores comerciais da loja e detalhe por produto</p></div><div class="total-kpi"><span class="mac-total-caption">Total:</span><strong id="totalProductionPoints">0,0</strong></div></div>
@@ -15809,10 +15812,14 @@ const priorLogout=logout;logout=async function(...args){const result=await prior
 window.addEventListener('focus',()=>{if(active())void refresh();void refreshUnread();});document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(active())void refresh();void refreshUnread();}});setInterval(()=>{if(!document.hidden){if(active())void refresh();void refreshUnread();}},10000);const priorProfile=renderSessionPhoto;renderSessionPhoto=function(...args){const result=priorProfile.apply(this,args);sync();drawProfileBadge();return result;};draw();
 })();
 </script>
-<dialog id="macAgendaDialog" aria-labelledby="macAgendaTitle"><div class="mac-agenda-head"><h2 id="macAgendaTitle">📅 Agenda</h2><button type="button" class="btn small" id="macAgendaClose" aria-label="Fechar agenda">✕</button></div><div class="mac-agenda-nav"><button type="button" class="btn small" id="macAgendaPrev" aria-label="Mês anterior">‹</button><strong id="macAgendaMonth"></strong><button type="button" class="btn small" id="macAgendaNext" aria-label="Mês seguinte">›</button><button type="button" class="btn small" id="macAgendaToday">Hoje</button></div><div id="macAgendaGrid"></div><div id="macAgendaDetail" aria-live="polite"></div></dialog>
+
 <style id="mac-agenda-style">
-#macAgendaDialog{width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:16px;padding:16px;box-sizing:border-box}
-#macAgendaDialog::backdrop{background:#0008;backdrop-filter:blur(5px)}
+#page-collaborator-view .mac-collaborator-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+#page-collaborator-view .mac-collaborator-actions .btn{min-height:44px;white-space:normal;justify-content:center;text-align:center}
+#page-collaborator-view .mac-collaborator-actions .btn[aria-expanded="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+#macMailbox[hidden],#macAgendaDialog[hidden]{display:none!important}
+#macAgendaDialog{width:100%;max-width:760px;margin:12px auto 0;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:14px;padding:16px;box-sizing:border-box}
+@media(max-width:480px){#macAgendaDialog{padding:10px}#page-collaborator-view .mac-collaborator-actions{gap:6px}#page-collaborator-view .mac-collaborator-actions .btn{padding:8px;font-size:13px}}
 #macAgendaDialog .mac-agenda-head,#macAgendaDialog .mac-agenda-nav{display:flex;align-items:center;gap:8px;justify-content:space-between;margin-bottom:12px}
 #macAgendaDialog h2{margin:0}
 #macAgendaMonth{flex:1;text-align:center;text-transform:capitalize}
@@ -15853,10 +15860,19 @@ window.addEventListener('focus',()=>{if(active())void refresh();void refreshUnre
  }
  function today(){selected=localTodayIso();month=selected.slice(0,7);render();}
  function change(delta){const [y,m]=month.split('-').map(Number),d=new Date(y,m-1+delta,1,12);selected=dateKey(d.getFullYear(),d.getMonth()+1,1);month=selected.slice(0,7);render();}
- E('macAgendaOpen').addEventListener('click',()=>{if(!session||page!=='collaborator-view')return;today();if(!dialog.open)dialog.showModal();});
- E('macAgendaClose').addEventListener('click',()=>dialog.close());
+ const mail=E('macMailbox'),mailButton=E('macMailOpen'),calendarButton=E('macAgendaOpen');
+ function showPanel(which){
+  mail.hidden=which!=='mail';dialog.hidden=which!=='calendar';
+  mailButton.setAttribute('aria-expanded',String(which==='mail'));calendarButton.setAttribute('aria-expanded',String(which==='calendar'));
+  if(which==='calendar')today();
+  if(which==='mail')E('macMailRefresh').click();
+ }
+ mailButton.addEventListener('click',()=>{if(session&&page==='collaborator-view')showPanel('mail');});
+ calendarButton.addEventListener('click',()=>{if(session&&page==='collaborator-view')showPanel('calendar');});
  E('macAgendaPrev').addEventListener('click',()=>change(-1));E('macAgendaNext').addEventListener('click',()=>change(1));E('macAgendaToday').addEventListener('click',today);
- const priorLogout=logout;logout=async function(...args){if(dialog.open)dialog.close();return priorLogout.apply(this,args);};
+ const priorGo=go;go=function(...args){const previous=page,result=priorGo.apply(this,args);if(previous!==page&&(previous==='collaborator-view'||page==='collaborator-view'))showPanel('');return result;};
+ const priorLogout=logout;logout=async function(...args){showPanel('');return priorLogout.apply(this,args);};
+ showPanel('');
 })();
 </script>
 <style id="mac-mail-person-photos">
