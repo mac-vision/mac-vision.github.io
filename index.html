@@ -15754,16 +15754,16 @@ async function refreshUnread(){
  }catch(error){console.debug('Contador de mensagens indisponível:',error.message);}
 }
 function drawFolders(){const nav=E('macMailFolders');nav.replaceChildren();for(const [id,[label,path]] of Object.entries(folders)){const b=node('button');b.type='button';b.dataset.folder=id;b.setAttribute('aria-current',String(folder===id));b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+path+'</svg>';b.append(node('span',label));const n=id==='inbox'?unreadCount:0;b.dataset.unread=String(n>0);if(n)b.append(node('span',String(n),'mac-mail-count'));nav.append(b);}}
-function button(text,action){const b=node('button',text,'btn small');b.type='button';b.addEventListener('click',action);return b;}
+function button(text,action,label){const b=node('button',text,'btn small');b.type='button';if(label){b.title=label;b.setAttribute('aria-label',label);}b.addEventListener('click',action);return b;}
 function format(t){const d=new Date(t);return Number.isFinite(d.getTime())?d.toLocaleString('pt-PT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Lisbon'}):'';}
 function drawReading(){const host=E('macMailReading');host.replaceChildren();const r=rows.find(x=>x.id===selected&&x.folder===folder);if(!r){host.append(node('p','Seleciona uma mensagem para a ler.','mail-empty'));return;}
 host.append(node('h3',r.subject||'(Sem assunto)'),node('div','De: '+r.sender_name,'smalltext muted'),node('div','Para: '+(r.recipient_name||'—')+' · '+format(r.updated_at),'smalltext muted'),node('div',r.body,'mail-body'));
 const actions=node('div',null,'mail-actions');
 if(folder==='drafts')actions.append(button('Editar rascunho',()=>openCompose(r)));
-if(folder==='inbox'){actions.append(button('Responder',()=>openCompose(null,r)),button('Indesejada',()=>move('junk',r.id)));}
+if(folder==='inbox'){actions.append(button('↩️',()=>openCompose(null,r),'Responder'),button('📧',()=>move('junk',r.id),'Indesejada'));}
 if(folder==='junk'||folder==='trash')actions.append(button('Restaurar',()=>move('restore',r.id)));
 if(folder==='trash')actions.append(button('Eliminar definitivamente',()=>{if(confirm('Eliminar esta mensagem da tua caixa?'))void move('delete',r.id);}));
-else actions.append(button('Mover para o lixo',()=>move('trash',r.id)));
+else actions.append(button('🗑️',()=>move('trash',r.id),'Mover para o lixo'));
 host.append(actions);}
 function draw(){drawFolders();E('macMailFolderTitle').textContent=folders[folder][0];const list=E('macMailList'),q=E('macMailSearch').value.trim().toLocaleLowerCase('pt-PT');list.replaceChildren();const visible=rows.filter(r=>r.folder===folder&&[r.subject,r.sender_name,r.recipient_name,r.body].join(' ').toLocaleLowerCase('pt-PT').includes(q));
 for(const r of visible){const b=node('button');b.type='button';b.dataset.id=r.id;b.dataset.unread=String(folder==='inbox'&&!r.is_read);b.setAttribute('aria-selected',String(selected===r.id));b.append(node('strong',r.subject||'(Sem assunto)'),node('span',folder==='sent'||folder==='drafts'?'Para: '+(r.recipient_name||'—'):r.sender_name),node('small',format(r.updated_at)));list.append(b);}
