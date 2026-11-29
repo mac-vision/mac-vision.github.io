@@ -2274,6 +2274,7 @@ body.mac-starting:not(.mac-cloud-transition) #macStartupLoading{position:fixed;i
     <button type="button" class="btn primary" id="macMobileInstallButton">📲 Instalar aplicação</button>
     <p class="smalltext muted" id="macMobileInstallStatus" aria-live="polite"></p>
    </div>
+   <p id="macGlobalVisionScopeNote" class="smalltext muted" hidden>Âmbito: Todas as Lojas. As alterações de permissões, segurança por escala e chat são aplicadas às lojas autorizadas. Os valores apresentados inicialmente são os da loja ativa.</p>
    <div class="mac-chat-settings-card"><div class="mac-mobile-install-label"><span class="mac-mobile-install-icon" aria-hidden="true">💬</span><div><h3>Chat MAC Vision</h3><p class="smalltext muted">Conversas locais entre utilizadores neste navegador. Sem sincronização entre dispositivos.</p></div></div><button class="btn primary" type="button" id="macChatSettingsOpen">💬 Chat MAC Vision</button><div id="macChatSettingsPanel" hidden><label class="mac-switch-row"><span><strong>Ativar Chat MAC Vision para colaboradores</strong><small>Gestores e Administradores mantêm acesso ao chat, sem depender da escala</small></span><input type="checkbox" id="macChatStoreEnabled" checked></label><p class="smalltext muted">Chat Vision nesta versão mantém as conversas apenas neste navegador. As vendas, escalas e senhas estão sincronizadas na base de dados Supabase.</p></div></div>
     <div id="macVisionPermissions" class="mac-permission-list"></div>
   </div>
@@ -5262,6 +5263,35 @@ function macSessionProfileLabel(){
 }
 function macIsAreaSession(){const st=currentStore();const user=st?.users.find(u=>u.id===session?.id&&u.role==='gestor');return !!(session?.role==='gestor'&&session.accessKind==='administrador'&&user&&macIsAreaUser(user));}
 function macGlobalSettingsScope(){return !!(session?.role==='gestor'&&session.accessKind==='administrador'&&macIsAreaSession()&&macSessionProfileLabel()!=='Gestor Beta Tester');}
+let macGlobalSettingBusy=false;
+async function macApplyGlobalSetting(patch){
+ if(!macGlobalSettingsScope())throw Error('Esta opção exige acesso administrativo.');
+ if(macGlobalSettingBusy)throw Error('Já existe uma alteração geral em curso.');
+ const owner=session,shops=accessibleManagerStores().filter(s=>macCanAdministerStore(s.id)&&macCan('settings.manage',s.id));
+ if(!shops.length)throw Error('Não existem lojas autorizadas.');
+ const done=[],failed=[];macGlobalSettingBusy=true;
+ try{
+  if(!await macFlushChangesForExit())throw Error('Existem alterações por guardar. Tenta novamente.');
+  for(const shop of shops){
+   try{
+    if(session!==owner||!macGlobalSettingsScope()||!macCan('settings.manage',shop.id))throw Error('Sessão ou autorização alterada.');
+    if(shop.id===currentShopId){
+     patch(state);macMarkUnsaved();
+     if(!await persist())throw Error('Não foi possível guardar.');
+    }else{
+     const data=await dataForStore(shop.id);
+     if(session!==owner||!macGlobalSettingsScope()||!macCan('settings.manage',shop.id))throw Error('Sessão ou autorização alterada.');
+     if(shop.id===currentShopId)throw Error('A loja ativa mudou durante a gravação. Tenta novamente.');
+     patch(data);await writeKey('store:'+shop.id,data);
+     if(typeof signalMacLocalChange==='function')signalMacLocalChange('store',shop.id);
+    }
+    done.push(shop.name);
+   }catch(err){failed.push(shop.name+': '+err.message);}
+  }
+ }finally{macGlobalSettingBusy=false;}
+ if(failed.length)throw Error('Atualizado em '+done.length+'/'+shops.length+' lojas. Falhas: '+failed.join('; '));
+ return done.length;
+}
 function macCanAdministerStore(id){return !!(session?.role==='gestor'&&(macIsAreaSession()|| (session.managerAccess?.[id]&&shopRegistry.some(st=>st.id===id&&st.users.some(u=>u.role==='gestor'&&!u.adminOnly&&u.id===session.managerAccess[id])))));}
 // Permission guard shared by sales, imports and settings. Cloud access is authoritative.
 function macCan(permission,shopId=currentShopId){
@@ -7676,11 +7706,21 @@ html[data-theme="uni"] #macCollapseSidebar{background:#34353e!important;color:#f
   }
  }
  refreshNavigation=function(){updateNav();};
- const updatePermEvent=e=>{
+ const updatePermEvent=async e=>{
   const box=e.target.closest('input[data-mac-permission]');if(!box)return;
   if(!isAdmin()){box.checked=!box.checked;return;}
   const name=box.dataset.macPermission,role=box.dataset.macRole;
   if(role==='gestor'){box.checked=true;return;} // Nunca retirar acesso ao Gestor.
+  if(macGlobalSettingsScope()){
+   const value=box.checked;
+   if(macGlobalSettingBusy){renderPermissions();return;}
+   const owner=session;box.disabled=true;
+   try{const count=await macApplyGlobalSetting(data=>{data.macPagePermissions??={};data.macPagePermissions[name]??={};data.macPagePermissions[name][role]=value;});
+    if(session===owner){audit('Permissões',labelFor(name)+' · Todas as Lojas');toast('Permissões atualizadas em '+count+' loja(s).');}
+   }catch(err){if(session===owner)toast(err.message,true);}
+   finally{if(session===owner){renderPermissions();updateNav();}}
+   return;
+  }
   perms()[name]??={};perms()[name][role]=box.checked;
   changed(false);renderPermissions();updateNav();
   audit('Permissões',`${labelFor(name)} · ${role}: ${box.checked?'ativado':'desativado'}`);
@@ -7690,7 +7730,7 @@ html[data-theme="uni"] #macCollapseSidebar{background:#34353e!important;color:#f
  showConfigView=function(view='home'){
   if(view==='vision'&&!isAdmin())return toast('Apenas gestores podem alterar permissões.',true);
   const out=oldShowConfig.apply(this,arguments);
-  if(view==='vision')renderPermissions();
+  if(view==='vision'){renderPermissions();const note=el('macGlobalVisionScopeNote');if(note)note.hidden=!macGlobalSettingsScope();}
   if(view==='data')renderAudit();
   return out;
  };
@@ -8668,10 +8708,19 @@ function macConfirmDeleteSale(sale){
   return await readKey('store:'+shop.id);
  }
  // Alterar a opção requer sessão de Gestor; o estado é guardado na loja selecionada.
- $m('macVisionPermissions')?.addEventListener('change',e=>{
+ $m('macVisionPermissions')?.addEventListener('change',async e=>{
   const input=e.target.closest('#macRequireScheduledShift');
   if(!input)return;
   if(!session||session.role!=='gestor'){input.checked=!!state.macRequireScheduledShift;return;}
+  if(macGlobalSettingsScope()){
+   const checked=input.checked,owner=session;
+   if(macGlobalSettingBusy){input.checked=state.macRequireScheduledShift!==false;return;}
+   input.disabled=true;
+   try{const count=await macApplyGlobalSetting(data=>{data.macRequireScheduledShift=checked;});if(session===owner)toast('Segurança de acesso atualizada em '+count+' loja(s).');}
+   catch(err){if(session===owner)toast(err.message,true);}
+   finally{if(session===owner){input.checked=state.macRequireScheduledShift!==false;input.disabled=false;const label=input.closest('label')?.querySelector('span:last-child');if(label)label.textContent=input.checked?'Ativa':'Desativada';}}
+   return;
+  }
   state.macRequireScheduledShift=input.checked;
   changed(false);
   const label=input.closest('label')?.querySelector('span:last-child');if(label)label.textContent=input.checked?'Ativa':'Desativada';
@@ -9790,9 +9839,20 @@ function macRenderManagerStores(){
     catch(err){toast('Erro ao apagar conversa: '+err.message,true);}
   });
   el('macChatSettingsOpen')?.addEventListener('click',()=>{const p=el('macChatSettingsPanel');p.hidden=!p.hidden;renderChatCloud();});
+  let globalChatSettingsBusy=false;
   el('macChatStoreEnabled')?.addEventListener('change',async e=>{
     const enabled=!!e.target.checked;
     if(!chatManager()){e.target.checked=currentStoreEnabled();return;}
+    if(macGlobalSettingsScope()){
+     if(globalChatSettingsBusy){e.target.checked=currentStoreEnabled();return;}
+     const owner=session,shops=accessibleManagerStores().filter(st=>macCanAdministerStore(st.id)),done=[],failures=[];
+     globalChatSettingsBusy=true;e.target.disabled=true;
+     try{
+      for(const shop of shops){try{if(session!==owner||!macGlobalSettingsScope())throw Error('Sessão alterada.');await chatRPC('set_store_enabled',{storeId:shop.id,enabled});if(shop.id===chatStoreId())window.__macChatStoreEnabled=enabled;done.push(shop.name);}catch(err){failures.push(shop.name+': '+err.message);}}
+      if(session===owner)toast(failures.length?'Chat atualizado em '+done.length+'/'+shops.length+' lojas. Falhas: '+failures.join('; '):'Chat atualizado em '+done.length+' loja(s).',!!failures.length);
+     }finally{globalChatSettingsBusy=false;if(session===owner)renderChatCloud();}
+     return;
+    }
     try{await chatRPC('set_store_enabled',{storeId:chatStoreId(),enabled});window.__macChatStoreEnabled=enabled;renderChatCloud();}
     catch(err){e.target.checked=currentStoreEnabled();toast('Erro a atualizar o Chat Cloud: '+err.message,true);}
   });
