@@ -4831,7 +4831,7 @@ async function start(){
  const originalDash=renderDashboard;
  renderDashboard=function(){originalDash();
   document.querySelectorAll('#productivityTable tbody tr').forEach(tr=>{const c=tr.cells[0];if(!c||c.querySelector('.mac-cell-user'))return;c.innerHTML=cell(c.textContent.trim());
-   const last=tr.cells[tr.cells.length-1];if(last){last.classList.remove('mac-traffic-bad');const value=last.textContent.trim();const p=value.split(':').map(Number);const seconds=p.length===3?p[0]*3600+p[1]*60+p[2]:p.length===2?p[0]*60+p[1]:NaN;last.classList.remove('traffic-good','traffic-bad','traffic-none');last.classList.add(Number.isFinite(seconds)?(seconds<=90?'traffic-good':'traffic-bad'):'traffic-none')}});
+   const last=tr.cells[tr.cells.length-1];if(last)last.classList.remove('mac-traffic-bad'); // Preserve the classification computed from numeric idle seconds.});
   $id('productivityTable').querySelector('.idle-note')?.remove();
   document.querySelectorAll('#todaySchedule .rank-row').forEach(row=>{const name=row.querySelector('div')?.textContent?.trim();if(name){const first=row.querySelector('div');first.innerHTML=cell(name);first.style.textAlign='left'}});
  };
@@ -14907,18 +14907,24 @@ html body #mainApp #page-sales #saleForm :is(#saleEmployee,#saleDate,#saleKind,#
  if(!actions)return;
  const canEdit=()=>!!session&&!!currentShopId&&macCan('schedule.edit',currentShopId);
  const selectedMonth=()=>E('scheduleMonth')?.value||state?.selectedDate?.slice(0,7)||'';
- const btn=document.createElement('button');btn.id='macManageScheduleRows';btn.type='button';btn.className='btn small';btn.textContent='✏️';btn.title='Gerir Linhas da Escala';btn.setAttribute('aria-label',btn.title);btn.hidden=true;actions.appendChild(btn);
+ const btn=document.createElement('button');btn.id='macManageScheduleRows';btn.type='button';btn.className='btn small';btn.textContent='✏️';btn.title='Gerir Linhas da Escala';btn.setAttribute('aria-label',btn.title);btn.hidden=true;actions.insertBefore(btn,actions.querySelector('label[for="fileSchedule"]'));
  const dialog=document.createElement('dialog');dialog.id='macScheduleRowsDialog';dialog.setAttribute('aria-labelledby','macRowsTitle');
  dialog.innerHTML='<div class="mac-rows-head"><h2 id="macRowsTitle">✏️ Gerir Linhas da Escala</h2><button type="button" class="btn small" id="macRowsClose" aria-label="Fechar">✕</button></div><p class="smalltext muted" id="macRowsContext"></p><div id="macRowsList" class="mac-rows-list"></div><form id="macRowsForm" class="mac-rows-form"><div class="mac-rows-field"><label for="macRowsName" id="macRowsNameLabel">Adicionar linha</label><input id="macRowsName" maxlength="90" autocomplete="off" list="macRowsChoices" placeholder="Nome do colaborador" required><datalist id="macRowsChoices"></datalist></div><button type="submit" class="btn primary" id="macRowsSave">＋ Adicionar</button><button type="button" class="btn small" id="macRowsCancelEdit" hidden>Cancelar</button></form><p id="macRowsFeedback" class="smalltext muted" role="status" aria-live="polite"></p><p class="smalltext muted">Ocultar ou remover afeta apenas a apresentação da escala deste mês. Os horários, acessos e vendas são preservados.</p>';
  document.body.appendChild(dialog);
  let context=null,editing=null,busy=false;
  const valid=()=>!!context&&canEdit()&&context.shop===currentShopId&&context.month===selectedMonth()&&context.owner===session;
  const rows=()=>macScheduleRows(state,context.month,true);
+ const rowPhoto=name=>{const key=norm(name);const employee=state?.employees?.find(e=>norm(e.name)===key||norm(e.alias)===key);const user=currentStore()?.users?.find(u=>norm(u.name)===key||norm(u.employee)===key);return employee?.photo||user?.photo||'';};
  const feedback=msg=>{E('macRowsFeedback').textContent=msg;};
  function resetForm(){
   editing=null;E('macRowsName').value='';E('macRowsName').setAttribute('list','macRowsChoices');E('macRowsNameLabel').textContent='Adicionar linha';E('macRowsSave').textContent='＋ Adicionar';E('macRowsCancelEdit').hidden=true;
  }
- function syncButton(){btn.hidden=!canEdit();if(dialog.open&&!valid()&&!busy)dialog.close();}
+ function syncButton(){
+  const upload=actions.querySelector('label[for="fileSchedule"]'),remove=E('macDeleteSchedule');
+  if(upload&&upload.previousElementSibling!==btn)actions.insertBefore(btn,upload);
+  if(upload&&remove?.parentElement===actions&&upload.nextElementSibling!==remove)actions.insertBefore(remove,upload.nextSibling);
+  btn.hidden=!canEdit();if(dialog.open&&!valid()&&!busy)dialog.close();
+ }
  function renderList(){
   if(!valid())return;
   const all=rows(),visible=all.filter(r=>r.status!=='removed').sort((a,b)=>a.display.localeCompare(b.display,'pt'));
@@ -14927,7 +14933,7 @@ html body #mainApp #page-sales #saleForm :is(#saleEmployee,#saleDate,#saleKind,#
   for(const row of visible){
    const item=document.createElement('div');item.className='mac-rows-item';
    const name=document.createElement('div');name.className='mac-rows-name';
-   const avatar=document.createElement('span');avatar.innerHTML=avatarFor(row.name,profilePhoto(row.name),'small');name.append(avatar);
+   const avatar=document.createElement('span');avatar.innerHTML=avatarFor(row.name,rowPhoto(row.name),'small');name.append(avatar);
    const label=document.createElement('span');label.textContent=row.display;name.append(label);
    const group=document.createElement('div');group.className='mac-rows-actions';
    const status=document.createElement('span');status.className='mac-rows-state';status.dataset.visible=String(row.status==='visible');status.textContent=row.status==='visible'?'Visível':'Oculta';group.append(status);
@@ -15019,10 +15025,10 @@ html body #macEmployeeWelcome .welcome-mark:has(.employee-avatar){
 #page-ios #macIosStoreTargetsBtn[hidden]{display:none!important}
 #page-ios #macIosStoreTargetsBtn:not([hidden]){display:inline-flex!important;align-items:center;justify-content:center;min-width:36px;min-height:36px}
 #page-imports .section-head:has(#importCount){flex-wrap:wrap}
-html body #trafficDetail .traffic-good,html body #ticketsByEmployee .traffic-good{color:#387b13!important;font-weight:800}
-html body #trafficDetail .traffic-bad,html body #ticketsByEmployee .traffic-bad{color:#bf243b!important;font-weight:800}
-html.mac-dark body #trafficDetail .traffic-good,html.mac-dark body #ticketsByEmployee .traffic-good{color:#25d68e!important}
-html.mac-dark body #trafficDetail .traffic-bad,html.mac-dark body #ticketsByEmployee .traffic-bad{color:#ff667e!important}
+html body #trafficDetail .traffic-good,html body #ticketsByEmployee .tbl td.traffic-good,html body #productivityTable .tbl td.traffic-good{color:#387b13!important;font-weight:800}
+html body #trafficDetail .traffic-bad,html body #ticketsByEmployee .tbl td.traffic-bad,html body #productivityTable .tbl td.traffic-bad{color:#bf243b!important;font-weight:800}
+html.mac-dark body #trafficDetail .traffic-good,html.mac-dark body #ticketsByEmployee .tbl td.traffic-good,html.mac-dark body #productivityTable .tbl td.traffic-good{color:#25d68e!important}
+html.mac-dark body #trafficDetail .traffic-bad,html.mac-dark body #ticketsByEmployee .tbl td.traffic-bad,html.mac-dark body #productivityTable .tbl td.traffic-bad{color:#ff667e!important}
 </style>
 </body>
 </html>
