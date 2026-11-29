@@ -1531,12 +1531,7 @@ input.mac-calendar-only[type="datetime-local"]{
 </style>
 
 <style id="mac-manager-full-access-style">
-/* Gestor: opção sempre ativa, verde e não editável. */
-#macVisionPermissions input[data-mac-role="gestor"]:checked:disabled + .mac-toggle-track {
-  background:#14965b!important;opacity:1!important;cursor:default!important;
-}
-#macVisionPermissions input[data-mac-role="gestor"]:checked:disabled + .mac-toggle-track::after {transform:translateX(21px)!important;}
-#macVisionPermissions .mac-permission-toggle:has(input[data-mac-role="gestor"]) {cursor:default!important;}
+#macVisionPermissions .mac-permission-toggle:has(input[data-mac-role="gestor"]:disabled){cursor:not-allowed!important}
 </style>
 
 <style id="mac-mobile-review-20261108">
@@ -7694,9 +7689,13 @@ html[data-theme="uni"] #macCollapseSidebar{background:#34353e!important;color:#f
  const canShow=(key,role=session?.role,preview=false)=>{
   if(!session)return false;
   if(key==='schedule')return !preview&&((role==='gestor'&&macSessionProfileLabel()==='Gestor MAC Vision')||(role==='colaborador'&&macCan('schedule.view')));
-  // Todos os módulos são acessíveis a Gestores de Loja e de Área.
-  // Mesmo as regras antigas guardadas como false não restringem o Gestor.
-  if(role==='gestor'||key==='sales')return true;
+  // Administradores mantêm acesso integral; Gestores de Loja seguem a visibilidade configurada.
+  if(role==='gestor'){
+   if(!preview&&macIsAreaSession())return true;
+   const rule=perms()[key]?.gestor;
+   return typeof rule==='boolean'?rule:true;
+  }
+  if(key==='sales')return true;
   // A visibilidade de Importações MOVIIK segue o interruptor da loja, sem alterar a autorização Cloud.
   // Por defeito, o módulo continua disponível para colaboradores com autorização de importação.
   if(key==='imports'&&role==='colaborador'){
@@ -7713,7 +7712,7 @@ html[data-theme="uni"] #macCollapseSidebar{background:#34353e!important;color:#f
  const isAdmin=()=>session?.role==='gestor';
  const labelFor=key=>macPages.find(x=>x[0]===key)?.[2]||key;
  function renderPermissions(){const root=el('macVisionPermissions');if(!root)return;
-  root.innerHTML=macPages.map(([key,icon,title])=>`<div class="mac-permission-row"><div><div class="mac-permission-title">${esc(icon)} ${esc(title)}</div><div class="mac-permission-note">Gestor: acesso total · Colaborador: visibilidade configurável</div></div>${['gestor','colaborador'].map(role=>`<label class="mac-permission-toggle" ${role==='gestor'?'title="Acesso total permanente para gestores"':''}><input type="checkbox" data-mac-permission="${key}" data-mac-role="${role}" ${role==='gestor'?'checked disabled':(canShow(key,role,true)?'checked':'')}><span class="mac-toggle-track" aria-hidden="true"></span><span>${role==='gestor'?'Gestor':'Colaborador'}</span></label>`).join('')}</div>`).join('')+`<div class="mac-permission-row mac-schedule-access-row"><div><div class="mac-permission-title">🔒 Segurança de acesso pela escala</div><div class="mac-permission-note">Por defeito, colaboradores entram apenas desde 15 minutos antes do turno até à hora de saída. Folga, férias, faltas e dias sem escala bloqueiam. Administradores e Gestores de Loja têm acesso sem escala e podem gerir esta opção.</div></div><label class="mac-permission-toggle"><input type="checkbox" id="macRequireScheduledShift" ${state.macRequireScheduledShift!==false?'checked':''}><span class="mac-toggle-track" aria-hidden="true"></span><span>${state.macRequireScheduledShift!==false?'Ativa':'Desativada'}</span></label></div>`;
+  root.innerHTML=macPages.map(([key,icon,title])=>`<div class="mac-permission-row"><div><div class="mac-permission-title">${esc(icon)} ${esc(title)}</div><div class="mac-permission-note">Gestor de Loja e Colaborador: visibilidade configurável</div></div>${['gestor','colaborador'].map(role=>`<label class="mac-permission-toggle" ${role==='gestor'&&!macGlobalSettingsScope()?'title="Apenas a administração pode alterar a visibilidade dos gestores"':''}><input type="checkbox" data-mac-permission="${key}" data-mac-role="${role}" ${canShow(key,role,true)?'checked':''} ${role==='gestor'&&!macGlobalSettingsScope()?'disabled':''}><span class="mac-toggle-track" aria-hidden="true"></span><span>${role==='gestor'?'Gestor':'Colaborador'}</span></label>`).join('')}</div>`).join('')+`<div class="mac-permission-row mac-schedule-access-row"><div><div class="mac-permission-title">🔒 Segurança de acesso pela escala</div><div class="mac-permission-note">Por defeito, colaboradores entram apenas desde 15 minutos antes do turno até à hora de saída. Folga, férias, faltas e dias sem escala bloqueiam. Administradores e Gestores de Loja têm acesso sem escala e podem gerir esta opção.</div></div><label class="mac-permission-toggle"><input type="checkbox" id="macRequireScheduledShift" ${state.macRequireScheduledShift!==false?'checked':''}><span class="mac-toggle-track" aria-hidden="true"></span><span>${state.macRequireScheduledShift!==false?'Ativa':'Desativada'}</span></label></div>`;
   const gate=root.querySelector('.mac-schedule-access-row');
   const shiftRow=root.querySelector('input[data-mac-permission="schedule"]')?.closest('.mac-permission-row');
   if(gate&&shiftRow)shiftRow.appendChild(gate);
@@ -7734,7 +7733,7 @@ html[data-theme="uni"] #macCollapseSidebar{background:#34353e!important;color:#f
   const box=e.target.closest('input[data-mac-permission]');if(!box)return;
   if(!isAdmin()){box.checked=!box.checked;return;}
   const name=box.dataset.macPermission,role=box.dataset.macRole;
-  if(role==='gestor'){box.checked=true;return;} // Nunca retirar acesso ao Gestor.
+  if(role==='gestor'&&!macGlobalSettingsScope()){renderPermissions();return;} // Apenas administração gere a visibilidade dos Gestores de Loja.
   if(macGlobalSettingsScope()){
    const value=box.checked;
    if(macGlobalSettingBusy){renderPermissions();return;}
