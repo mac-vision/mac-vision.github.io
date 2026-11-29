@@ -192,13 +192,132 @@ function installCloudNavigationTracking(){
 }
 const endpoint=String(cfg.url||'').replace(/\/$/,'');
 let tokens=null,profile=null,access=[],lastCloudError='',bootPromise=null;
-const versions=new Map(),bases=new Map();
+const versions=new Map(),bases=new Map(),salesReadCache=new Map();
 const encode=s=>encodeURIComponent(String(s));
 const clone=v=>v===undefined||typeof v==='symbol'?v:structuredClone(v);
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+// Cache persistente de documentos autorizados, cifrada por sessão/separador.
+const cacheSessionKey='mac-vision-cache-v1';
+const cacheMaxAge=8*60*60*1000;
+let cacheDbPromise=null,cacheScopeMemory=null;
+function cacheScope(owner){
+ if(!owner||!globalThis.crypto?.subtle||!window.indexedDB)return null;
+ try{
+  if(cacheScopeMemory?.owner===owner)return cacheScopeMemory;
+  const previous=JSON.parse(sessionStorage.getItem(cacheSessionKey)||'null');
+  if(previous?.owner===owner&&previous.id&&previous.secret){cacheScopeMemory=previous;return previous;}
+  const bytes=crypto.getRandomValues(new Uint8Array(32));
+  const next={owner,id:crypto.randomUUID(),secret:btoa(String.fromCharCode(...bytes))};
+  sessionStorage.setItem(cacheSessionKey,JSON.stringify(next));cacheScopeMemory=next;
+  return next;
+ }catch{return null;}
+}
+function openStoreCache(){
+ if(cacheDbPromise)return cacheDbPromise;
+ cacheDbPromise=new Promise((resolve,reject)=>{
+  const req=indexedDB.open('mac-vision-authorized-cache-v1',1);
+  req.onupgradeneeded=()=>{const store=req.result.createObjectStore('docs',{keyPath:'id'});store.createIndex('expires','expires');store.createIndex('scope','scope');};
+  req.onerror=()=>reject(req.error);req.onblocked=()=>reject(Error('Cache indisponível.'));
+  req.onsuccess=()=>{
+   const db=req.result;db.onversionchange=()=>{db.close();cacheDbPromise=null;};
+   try{const tx=db.transaction('docs','readwrite');const cursor=tx.objectStore('docs').index('expires').openCursor(IDBKeyRange.upperBound(Date.now()));cursor.onsuccess=()=>{const c=cursor.result;if(c){c.delete();c.continue();}};}catch{}
+   resolve(db);
+  };
+ }).catch(e=>{cacheDbPromise=null;throw e;});
+ return cacheDbPromise;
+}
+async function cacheTransaction(mode,action){
+ const db=await openStoreCache();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction('docs',mode),store=tx.objectStore('docs');let req;
+  try{req=action(store);}catch(e){reject(e);return;}
+  tx.oncomplete=()=>resolve(req?.result);tx.onabort=()=>reject(tx.error||Error('Cache interrompida.'));tx.onerror=()=>reject(tx.error);
+ });
+}
+async function cacheCrypto(scope){
+ return crypto.subtle.importKey('raw',Uint8Array.from(atob(scope.secret),c=>c.charCodeAt(0)),{name:'AES-GCM'},false,['encrypt','decrypt']);
+}
+function cacheAad(scope,key,revision){return new TextEncoder().encode(JSON.stringify([scope.id,scope.owner,key,revision]));}
+async function readStoreCache(key,revision,owner){
+ const scope=cacheScope(owner);if(!scope)return undefined;
+ try{
+  const row=await cacheTransaction('readonly',store=>store.get(scope.id+'|'+key));
+  if(!row||row.revision!==revision||row.expires<Date.now()||profile?.user_id!==owner||cacheScopeMemory?.id!==scope.id)return undefined;
+  const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:row.iv,additionalData:cacheAad(scope,key,revision)},await cacheCrypto(scope),row.cipher);
+  if(profile?.user_id!==owner||cacheScopeMemory?.id!==scope.id)return undefined;
+  return JSON.parse(new TextDecoder().decode(clear));
+ }catch{return undefined;}
+}
+async function writeStoreCache(key,row){
+ if(!/^store:[^:]+$/.test(String(key))||!row?.data||!Number.isSafeInteger(Number(row.revision)))return;
+ const owner=profile?.user_id,scope=cacheScope(owner);if(!scope)return;
+ try{
+  const revision=Number(row.revision),iv=crypto.getRandomValues(new Uint8Array(12));
+  const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:cacheAad(scope,key,revision)},await cacheCrypto(scope),new TextEncoder().encode(JSON.stringify(row.data)));
+  if(profile?.user_id!==owner||cacheScopeMemory?.id!==scope.id)return;
+  const id=scope.id+'|'+key;
+  await cacheTransaction('readwrite',store=>{
+   const req=store.get(id);req.onsuccess=()=>{if(profile?.user_id===owner&&cacheScopeMemory?.id===scope.id&&(!req.result||req.result.revision<=revision))store.put({id,scope:scope.id,revision,iv,cipher,expires:Date.now()+cacheMaxAge});};
+   return req;
+  });
+ }catch{/* Cache opcional: a gravação Cloud continua a ser a confirmação. */}
+}
+// Recoverable write journal. Only the authenticated session which created a draft can read it.
+async function readPending(key){
+ if(!/^store:[^:]+$/.test(String(key)))return null;
+ const owner=profile?.user_id,scope=cacheScope(owner);if(!scope)return null;
+ let row;
+ try{row=await cacheTransaction('readonly',store=>store.get(scope.id+'|pending:'+key));}
+ catch{return null;}
+ if(!row)return null;
+ if(profile?.user_id!==owner||cacheScopeMemory?.id!==scope.id||row.expires<Date.now())return null;
+ try{
+  const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:row.iv,additionalData:cacheAad(scope,'pending:'+key,row.revision)},await cacheCrypto(scope),row.cipher);
+  if(profile?.user_id!==owner||cacheScopeMemory?.id!==scope.id)throw Error('A sessão mudou.');
+  const draft=JSON.parse(new TextDecoder().decode(bytes));
+  if(!draft||draft.key!==key||!Number.isSafeInteger(draft.revision)||!draft.id||!draft.value)throw Error('Registo inválido.');
+  return draft;
+ }catch{throw Error('Não foi possível recuperar a gravação local pendente. Não substituas os dados sem confirmação.');}
+}
+async function stagePending(key,value){
+ if(!/^store:[^:]+$/.test(String(key)))return null;
+ const owner=profile?.user_id,scope=cacheScope(owner);
+ const old=scope?await readPending(key):null;
+ if(profile?.user_id!==owner)throw Error('A sessão mudou.');
+ const revision=old?.revision??Number(versions.get(key)||0);
+ const base=old?old.base:clone(bases.get(key));
+ const draft={key,id:globalThis.crypto?.randomUUID?.()||String(Date.now()),revision,base,value:clone(value)};
+ if(!scope)return {...draft,stored:false};
+ try{
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:cacheAad(scope,'pending:'+key,revision)},await cacheCrypto(scope),new TextEncoder().encode(JSON.stringify(draft)));
+  if(profile?.user_id!==owner||cacheScopeMemory?.id!==scope.id)throw Error('A sessão mudou.');
+  await cacheTransaction('readwrite',store=>store.put({id:scope.id+'|pending:'+key,scope:scope.id,revision,iv,cipher,expires:Date.now()+cacheMaxAge,draftId:draft.id}));
+  return {...draft,stored:true};
+ }catch(e){
+  if(profile?.user_id!==owner)throw e;
+  // Do not block a healthy Cloud save when storage is disabled/full.
+  return {...draft,stored:false};
+ }
+}
+async function clearPending(key,draft){
+ if(!draft)return;
+ const owner=profile?.user_id,scope=cacheScope(owner);if(!scope)return;
+ try{await cacheTransaction('readwrite',store=>{
+  const id=scope.id+'|pending:'+key,req=store.get(id);
+  req.onsuccess=()=>{if(req.result?.draftId===draft.id&&profile?.user_id===owner&&cacheScopeMemory?.id===scope.id)store.delete(id);};
+  return req;
+ });}catch{}
+}
+function clearStoreCache(){
+ let scope=cacheScopeMemory;cacheScopeMemory=null;
+ try{scope=scope||JSON.parse(sessionStorage.getItem(cacheSessionKey)||'null');sessionStorage.removeItem(cacheSessionKey);}catch{}
+ if(!scope?.id)return;
+ void cacheTransaction('readwrite',store=>{const cursor=store.index('scope').openCursor(IDBKeyRange.only(scope.id));cursor.onsuccess=()=>{const c=cursor.result;if(c){c.delete();c.continue();}};return cursor;}).catch(()=>{});
+}
 function shared(key){return key===registryKey||/^store:[^:]+$/.test(String(key));}
 function hasConfig(){return /^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(endpoint)&&String(cfg.publishableKey||'').startsWith('sb_publishable_');}
-function errorFrom(body,status){return new Error(body?.message||body?.msg||body?.error_description||body?.error||`Erro do servidor (${status}).`)}
+function errorFrom(body,status){return Object.assign(new Error(body?.message||body?.msg||body?.error_description||body?.error||`Erro do servidor (${status}).`),{status,code:body?.code});}
 let selectedCloudShop='';
 function beginTransition(message='Loading'){
  document.body.classList.add('mac-cloud-transition');
@@ -266,7 +385,7 @@ function gate(){
 }
 function status(text){const x=document.getElementById('macCloudError');if(x)x.textContent=text||'';lastCloudError=text||'';}
 function sessionGet(){try{return JSON.parse(sessionStorage.getItem(AUTH_CACHE)||'null')}catch{return null}}
-function sessionSave(t){tokens=t;try{if(t)sessionStorage.setItem(AUTH_CACHE,JSON.stringify(t));else {sessionStorage.removeItem(AUTH_CACHE);sessionStorage.removeItem(NAV_CACHE)}}catch{}}
+function sessionSave(t){if(!t){clearStoreCache();versions.clear();bases.clear();salesReadCache.clear();}tokens=t;try{if(t)sessionStorage.setItem(AUTH_CACHE,JSON.stringify(t));else {sessionStorage.removeItem(AUTH_CACHE);sessionStorage.removeItem(NAV_CACHE)}}catch{}}
 async function raw(path,options={}){
  const headers={'apikey':cfg.publishableKey,...options.headers};
  const r=await fetch(endpoint+path,{...options,headers});
@@ -294,7 +413,7 @@ async function authRequest(path,options={},isRetry=false){
 }
 function setBase(key,row){
  if(!row){versions.set(key,0);bases.set(key,undefined);return undefined;}
- versions.set(key,Number(row.revision)||1);bases.set(key,clone(row.data));return clone(row.data);
+ versions.set(key,Number(row.revision)||1);bases.set(key,clone(row.data));void writeStoreCache(key,row);return clone(row.data);
 }
 // Read shared branding from the authorized directory without altering registry revision state.
 async function readBrand(){
@@ -306,8 +425,17 @@ async function peekSales(storeId){
  if(!tokens||profile?.role!=='admin')return [];
  const key='store:'+String(storeId);
  if(!shared(key))return [];
- const rows=await authRequest('/rest/v1/mac_vision_docs?key=eq.'+encode(key)+'&select=data&limit=1');
- return Array.isArray(rows[0]?.data?.sales)?rows[0].data.sales:[];
+ const owner=profile.user_id, prior=salesReadCache.get(key);
+ if(prior?.owner===owner){
+  const meta=await authRequest('/rest/v1/mac_vision_docs?key=eq.'+encode(key)+'&select=revision&limit=1');
+  if(profile?.user_id!==owner)throw Error('A sessão mudou.');
+  if(meta[0]&&Number(meta[0].revision)===prior.revision)return prior.sales;
+ }
+ const rows=await authRequest('/rest/v1/mac_vision_docs?key=eq.'+encode(key)+'&select=data,revision&limit=1');
+ if(profile?.user_id!==owner)throw Error('A sessão mudou.');
+ const row=rows[0],sales=Array.isArray(row?.data?.sales)?row.data.sales:[];
+ if(row)salesReadCache.set(key,{owner,revision:Number(row.revision),sales});else salesReadCache.delete(key);
+ return sales;
 }
 async function get(key){
  if(!shared(key))throw Error('Esta chave não pertence à base de dados partilhada.');
@@ -318,7 +446,19 @@ async function get(key){
   else versions.set(key,0);
   bases.set(key,clone(reg));return reg;
  }
+ const owner=profile?.user_id;
+ if(owner&&(versions.has(key)||cacheScope(owner))){
+  const meta=await authRequest('/rest/v1/mac_vision_docs?key=eq.'+encode(key)+'&select=revision&limit=1');
+  if(profile?.user_id!==owner)throw Error('A sessão mudou.');
+  if(!meta[0])return setBase(key,undefined);
+  const revision=Number(meta[0].revision);
+  if(revision===versions.get(key)&&bases.has(key))return clone(bases.get(key));
+  const cached=await readStoreCache(key,revision,owner);
+  if(profile?.user_id!==owner)throw Error('A sessão mudou.');
+  if(cached!==undefined){versions.set(key,revision);bases.set(key,clone(cached));return cached;}
+ }
  const rows=await authRequest('/rest/v1/mac_vision_docs?key=eq.'+encode(key)+'&select=data,revision&limit=1');
+ if(profile?.user_id!==owner)throw Error('A sessão mudou.');
  return setBase(key,rows[0]);
 }
 const MISSING=Symbol('missing');
@@ -435,7 +575,29 @@ document.addEventListener('submit',async event=>{
  }catch(e){toast('Erro ao associar: '+(e.message||String(e)),true);}
  finally{cloudAssociationBusy=false;if(submit)submit.disabled=false;}
 },true);
-async function put(key,value){
+// Revision-guarded JSON changes. Unchanged ticket/import collections never cross the wire.
+function storePatch(before,after){
+ if(!before||!after||Array.isArray(before)||Array.isArray(after)||typeof before!=='object'||typeof after!=='object')return null;
+ const ops=[], eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+ for(const k of new Set([...Object.keys(before),...Object.keys(after)])){
+  if(!Object.hasOwn(after,k)){ops.push({op:'remove',path:[k]});continue;}
+  const a=before[k],v=after[k];
+  if(eq(a,v))continue;
+  if(Array.isArray(a)&&Array.isArray(v)){
+   const changes=[];
+   const n=Math.min(a.length,v.length);
+   for(let i=0;i<n&&changes.length<=128;i++)if(!eq(a[i],v[i]))changes.push({op:'set',path:[k,String(i)],value:v[i]});
+   if(changes.length<=128&&Math.abs(v.length-a.length)<=128){
+    for(let i=a.length-1;i>=v.length;i--)changes.push({op:'remove',path:[k,String(i)]});
+    for(let i=a.length;i<v.length;i++)changes.push({op:'set',path:[k,String(i)],value:v[i]});
+    if(changes.length<=128&&JSON.stringify(changes).length<JSON.stringify(v).length+40){ops.push(...changes);continue;}
+   }
+  }
+  ops.push({op:'set',path:[k],value:v});
+ }
+ return ops.length<=512?ops:null;
+}
+async function put(key,value,context){
  if(!shared(key))throw Error('Chave não partilhada.');
  // A lista de colaboradores inteira é uma operação administrativa; não substituir dados silenciosamente.
  if(key===registryKey){
@@ -497,21 +659,34 @@ async function put(key,value){
   }
   bases.set(key,clone(value));return {data:clone(value),merged:false};
  }
- let base=clone(bases.get(key)),revision=Number(versions.get(key)||0),candidate=clone(value);
+ let base=clone(context?context.base:bases.get(key)),revision=Number(context?context.revision:versions.get(key)||0),candidate=clone(value);
+ let patchBase=base;
  for(let attempt=0;attempt<4;attempt++){
   try{
    if(revision===0){
     const ins=await authRequest('/rest/v1/mac_vision_docs',{method:'POST',headers:{'Content-Type':'application/json','Prefer':'return=representation'},body:JSON.stringify({key,data:candidate})});
     setBase(key,ins[0]);return {data:clone(candidate),merged:!same(candidate,value)};
    }
-   const updated=await authRequest('/rest/v1/mac_vision_docs?key=eq.'+encode(key)+'&revision=eq.'+revision,{method:'PATCH',headers:{'Content-Type':'application/json','Prefer':'return=representation'},body:JSON.stringify({data:candidate})});
-   if(updated.length){setBase(key,updated[0]);return {data:clone(candidate),merged:!same(candidate,value)};}
+   const normalized=JSON.parse(JSON.stringify(candidate)),ops=storePatch(patchBase,normalized);
+   let useLegacy=ops===null;
+   if(!useLegacy){
+    try{
+     const next=await authRequest('/rest/v1/rpc/mac_vision_patch_store',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_key:key,p_revision:revision,p_ops:ops})});
+     if(next!==null&&Number.isSafeInteger(Number(next))&&Number(next)>=revision){
+      setBase(key,{data:normalized,revision:Number(next)});return {data:clone(normalized),merged:!same(normalized,value)};
+     }
+    }catch(error){if(error.code==='PGRST202'||error.code==='42883')useLegacy=true;else throw error;}
+   }
+   if(useLegacy){
+    const updated=await authRequest('/rest/v1/mac_vision_docs?key=eq.'+encode(key)+'&revision=eq.'+revision,{method:'PATCH',headers:{'Content-Type':'application/json','Prefer':'return=representation'},body:JSON.stringify({data:candidate})});
+    if(updated.length){setBase(key,updated[0]);return {data:clone(candidate),merged:!same(candidate,value)};}
+   }
   }catch(e){if(!/duplicate key|23505|409|unique/i.test(e.message))throw e;}
   // Outro utilizador gravou primeiro: juntar apenas alterações independentes.
   const rows=await authRequest('/rest/v1/mac_vision_docs?key=eq.'+encode(key)+'&select=data,revision&limit=1');
   const latest=rows[0];if(!latest)throw Error('A loja foi eliminada entretanto.');
   candidate=merge(base,value,latest.data);
-  revision=Number(latest.revision);
+  revision=Number(latest.revision);patchBase=latest.data;
  }
  throw Error('A loja foi alterada muitas vezes durante a gravação. Tenta novamente.');
 }
@@ -811,7 +986,7 @@ async function factoryReset(confirmation){
  if(profile?.role!=='admin')throw Error('Apenas um administrador pode repor a aplicação.');
  const result=await authRequest('/functions/v1/mac-vision-factory-reset',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirmation})});
  if(!result?.reset)throw Error('A reposição da Cloud não foi confirmada.');
- versions.clear();bases.clear();access=[];selectedCloudShop='';if(profile)profile={...profile,app_user_id:null};return result;
+ clearStoreCache();versions.clear();bases.clear();salesReadCache.clear();access=[];selectedCloudShop='';if(profile)profile={...profile,app_user_id:null};return result;
 }
 async function signOut(){
  beginTransition('A terminar sessão…');
@@ -916,7 +1091,7 @@ async function chat(action,args={}){
  try{observeNativeChat(action,args,result);}catch(e){console.warn('Notificações do dispositivo indisponíveis.');}
  return result;
 }
-window.macCloud={shared,get,peekSales,put,remove,readBrand,loadGate,autoLogin,bindIdentity,signOut,factoryReset,chat,beginTransition,endTransition,uploadAttachment,downloadAttachment,removeAttachment,
+window.macCloud={shared,get,peekSales,put,stagePending,readPending,clearPending,reconcile:merge,remove,readBrand,loadGate,autoLogin,bindIdentity,signOut,factoryReset,chat,beginTransition,endTransition,uploadAttachment,downloadAttachment,removeAttachment,
  get profile(){return profile},get access(){return access},get session(){return tokens},get lastCloudError(){return lastCloudError}
 };
 })();
