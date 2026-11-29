@@ -2033,7 +2033,7 @@ body.mac-starting:not(.mac-cloud-transition) #macStartupLoading{position:fixed;i
    <div id="macAppearanceDisplay" hidden><div class="mac-settings-title-row"><button type="button" class="btn ghost mac-settings-back-arrow mac-appearance-back"  aria-label="Voltar a Aparência e Temas" title="Voltar a Aparência e Temas">←</button><h3 class="data-panel-title">🖥️ Display</h3></div>
     <div class="mac-scale-control"><label for="macZoomSlider">Tamanho da página</label><input id="macZoomSlider" type="range" min="50" max="150" step="5" value="100" title="Ajustar o tamanho da página no browser" aria-label="Tamanho da página no browser"><output id="macZoomValue" for="macZoomSlider">100%</output></div>
      <div class="mac-scale-control"><label for="macMenuZoomSlider">Tamanho do Menu Principal</label><input id="macMenuZoomSlider" type="range" min="75" max="135" step="5" value="100" aria-label="Reduzir ou aumentar o menu principal"><output id="macMenuZoomValue" for="macMenuZoomSlider">100%</output></div>
-     <div class="mac-scale-control mac-night-shift-setting"><label for="macNightShiftToggle">🌙 Night Shift</label><label class="mac-night-shift-switch"><input id="macNightShiftToggle" type="checkbox"> <span>Ativar tom quente no ecrã</span></label><input id="macNightShiftIntensity" type="range" min="5" max="40" step="5" value="15" aria-label="Intensidade do Night Shift"></div>
+     <div class="mac-scale-control mac-night-shift-setting"><label class="mac-night-shift-title" for="macNightShiftIntensity">🌙&nbsp; Night Shift</label><input id="macNightShiftIntensity" type="range" min="5" max="40" step="5" value="15" aria-label="Intensidade do Night Shift"><output id="macNightShiftValue" for="macNightShiftIntensity">38%</output><label class="mac-night-shift-switch"><input id="macNightShiftToggle" type="checkbox" aria-label="Ativar ou desativar Night Shift"> <span>Ativar tom quente no ecrã</span></label></div>
     
    </div>
    <div id="macAppearanceFonts" hidden>
@@ -12300,6 +12300,7 @@ body.mac-import-multishop #macImportsStoreFilter[hidden]{display:none!important}
   document.documentElement.style.setProperty('--mac-night-shift-alpha',String(intensity/100));
   if($('macNightShiftToggle'))$('macNightShiftToggle').checked=on;
   if($('macNightShiftIntensity'))$('macNightShiftIntensity').value=intensity;
+  if($('macNightShiftValue'))$('macNightShiftValue').textContent=Math.round(intensity/40*100)+'%';
  }
  $('macNightShiftToggle')?.addEventListener('change',event=>{savePref({nightShift:event.target.checked});nightSync()});
  $('macNightShiftIntensity')?.addEventListener('input',event=>{savePref({nightIntensity:Number(event.target.value)});nightSync()});
@@ -14400,5 +14401,19 @@ html[data-theme="uni"].mac-dark #mainApp #accessAdminsPanel #macNewAreaManager{b
  },true);
 })();
 </script>
+<style id="mac-night-shift-align-display-20261129">
+#macAppearanceDisplay .mac-scale-control.mac-night-shift-setting{grid-template-columns:140px minmax(120px,1fr) 70px!important;align-items:center!important}
+#macAppearanceDisplay .mac-night-shift-title{grid-column:1;grid-row:1}
+#macAppearanceDisplay #macNightShiftIntensity{grid-column:2;grid-row:1;width:100%!important;min-width:0}
+#macAppearanceDisplay #macNightShiftValue{grid-column:3;grid-row:1}
+#macAppearanceDisplay .mac-night-shift-setting .mac-night-shift-switch{grid-column:3;grid-row:2;justify-self:center!important;align-self:center}
+@media(max-width:620px){
+#macAppearanceDisplay .mac-scale-control.mac-night-shift-setting{grid-template-columns:minmax(0,1fr) 62px!important}
+#macAppearanceDisplay .mac-night-shift-title{grid-column:1/-1;grid-row:1}
+#macAppearanceDisplay #macNightShiftIntensity{grid-column:1;grid-row:2}
+#macAppearanceDisplay #macNightShiftValue{grid-column:2;grid-row:2}
+#macAppearanceDisplay .mac-night-shift-setting .mac-night-shift-switch{grid-column:2;grid-row:3}
+}
+</style>
 </body>
 </html>
