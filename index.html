@@ -2021,24 +2021,23 @@ body.mac-starting:not(.mac-cloud-transition) #macStartupLoading{position:fixed;i
      <button type="button" class="config-menu-tile" id="macInstallEmployeeShortcut" hidden><span class="config-menu-icon">📲</span><span><strong>Instalar no telemóvel</strong><small>Versão mobile · iOS e Android</small></span><span class="config-chevron">›</span></button>
    </div></div>
  </div>
- <div class="config-subview" id="configPanelAppearance" hidden><button class="btn ghost config-back" type="button" data-config-back>← Voltar às Definições</button>
+ <div class="config-subview" id="configPanelAppearance" hidden>
  <div class="surface card" style="margin-bottom:16px" id="appearanceSettings">
-   <div class="section-head"><div><h2>🎨 Aparência e Temas</h2></div><span class="tag">PERSONALIZAÇÃO</span></div>
+   <div class="section-head"><div><div class="mac-settings-title-row"><button type="button" class="btn ghost mac-settings-back-arrow" data-config-back aria-label="Voltar às Definições" title="Voltar às Definições">←</button><h2>🎨 Aparência e Temas</h2></div></div><span class="tag">PERSONALIZAÇÃO</span></div>
    <div id="macAppearanceHome" class="config-menu-grid">
     <button type="button" class="config-menu-tile" data-appearance-target="display"><span class="config-menu-icon">🖥️</span><span><strong>Display</strong><small>Tamanho da página por utilizador</small></span><span class="config-chevron">›</span></button>
     <button type="button" class="config-menu-tile" data-appearance-target="themes"><span class="config-menu-icon">🎨</span><span><strong>Temas</strong><small>UNI, RC e Dark Mode</small></span><span class="config-chevron">›</span></button>
     <button type="button" class="config-menu-tile" data-appearance-target="fonts"><span class="config-menu-icon">🖋️</span><span><strong>Fonts</strong><small>Arial, Aptos e Azo Sans</small></span><span class="config-chevron">›</span></button>
      <button type="button" class="config-menu-tile" data-appearance-target="audio"><span class="config-menu-icon">🔊</span><span><strong>Áudio</strong><small>Notificações e sons de vendas e chat</small></span><span class="config-chevron">›</span></button>
    </div>
-   <div id="macAppearanceDisplay" hidden><button type="button" class="btn ghost mac-appearance-back">← Aparência e Temas</button><h3 class="data-panel-title">🖥️ Display</h3>
+   <div id="macAppearanceDisplay" hidden><div class="mac-settings-title-row"><button type="button" class="btn ghost mac-settings-back-arrow mac-appearance-back"  aria-label="Voltar a Aparência e Temas" title="Voltar a Aparência e Temas">←</button><h3 class="data-panel-title">🖥️ Display</h3></div>
     <div class="mac-scale-control"><label for="macZoomSlider">Tamanho da página</label><input id="macZoomSlider" type="range" min="50" max="150" step="5" value="100" title="Ajustar o tamanho da página no browser" aria-label="Tamanho da página no browser"><output id="macZoomValue" for="macZoomSlider">100%</output></div>
      <div class="mac-scale-control"><label for="macMenuZoomSlider">Tamanho do Menu Principal</label><input id="macMenuZoomSlider" type="range" min="75" max="135" step="5" value="100" aria-label="Reduzir ou aumentar o menu principal"><output id="macMenuZoomValue" for="macMenuZoomSlider">100%</output></div>
      <div class="mac-scale-control mac-night-shift-setting"><label for="macNightShiftToggle">🌙 Night Shift</label><label class="mac-night-shift-switch"><input id="macNightShiftToggle" type="checkbox"> <span>Ativar tom quente no ecrã</span></label><input id="macNightShiftIntensity" type="range" min="5" max="40" step="5" value="15" aria-label="Intensidade do Night Shift"></div>
     
    </div>
    <div id="macAppearanceFonts" hidden>
-    <button type="button" class="btn ghost mac-appearance-back">← Aparência e Temas</button>
-    <h3 class="data-panel-title">🖋️ Fonts</h3>
+    <div class="mac-settings-title-row"><button type="button" class="btn ghost mac-settings-back-arrow mac-appearance-back"  aria-label="Voltar a Aparência e Temas" title="Voltar a Aparência e Temas">←</button><h3 class="data-panel-title">🖋️ Fonts</h3></div>
     <div class="mac-font-options" role="group" aria-label="Tipo de letra do MAC Vision">
      <button type="button" class="mac-font-option" data-mac-font="Arial" aria-pressed="true"><span class="mac-font-sample" style="font-family:Arial,sans-serif">Aa</span><span class="mac-font-details"><strong>Arial</strong><small>Clássica e familiar</small></span><span class="mac-font-check" aria-hidden="true">✓</span></button>
      <button type="button" class="mac-font-option" data-mac-font="Aptos" aria-pressed="false"><span class="mac-font-sample" style="font-family:Aptos,Arial,sans-serif">Aa</span><span class="mac-font-details"><strong>Aptos</strong><small>Moderna e versátil</small></span><span class="mac-font-check" aria-hidden="true">✓</span></button>
@@ -2047,8 +2046,7 @@ body.mac-starting:not(.mac-cloud-transition) #macStartupLoading{position:fixed;i
     <p class="smalltext muted mac-font-note">Aptos e Azo Sans são apresentadas quando estiverem instaladas no dispositivo. Caso contrário, é utilizada Arial.</p>
      <div class="mac-font-upload-head"><h3>Tipos de letra adicionados</h3><label for="macCustomFontUpload" class="btn" title="Carregar fonte">▲ Carregar fonte</label><input id="macCustomFontUpload" type="file" accept=".woff,.woff2,.ttf,.otf,font/woff,font/woff2,font/ttf,font/otf" hidden></div><div id="macCustomFontList" class="mac-font-options" aria-live="polite"></div>
    </div>
-   <div id="macAppearanceAudio" hidden><button type="button" class="btn ghost mac-appearance-back">← Aparência e Temas</button>
-     <h3 class="data-panel-title">🔊 Áudio</h3>
+   <div id="macAppearanceAudio" hidden><div class="mac-settings-title-row"><button type="button" class="btn ghost mac-settings-back-arrow mac-appearance-back"  aria-label="Voltar a Aparência e Temas" title="Voltar a Aparência e Temas">←</button><h3 class="data-panel-title">🔊 Áudio</h3></div>
      <div class="mac-audio-preferences">
       <label class="mac-switch-row"><span><strong>Som ao registar venda</strong><small>Confirmação no teu navegador após guardar uma venda</small></span><input type="checkbox" data-mac-audio="ownSale" checked></label>
       <label class="mac-switch-row"><span><strong>Notificações de vendas de outros utilizadores</strong><small>Quando chegam eventos de outros separadores deste navegador</small></span><input type="checkbox" data-mac-audio="otherSales" checked></label>
@@ -2063,7 +2061,7 @@ body.mac-starting:not(.mac-cloud-transition) #macStartupLoading{position:fixed;i
       
      </div>
     </div>
-    <div id="macAppearanceThemes" hidden><button type="button" class="btn ghost mac-appearance-back">← Aparência e Temas</button><h3 class="data-panel-title">🎨 Temas</h3>
+    <div id="macAppearanceThemes" hidden><div class="mac-settings-title-row"><button type="button" class="btn ghost mac-settings-back-arrow mac-appearance-back"  aria-label="Voltar a Aparência e Temas" title="Voltar a Aparência e Temas">←</button><h3 class="data-panel-title">🎨 Temas</h3></div>
     <div class="theme-options" id="themeOptions" role="group" aria-label="Temas da aplicação"></div>
     <button type="button" id="macDarkButton" class="btn mac-dark-trigger" aria-haspopup="dialog" aria-expanded="false">☾ Modo Escuro</button>
     <div id="macDarkOptions" class="mac-dark-options" hidden>
@@ -2076,10 +2074,10 @@ body.mac-starting:not(.mac-cloud-transition) #macStartupLoading{position:fixed;i
    </div>
  </div></div>
  <div class="config-subview" id="configPanelAccess" hidden>
- <button class="btn ghost config-back" type="button" data-config-back>← Voltar às Definições</button>
+ 
  <div id="accessAdmin">
   <div class="surface card" id="accessMenuHome">
-   <div class="section-head"><div><h2>🏬 Lojas e Utilizadores</h2><p class="smalltext muted">Seleciona a área que queres gerir.</p></div><span class="tag warn" id="macAccessRoleBadge">Administrador</span></div>
+   <div class="section-head"><div><div class="mac-settings-title-row"><button type="button" class="btn ghost mac-settings-back-arrow" data-config-back aria-label="Voltar às Definições" title="Voltar às Definições">←</button><h2>🏬 Lojas e Utilizadores</h2></div><p class="smalltext muted">Seleciona a área que queres gerir.</p></div><span class="tag warn" id="macAccessRoleBadge">Administrador</span></div>
    <div class="config-menu-grid mac-access-three-grid mac-access-four-grid">
     <button type="button" class="config-menu-tile" data-access-target="stores"><span class="config-menu-icon">🏬</span><span><strong>Lojas</strong><small>Gerir lojas e acesso</small></span><span class="config-chevron">›</span></button>
     <button type="button" class="config-menu-tile" data-access-target="managers"><span class="config-menu-icon">🔐</span><span><strong>Gestores</strong><small>Cargos e credenciais</small></span><span class="config-chevron">›</span></button>
@@ -2089,7 +2087,7 @@ body.mac-starting:not(.mac-cloud-transition) #macStartupLoading{position:fixed;i
   </div>
   <div id="accessStoresPanel" hidden>
    
-   <div class="surface card" style="margin-bottom:16px"><div class="section-head"><div><h2>🏬 Lojas</h2><p class="smalltext muted">Gerir lojas e acessos dos gestores.</p></div></div>
+   <div class="surface card" style="margin-bottom:16px"><div class="section-head"><div><div class="mac-settings-title-row"><button type="button" class="btn ghost mac-settings-back-arrow" data-config-back aria-label="Voltar a Lojas e Utilizadores" title="Voltar a Lojas e Utilizadores">←</button><h2>🏬 Lojas</h2></div><p class="smalltext muted">Gerir lojas e acessos dos gestores.</p></div></div>
     <div class="access-grid">
       <div class="access-section"><h3 id="accessStoreHeading">Contas da loja atual</h3><div class="access-store-choice"><label for="accessStoresView">Consultar loja</label><select id="accessStoresView" aria-label="Consultar contas de uma loja"></select></div><div id="userAccounts" class="smalltext" style="margin-top:12px"></div></div>
       <div class="access-section"><h3>Lojas Disponíveis</h3><div id="storeAccounts" class="smalltext" style="margin-top:12px"></div><div class="field" hidden><input id="excelStoreCode" type="hidden"><button type="button" id="saveExcelCode" hidden></button></div></div>
@@ -2117,7 +2115,7 @@ body.mac-starting:not(.mac-cloud-transition) #macStartupLoading{position:fixed;i
   </div>
   <div id="accessUsersPanel" hidden>
    
-   <div class="surface card"><div class="section-head"><div><h2>👥 Utilizadores</h2><p class="smalltext muted">Contas, funções e dados de identificação. O acesso é criado para a loja selecionada.</p></div><div class="mac-user-header-actions"><span class="tag" id="accessCurrentStore"></span><div class="mac-create-user-trigger"><button id="openNewUserDialog" type="button" class="btn primary">＋ Criar Colaborador</button></div></div></div>
+   <div class="surface card"><div class="section-head"><div><div class="mac-settings-title-row"><button type="button" class="btn ghost mac-settings-back-arrow" data-config-back aria-label="Voltar a Lojas e Utilizadores" title="Voltar a Lojas e Utilizadores">←</button><h2>👥 Utilizadores</h2></div><p class="smalltext muted">Contas, funções e dados de identificação. O acesso é criado para a loja selecionada.</p></div><div class="mac-user-header-actions"><span class="tag" id="accessCurrentStore"></span><div class="mac-create-user-trigger"><button id="openNewUserDialog" type="button" class="btn primary">＋ Criar Colaborador</button></div></div></div>
     <div class="access-users-grid">
      <div class="access-section"><div class="hours-bar" style="justify-content:flex-end;margin-bottom:12px"><button class="btn small" type="button" data-config-target="employees">👥 Colaboradores e Mapeamento MOVIIK</button></div><h3>Contas dos Utilizadores</h3><div class="section-head"><h3>👥 Utilizadores</h3></div><div class="access-store-choice"><label for="accessUsersView">Ver utilizadores da loja</label><select id="accessUsersView" aria-label="Ver utilizadores de uma loja"></select></div><div id="macManagerSalesAdder" class="mac-manager-sales-adder" hidden>
     <label for="macSaleManagerSelect">Adicionar gestor existente à lista de vendas</label>
@@ -2134,13 +2132,13 @@ body.mac-starting:not(.mac-cloud-transition) #macStartupLoading{position:fixed;i
   </div>
   <div id="accessAdminsPanel" hidden>
    <div class="surface card">
-    <div class="section-head"><div><h2>👑 Administradores</h2><p class="smalltext muted">Gestor de Área, Gestor Beta Tester e Gestor MAC Vision.</p></div><button id="macNewAreaManager" type="button" class="btn primary" hidden>+ CRIAR</button></div>
+    <div class="section-head"><div><div class="mac-settings-title-row"><button type="button" class="btn ghost mac-settings-back-arrow" data-config-back aria-label="Voltar a Lojas e Utilizadores" title="Voltar a Lojas e Utilizadores">←</button><h2>👑 Administradores</h2></div><p class="smalltext muted">Gestor de Área, Gestor Beta Tester e Gestor MAC Vision.</p></div><button id="macNewAreaManager" type="button" class="btn primary" hidden>+ CRIAR</button></div>
     <div id="macAdminProfiles" class="mac-admin-profiles" aria-live="polite"></div>
    </div>
   </div>
   <div id="accessManagersPanel" hidden>
    <div class="surface card">
-    <div class="section-head"><div><h2>🔐 Gestores</h2></div>
+    <div class="section-head"><div><div class="mac-settings-title-row"><button type="button" class="btn ghost mac-settings-back-arrow" data-config-back aria-label="Voltar a Lojas e Utilizadores" title="Voltar a Lojas e Utilizadores">←</button><h2>🔐 Gestores</h2></div></div>
      <div class="mac-user-header-actions"><span class="tag" id="accessCurrentManagerStore"></span><div class="mac-create-user-trigger"><button id="openNewManagerDialog" class="btn primary" type="button">＋ Criar Gestor</button></div></div>
     </div>
     <div class="access-users-grid"><div class="access-section"><h3>Contas dos Gestores</h3>
@@ -2207,8 +2205,8 @@ body.mac-starting:not(.mac-cloud-transition) #macStartupLoading{position:fixed;i
   </form>
  </dialog>
  </div>
- <div class="config-subview" id="configPanelEmployees" hidden><button class="btn ghost config-back" type="button" data-config-back>← Voltar às Definições</button>
- <div class="surface card"><div class="section-head"><div><h2>Colaboradores e Mapeamento MOVIIK</h2><p class="smalltext muted">Associa os nomes do MOVIIK ao colaborador e ajusta o objetivo diário de pontos.</p></div></div><div class="tablewrap" id="employeeTable"></div><form id="employeeForm" class="form-grid" style="margin-top:19px">
+ <div class="config-subview" id="configPanelEmployees" hidden>
+ <div class="surface card"><div class="section-head"><div><div class="mac-settings-title-row"><button type="button" class="btn ghost mac-settings-back-arrow" data-config-back aria-label="Voltar às Definições" title="Voltar às Definições">←</button><h2>Colaboradores e Mapeamento MOVIIK</h2></div><p class="smalltext muted">Associa os nomes do MOVIIK ao colaborador e ajusta o objetivo diário de pontos.</p></div></div><div class="tablewrap" id="employeeTable"></div><form id="employeeForm" class="form-grid" style="margin-top:19px">
 <div class="field"><label for="newEmployeeName">Novo colaborador</label><input id="newEmployeeName" placeholder="Nome completo" required></div>
 <div class="field"><label for="newEmployeeStore">Loja a que pertence</label><select id="newEmployeeStore" required></select><span class="photo-hint">Disponíveis todas as lojas criadas.</span></div>
 <div class="field"><label for="newEmployeeAlias">Nome no MOVIIK</label><input id="newEmployeeAlias" placeholder="Como aparece no ficheiro"></div>
@@ -2227,14 +2225,14 @@ body.mac-starting:not(.mac-cloud-transition) #macStartupLoading{position:fixed;i
  <div id="macWeightsEditStatus" aria-live="polite" role="status"></div>
  <div class="mac-weights-edit-footer"><button type="button" class="btn ghost" id="macWeightsEditCancel">Cancelar</button><button type="button" class="btn primary" id="macWeightsEditApply" disabled>Guardar e aplicar</button></div>
 </dialog>
- <div class="config-subview" id="configPanelWeights" hidden><button class="btn ghost config-back" type="button" data-config-back>← Voltar às Definições</button>
- <div class="surface card"><div class="section-head mac-weights-head"><div><h2>⚖️ Ponderação e Comissionamento</h2><p class="smalltext muted" style="margin:7px 0 0">As folhas PRODUTOS e MOVEIS e os valores de comissionamento são exclusivos da loja selecionada.</p></div><div class="mac-weights-actions"><button type="button" class="btn small ghost" id="macWeightsEditBtn" title="Editar ficheiro e escolher lojas" aria-label="Editar ponderações e escolher lojas" aria-haspopup="dialog" hidden>✏️</button><button type="button" class="btn small primary" id="weightsUploadBtn" title="Carregar ficheiro Excel, CSV ou JSON" aria-label="▲ Importar ponderações">▲</button><button type="button" class="btn small danger" id="weightsDeleteBtn" title="Eliminar o catálogo desta loja" aria-label="🗑️ Eliminar catálogo desta loja">🗑️</button><input id="weightsWorkbookFile" type="file" accept=".xlsx,.xls,.xlsb,.csv,.json" hidden></div></div><div class="mac-weights-context" id="macWeightsStoreDateBar" aria-label="Loja e data de referência">
+ <div class="config-subview" id="configPanelWeights" hidden>
+ <div class="surface card"><div class="section-head mac-weights-head"><div><div class="mac-settings-title-row"><button type="button" class="btn ghost mac-settings-back-arrow" data-config-back aria-label="Voltar às Definições" title="Voltar às Definições">←</button><h2>⚖️ Ponderação e Comissionamento</h2></div><p class="smalltext muted" style="margin:7px 0 0">As folhas PRODUTOS e MOVEIS e os valores de comissionamento são exclusivos da loja selecionada.</p></div><div class="mac-weights-actions"><button type="button" class="btn small ghost" id="macWeightsEditBtn" title="Editar ficheiro e escolher lojas" aria-label="Editar ponderações e escolher lojas" aria-haspopup="dialog" hidden>✏️</button><button type="button" class="btn small primary" id="weightsUploadBtn" title="Carregar ficheiro Excel, CSV ou JSON" aria-label="▲ Importar ponderações">▲</button><button type="button" class="btn small danger" id="weightsDeleteBtn" title="Eliminar o catálogo desta loja" aria-label="🗑️ Eliminar catálogo desta loja">🗑️</button><input id="weightsWorkbookFile" type="file" accept=".xlsx,.xls,.xlsb,.csv,.json" hidden></div></div><div class="mac-weights-context" id="macWeightsStoreDateBar" aria-label="Loja e data de referência">
   <div class="field"><label for="macWeightsStoreSelect">Loja</label><select id="macWeightsStoreSelect" aria-label="Selecionar loja"></select></div>
   <div class="field"><label for="macWeightsDateSelect">Data</label><input id="macWeightsDateSelect" type="date" lang="pt-PT" aria-label="Data"></div>
  </div>
  <div id="macSharedCommissionStatus" class="mac-shared-commission-status" aria-live="polite"></div><div id="weightsGrid"></div></div></div>
- <div class="config-subview" id="configPanelData" hidden><button class="btn ghost config-back" type="button" data-config-back>← Voltar às Definições</button>
-  <div class="surface card"><div class="section-head"><div><h2>Gestão de Dados</h2><p class="muted smalltext">As operações de dados por loja mantêm o respetivo âmbito.</p></div></div>
+ <div class="config-subview" id="configPanelData" hidden>
+  <div class="surface card"><div class="section-head"><div><div class="mac-settings-title-row"><button type="button" class="btn ghost mac-settings-back-arrow" data-config-back aria-label="Voltar às Definições" title="Voltar às Definições">←</button><h2>Gestão de Dados</h2></div><p class="muted smalltext">As operações de dados por loja mantêm o respetivo âmbito.</p></div></div>
    <div class="field" hidden><label for="macGlobalDataStore">Loja para operações de dados (backup, restauro e eliminação por categoria)</label><select id="macGlobalDataStore"></select></div>
    <div id="dataMenuHome" class="data-menu-grid">
      <button type="button" class="config-menu-tile" data-data-target="backup"><span class="config-menu-icon">📦</span><span><strong>Cópias de Segurança</strong><small>Guardar e restaurar dados; exportar CSV</small></span><span class="config-chevron">›</span></button>
@@ -2242,17 +2240,16 @@ body.mac-starting:not(.mac-cloud-transition) #macStartupLoading{position:fixed;i
      <button type="button" class="config-menu-tile" data-data-target="delete"><span class="config-menu-icon">🗑️</span><span><strong>Eliminar Dados</strong><small>Eliminar registos por categoria, com confirmação</small></span><span class="config-chevron">›</span></button>
      <button type="button" class="config-menu-tile mac-chat-clear-tile" id="macClearChatFiles" title="Apagar dados locais do Chat MAC Vision da loja selecionada"><span class="config-menu-icon" aria-hidden="true">🗑️</span><span><strong>Chat Files</strong><small>Eliminar mensagens, leituras e indicadores locais do Chat MAC Vision</small></span><span class="config-chevron" aria-hidden="true">›</span></button>
    </div>
-   <div id="dataPanelBackup" hidden><button type="button" class="btn ghost" data-data-back>← Gestão de Dados</button><h3 class="data-panel-title">📦 Cópias de Segurança</h3><p class="smalltext muted">Guarda uma cópia de segurança antes de eliminar registos.</p>
+   <div id="dataPanelBackup" hidden><div class="mac-settings-title-row"><button type="button" class="btn ghost mac-settings-back-arrow" data-data-back aria-label="Voltar a Gestão de Dados" title="Voltar a Gestão de Dados">←</button><h3 class="data-panel-title">📦 Cópias de Segurança</h3></div><p class="smalltext muted">Guarda uma cópia de segurança antes de eliminar registos.</p>
     <div class="hours-bar"><button class="btn primary" id="backupBtn">▼ Backup completo</button><label for="fileBackup" class="btn" style="cursor:pointer">▲ Restaurar backup</label><input id="fileBackup" type="file" accept=".json" hidden></div>
     <div class="hours-bar" style="margin:14px 0"><button class="btn" id="exportSalesBtn">CSV de vendas</button><button class="btn" id="exportTicketsBtn">CSV de senhas</button><button class="btn" id="exportScheduleBtn">CSV da escala</button></div>
    </div>
-   <div id="dataPanelAudit" hidden><button type="button" class="btn ghost" data-data-back>← Gestão de Dados</button>
-    <div class="section-head" style="margin-top:14px"><div><h3 class="data-panel-title">📋 Log de Acesso</h3><p class="smalltext muted">Registos de sessões, navegação, ações, importações e alterações neste navegador, por loja. Nunca são guardadas palavras-passe nem conteúdos escritos nos formulários.</p></div><div class="mac-audit-actions"><button type="button" class="btn small" id="macAuditExport" title="Exportar CSV" aria-label="Exportar log CSV">▼</button><button type="button" class="btn small danger" id="macAuditDelete" title="Apagar log" aria-label="Apagar log de acesso">🗑️</button></div></div>
+   <div id="dataPanelAudit" hidden><div class="section-head" style="margin-top:14px"><div><div class="mac-settings-title-row"><button type="button" class="btn ghost mac-settings-back-arrow" data-data-back aria-label="Voltar a Gestão de Dados" title="Voltar a Gestão de Dados">←</button><h3 class="data-panel-title">📋 Log de Acesso</h3></div><p class="smalltext muted">Registos de sessões, navegação, ações, importações e alterações neste navegador, por loja. Nunca são guardadas palavras-passe nem conteúdos escritos nos formulários.</p></div><div class="mac-audit-actions"><button type="button" class="btn small" id="macAuditExport" title="Exportar CSV" aria-label="Exportar log CSV">▼</button><button type="button" class="btn small danger" id="macAuditDelete" title="Apagar log" aria-label="Apagar log de acesso">🗑️</button></div></div>
     <div class="filter-row" style="margin:10px 0 18px"><input type="search" id="macAuditSearch" placeholder="Filtrar por utilizador ou ação" aria-label="Filtrar o log"><span class="tag" id="macAuditCount">0 eventos</span></div>
     <div class="tablewrap" id="macAuditTable"></div>
     <div class="hint"></div>
    </div>
-   <div id="dataPanelDelete" hidden><button type="button" class="btn ghost" data-data-back>← Gestão de Dados</button><h3 class="data-panel-title">🗑️ Eliminar Dados</h3>
+   <div id="dataPanelDelete" hidden><div class="mac-settings-title-row"><button type="button" class="btn ghost mac-settings-back-arrow" data-data-back aria-label="Voltar a Gestão de Dados" title="Voltar a Gestão de Dados">←</button><h3 class="data-panel-title">🗑️ Eliminar Dados</h3></div>
     <p class="hint">As ações por categoria eliminam os registos da loja selecionada neste navegador. A opção «Apagar todos os dados» repõe a instalação inicial e elimina os dados locais de todas as lojas. Faz primeiro uma cópia de segurança.</p>
     <div class="delete-actions" aria-label="Ações de eliminação de dados">
       <button class="btn danger mac-delete-all" type="button" data-delete-scope="all">APAGAR TODOS OS DADOS</button>
@@ -2264,9 +2261,9 @@ body.mac-starting:not(.mac-cloud-transition) #macStartupLoading{position:fixed;i
   </div>
  </div>
  <div class="config-subview" id="configPanelVision" hidden>
-  <button type="button" class="btn ghost config-back" data-config-back>← Voltar às Definições</button>
+  
   <div class="surface card">
-   <div class="section-head"><div><h2 data-rc-config-brand>⚙️ Configurações do MAC Vision</h2></div></div>
+   <div class="section-head"><div><div class="mac-settings-title-row"><button type="button" class="btn ghost mac-settings-back-arrow" data-config-back aria-label="Voltar às Definições" title="Voltar às Definições">←</button><h2 data-rc-config-brand>⚙️ Configurações do MAC Vision</h2></div></div></div>
    <div class="mac-mobile-install-panel" id="macMobileInstallPanel">
     <div class="mac-mobile-install-label"><span class="mac-mobile-install-icon" aria-hidden="true">📲</span><div><h3>Instalar no telemóvel</h3><p class="smalltext muted" id="rcInstallBrandLine">Adiciona o MAC Vision ao ecrã principal do iPhone ou Android.</p></div></div>
     <button type="button" class="btn primary" id="macMobileInstallButton">📲 Instalar aplicação</button>
@@ -2277,8 +2274,8 @@ body.mac-starting:not(.mac-cloud-transition) #macStartupLoading{position:fixed;i
     <div id="macVisionPermissions" class="mac-permission-list"></div>
   </div>
  </div>
- <div class="config-subview" id="configPanelLanguage" hidden><button class="btn ghost config-back" type="button" data-config-back>← Voltar às Definições</button>
-  <div class="surface card"><div class="section-head"><div><h2>🌐 Língua e Região</h2><p class="muted smalltext">Escolhe o idioma da aplicação. A escolha fica guardada na tua conta neste navegador.</p></div></div>
+ <div class="config-subview" id="configPanelLanguage" hidden>
+  <div class="surface card"><div class="section-head"><div><div class="mac-settings-title-row"><button type="button" class="btn ghost mac-settings-back-arrow" data-config-back aria-label="Voltar às Definições" title="Voltar às Definições">←</button><h2>🌐 Língua e Região</h2></div><p class="muted smalltext">Escolhe o idioma da aplicação. A escolha fica guardada na tua conta neste navegador.</p></div></div>
    <div id="languageChoices" class="language-choices" role="group" aria-label="Escolher língua">
      <button type="button" class="language-choice" data-language-choice="pt">🇵🇹 Português</button>
      <button type="button" class="language-choice" data-language-choice="en">🇬🇧 English</button>
@@ -3265,8 +3262,7 @@ function showAccessSubmenu(tab='home'){
  $('accessUsersPanel').hidden=accessSubview!=='users';
  $('accessManagersPanel').hidden=accessSubview!=='managers';
  $('accessAdminsPanel').hidden=accessSubview!=='admins';
- const back=document.querySelector('#configPanelAccess > [data-config-back]');
- if(back)back.textContent=accessSubview==='home'?'← Voltar às Definições':'← Lojas e Utilizadores';
+
  if(['stores','users','managers','admins'].includes(accessSubview))renderAccess();
 }
 function openNewUserDialog(preferredRole='colaborador'){
@@ -14261,5 +14257,13 @@ function macUpdateDailyTargetButtons(){
  dlg.addEventListener('close',()=>{editing='';});
 })();
 </script>
+<style id="mac-settings-inline-back-20261129">
+#page-config .mac-settings-title-row{display:flex;align-items:center;justify-content:flex-start;gap:10px;min-width:0;margin:0}
+#page-config .mac-settings-title-row>h2,#page-config .mac-settings-title-row>h3{margin:0!important;min-width:0;line-height:1.3}
+#page-config .mac-settings-title-row>.mac-settings-back-arrow{display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 34px!important;width:34px!important;min-width:34px!important;max-width:34px!important;height:34px!important;min-height:34px!important;max-height:34px!important;margin:0!important;padding:0!important;border-radius:9px!important;font-size:20px!important;font-weight:700!important;line-height:1!important;letter-spacing:0!important}
+#page-config .mac-settings-title-row:has(>h3){margin:12px 0}
+#page-config #configPanelAccess{padding-top:0}
+@media(max-width:600px){#page-config .mac-settings-title-row{gap:7px}#page-config .mac-settings-title-row>.mac-settings-back-arrow{flex-basis:32px!important;width:32px!important;min-width:32px!important;max-width:32px!important;height:32px!important;min-height:32px!important;max-height:32px!important}}
+</style>
 </body>
 </html>
