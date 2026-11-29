@@ -5792,228 +5792,125 @@ window.macCloud.loadGate()
 })();
 </script>
 <script>
-/* MAC Vision — resumo gráfico da Visão Geral e partilha por WhatsApp. Sem bibliotecas externas. */
+/* MAC Vision — exporta a Visão Geral real, em PNG único, com dados do dia escolhido. */
 (function(){
  'use strict';
- const shareButton=document.getElementById('macShareOverview');
- const shareDialog=document.getElementById('macShareDialog');
- const closeButton=document.getElementById('macShareClose');
- const whatsappLink=document.getElementById('macShareOpenWhatsApp');
- if(!shareButton || !shareDialog)return;
- const text=(root,selector)=>root?.querySelector(selector)?.textContent?.trim()||'';
- const color=(name,fallback)=>getComputedStyle(document.documentElement).getPropertyValue(name).trim()||fallback;
- const rounded=(ctx,x,y,w,h,r,fill,stroke)=>{
-  ctx.beginPath();ctx.roundRect(x,y,w,h,r);
-  if(fill){ctx.fillStyle=fill;ctx.fill()}
-  if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.stroke()}
- };
- const clipText=(ctx,value,max)=>{
-  let t=String(value??'');
-  while(t.length>1&&ctx.measureText(t).width>max)t=t.slice(0,-2)+'…';
-  return t;
- };
- const print=(ctx,value,x,y,max,options={})=>{
-  ctx.font=options.font||'700 16px Arial';
-  ctx.textAlign=options.align||'left';
-  ctx.fillStyle=options.color||'#f0f6ff';
-  const str=clipText(ctx,value,max);
-  ctx.fillText(str,x,y);
-  ctx.textAlign='left';
- };
- function readCards(container){
-  return [...(container?.querySelectorAll('.metric')||[])].map(node=>{
-   const value=node.querySelector('.value');
-   return {
-    title:text(node,'.ico span:first-child'),icon:text(node,'.ico .symbol'),
-    value:value?.textContent?.trim()||'0',
-    color:value?getComputedStyle(value).color:'#ffffff',
-    details:[...node.querySelectorAll('.metric-sub span')].map(e=>e.textContent.trim()),
-    desc:text(node,'.detail')
-   };
-  });
+ const E=id=>document.getElementById(id);
+ const shareButton=E('macShareOverview'),shareDialog=E('macShareDialog'),closeButton=E('macShareClose'),whatsappLink=E('macShareOpenWhatsApp');
+ if(!shareButton||!shareDialog)return;
+ let renderer,pendingShare=null;
+ function loadRenderer(){
+  if(window.html2canvas)return Promise.resolve(window.html2canvas);
+  if(!renderer)renderer=new Promise((resolve,reject)=>{
+   const script=document.createElement('script');script.src=new URL('./public/mac-vision/html2canvas.min.js',location.href).href;
+   script.onload=()=>window.html2canvas?resolve(window.html2canvas):reject(Error('Não foi possível preparar a imagem.'));
+   script.onerror=()=>{script.remove();reject(Error('Não foi possível carregar o gerador de imagens.'));};
+   document.head.append(script);
+  }).catch(error=>{renderer=null;throw error;});
+  return renderer;
  }
- function renderImage(){
-   const rankRows=[...document.querySelectorAll('#ranking .rank-row')];
-   const salesRows=[...document.querySelectorAll('#breakdown .chart-row')];
-   const shifts=[...document.querySelectorAll('#todaySchedule .rank-row')];
-   const count=Math.min(100,Math.max(rankRows.length,salesRows.length,shifts.length));
-   const panelHeight=Math.max(290,92+count*44);
-   const areaPanel=document.getElementById('macAreaOverview');
-   const areaVisible=!!areaPanel&&!areaPanel.hidden&&!!areaPanel.textContent.trim();
-   const areaShops=areaVisible?[...areaPanel.querySelectorAll('.mac-area-shop-item')]:[];
-   const areaStaff=areaVisible?[...areaPanel.querySelectorAll('.mac-area-employee-line')]:[];
-   const staffCount=Math.min(14,areaStaff.length);
-   const areaHeight=areaVisible?115+Math.max(1,Math.ceil(areaShops.length/2))*84+(staffCount?42+staffCount*26:0):0;
-   const areaOffset=areaVisible?areaHeight+20:0;
-   const W=1500,H=1080+panelHeight+28+areaOffset,scale=1.12;
-   const canvas=document.createElement('canvas');canvas.width=Math.round(W*scale);canvas.height=Math.round(H*scale);
-  const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Este navegador não suporta a criação da imagem.');
-  ctx.scale(scale,scale);
-  const bg='#f7f9f1',cardBg='#ffffff';
-  const card2='#edf3d9',border='#cddbb3';
-  const fg='#26321e',muted='#596a4c';
-  const green='#637f08';
-  ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
-  print(ctx,window.macWalletHeader?.()||'CARTEIRA EMR - PDS',36,38,750,{font:'800 16px Arial',color:green});
-  print(ctx,'Visão Geral',36,98,740,{font:'800 48px Arial',color:fg});
-  print(ctx,'Acompanhamento de vendas, objetivos e produtividade em tempo real.',36,134,980,{font:'400 18px Arial',color:muted});
-  const storeChoice=document.getElementById('storeSelect')?.selectedOptions?.[0];
-  const store=storeChoice?.value==='__mac_todas_as_lojas__'?'Todas as Lojas':
-    storeChoice?.textContent?.trim()||(typeof currentStore==='function'?currentStore()?.name:'')||'Loja';
-  const date=document.getElementById('globalDateView')?.value||'';
-  rounded(ctx,1085,34,177,45,12,card2,border);
-  print(ctx,store,1173,63,154,{font:'700 18px Arial',color:fg,align:'center'});
-  print(ctx,'Loja: '+store,36,160,1300,{font:'700 15px Arial',color:muted});
-  rounded(ctx,1274,34,191,45,12,card2,border);
-  print(ctx,date,1369,63,162,{font:'700 18px Arial',color:fg,align:'center'});
-  rounded(ctx,27,171,1446,87,18,cardBg,border);
-  const period=document.getElementById('displayPeriodDate')?.textContent?.trim()||'Resultados do dia';
-  print(ctx,period,54,223,1120,{font:'700 20px Arial',color:fg});
-  const monthly=document.querySelector('#periodTabs .selected')?.textContent?.trim()||'Diário';
-  rounded(ctx,1292,188,160,48,13,card2,border);
-  print(ctx,monthly,1372,217,135,{font:'700 17px Arial',color:green,align:'center'});
-  if(areaVisible){
-   rounded(ctx,28,275,1445,areaHeight,18,cardBg,border);
-   print(ctx,text(areaPanel,'.section-head h2')||'Gestor de Área — Todas as lojas',50,311,1000,{font:'800 22px Arial',color:fg});
-   print(ctx,text(areaPanel,'.section-head .tag')||'',1450,311,330,{font:'800 18px Arial',color:green,align:'right'});
-   print(ctx,text(areaPanel,'.section-head p'),50,337,1250,{font:'400 14px Arial',color:muted});
-   areaShops.forEach((node,i)=>{
-    const col=i%2,row=Math.floor(i/2),xx=49+col*706,yy=353+row*84;
-    rounded(ctx,xx,yy,693,75,10,card2,border);
-    print(ctx,text(node,'strong'),xx+12,yy+23,650,{font:'700 16px Arial',color:fg});
-    print(ctx,text(node,'b'),xx+12,yy+46,640,{font:'800 17px Arial',color:green});
-    print(ctx,text(node,'p'),xx+12,yy+67,660,{font:'400 12px Arial',color:muted});
-   });
-   if(staffCount){
-    let yy=353+Math.max(1,Math.ceil(areaShops.length/2))*84;
-    print(ctx,'Colaboradores de todas as lojas ('+areaStaff.length+')',50,yy+20,900,{font:'800 16px Arial',color:fg});
-    areaStaff.slice(0,staffCount).forEach((node,i)=>{
-     print(ctx,text(node,'span'),50,yy+43+i*26,1150,{font:'400 13px Arial',color:fg});
-     print(ctx,text(node,'strong'),1449,yy+43+i*26,150,{font:'800 13px Arial',color:green,align:'right'});
-    });
-    if(areaStaff.length>staffCount)print(ctx,'+'+(areaStaff.length-staffCount)+' colaboradores adicionais',51,275+areaHeight-12,760,{font:'400 12px Arial',color:muted});
-   }
-  }
-  rounded(ctx,28,288+areaOffset,54,54,15,card2,border);
-  print(ctx,'✦',55,325+areaOffset,40,{font:'700 28px Arial',color:fg,align:'center'});
-  print(ctx,'Vendas',98,308+areaOffset,850,{font:'800 23px Arial',color:fg});
-  print(ctx,'Indicadores comerciais da loja e detalhe por produto',98,338+areaOffset,1000,{font:'400 16px Arial',color:muted});
-  rounded(ctx,1196,283+areaOffset,273,68,15,card2,border);
-  print(ctx,'Ponderação total',1216,322+areaOffset,166,{font:'800 14px Arial',color:fg});
-  print(ctx,document.getElementById('totalProductionPoints')?.textContent?.trim()||'0,00',1453,328+areaOffset,102,{font:'800 32px Arial',color:green,align:'right'});
-  function drawCards(list,y,h,limit){
-   const gap=12,x0=27,right=1473,n=list.length||1;
-   const cardW=(right-x0-gap*(n-1))/n;
-   list.forEach((item,i)=>{
-    const x=x0+i*(cardW+gap),inner=x+14,usable=cardW-28;
-    rounded(ctx,x,y,cardW,h,19,cardBg,border);
-    print(ctx,item.title,inner,y+33,usable-33,{font:'800 17px Arial',color:fg});
-    rounded(ctx,x+cardW-52,y+14,37,37,11,card2,null);
-    print(ctx,item.icon,x+cardW-33,y+40,32,{font:'20px Arial',align:'center',color:fg});
-    print(ctx,item.value,inner,y+(limit?110:108),usable,{font:'800 38px Arial',color:green});
-    if(limit){
-     item.details.slice(0,4).forEach((d,j)=>{
-      const yy=y+135+j*40;
-      rounded(ctx,inner,yy,usable,34,8,card2,border);
-      print(ctx,d,x+cardW/2,yy+22,usable-12,{font:'500 14px Arial',color:fg,align:'center'});
-     });
-    }else if(item.desc){
-     print(ctx,item.desc,inner,y+145,usable,{font:'400 14px Arial',color:muted});
-    }
-   });
-  }
-  drawCards(readCards(document.getElementById('metrics')),367+areaOffset,317,true);
-  rounded(ctx,28,716+areaOffset,54,54,15,card2,border);
-  print(ctx,'🎫',55,752+areaOffset,46,{font:'24px Arial',align:'center',color:fg});
-  print(ctx,'Tráfego',98,737+areaOffset,950,{font:'800 23px Arial',color:fg});
-  print(ctx,'MOVIIK · entrados, atendidos e qualidade de atendimento',98,766+areaOffset,1080,{font:'400 16px Arial',color:muted});
-   drawCards(readCards(document.getElementById('trafficMetrics')),804+areaOffset,197,false);
-   // A exportação inclui todas as secções até à Escala Mensal da Visão Geral.
-   const y=1034+areaOffset,gap=13,panelW=(1446-2*gap)/3,x0=27;
-   const panels=[
-    {title:'🏆 Ranking de Vendas',rows:rankRows},
-    {title:'📈 Distribuição de Vendas',rows:salesRows},
-    {title:'📆 Escala Mensal',rows:shifts}
-   ];
-   panels.forEach((panel,p)=>{
-    const x=x0+p*(panelW+gap);
-    rounded(ctx,x,y,panelW,panelHeight,18,cardBg,border);
-    print(ctx,panel.title,x+19,y+40,panelW-36,{font:'800 19px Arial',color:fg});
-    const list=panel.rows.slice(0,100);
-    list.forEach((node,i)=>{
-     const yy=y+81+i*44;
-     if(p===0){
-      const label=text(node,'.person-line')||text(node,'.rank-title');
-      const points=text(node,'.standout');
-      print(ctx,(i+1)+'. '+label,x+16,yy,panelW-135,{font:'700 14px Arial',color:fg});
-      print(ctx,points,x+panelW-13,yy,116,{font:'700 14px Arial',color:green,align:'right'});
-      const width=parseFloat(node.querySelector('.bar')?.style.width)||0;
-      rounded(ctx,x+17,yy+8,(panelW-34),7,4,card2,null);
-      if(width>0)rounded(ctx,x+17,yy+8,Math.max(3,(panelW-34)*Math.min(100,width)/100),7,4,green,null);
-     }else if(p===1){
-      print(ctx,text(node,'.label'),x+17,yy,panelW-135,{font:'700 14px Arial',color:fg});
-      print(ctx,text(node,'.n'),x+panelW-15,yy,100,{font:'700 14px Arial',color:green,align:'right'});
-      rounded(ctx,x+17,yy+8,panelW-34,7,4,card2,null);
-      const width=parseFloat(node.querySelector('.bar')?.style.width)||0;
-      if(width>0)rounded(ctx,x+17,yy+8,Math.max(3,(panelW-34)*Math.min(100,width)/100),7,4,green,null);
-     }else{
-      const label=text(node,'div:first-child');
-      const code=text(node,'.tag');
-      const time=text(node,'.smalltext');
-      print(ctx,label,x+17,yy,panelW-115,{font:'700 14px Arial',color:fg});
-      print(ctx,code,x+panelW-16,yy,90,{font:'700 14px Arial',color:green,align:'right'});
-      if(time)print(ctx,time,x+17,yy+18,panelW-34,{font:'400 12px Arial',color:muted});
-     }
-    });
-    if(!list.length)print(ctx,'Sem dados no período selecionado',x+18,y+100,panelW-35,{font:'400 14px Arial',color:muted});
-    if(panel.rows.length>100)print(ctx,'+'+(panel.rows.length-100)+' registos adicionais',x+18,y+panelHeight-16,panelW-35,{font:'400 12px Arial',color:muted});
-   });
-   return canvas;
- }
-  async function blobFromCanvas(canvas){
-    // PNG usa compressão sem perda (DEFLATE): sem artefactos de JPEG.
-    const result=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
-    if(!result || result.type!=='image/png')throw new Error('Não foi possível gerar o PNG sem perda de qualidade.');
-    return result;
-  }
+ const canShare=file=>typeof navigator.share==='function'&&typeof navigator.canShare==='function'&&navigator.canShare({files:[file]});
+ const directShare=document.createElement('button');directShare.type='button';directShare.className='btn primary';directShare.textContent='Partilhar imagem';directShare.hidden=true;
+ whatsappLink?.before(directShare);
+ directShare.addEventListener('click',async()=>{
+  const item=pendingShare;if(!item)return;
+  try{await navigator.share(item);shareDialog.close();}
+  catch(error){if(error?.name!=='AbortError')toast('Não foi possível partilhar diretamente. Anexa o PNG no WhatsApp.',true);}
+ });
  function downloadFile(blob,filename){
-  const url=URL.createObjectURL(blob);
-  const link=document.createElement('a');link.href=url;link.download=filename;
-  document.body.appendChild(link);link.click();link.remove();
-  setTimeout(()=>URL.revokeObjectURL(url),60000);
+  const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=filename;
+  document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+ }
+ async function renderImage(){
+  if(!session||page!=='dashboard')throw Error('Abre a Visão Geral para enviar os resultados.');
+  const owner=session,shopId=currentShopId,date=state.selectedDate,scope=E('storeSelect')?.value;
+  const check=()=>{if(session!==owner||page!=='dashboard'||currentShopId!==shopId||state.selectedDate!==date||period!=='day'||E('storeSelect')?.value!==scope)throw Error('A seleção mudou. Tenta novamente.');};
+  // O fecho é sempre diário, inclusive quando a consulta estava em modo mensal.
+  if(period!=='day'){period='day';render();}
+  check();
+  // Refresh only when the working document has no pending changes.
+  if(typeof macRefreshLocalState==='function')await macRefreshLocalState();
+  check();
+  if(scope==='__mac_todas_as_lojas__'){
+   if(typeof window.macRefreshOverviewForExport!=='function')throw Error('Não foi possível atualizar todas as lojas.');
+   await window.macRefreshOverviewForExport();check();
+  }
+  renderMetrics();renderDashboard();check();
+  const shop=E('storeSelect')?.selectedOptions?.[0]?.textContent?.trim()||currentStore()?.name||'Loja';
+  const main=E('mainApp')?.querySelector('main');
+  if(!main||!E('page-dashboard'))throw Error('Visão Geral indisponível.');
+  const capture=await loadRenderer();check();
+  if(document.fonts?.ready)await document.fonts.ready;
+  await Promise.all([...E('page-dashboard').querySelectorAll('img')].map(img=>img.complete?null:new Promise(resolve=>{img.addEventListener('load',resolve,{once:true});img.addEventListener('error',resolve,{once:true});setTimeout(resolve,3000);})));
+  check();
+  const canvas=await capture(main,{
+   scale:2,width:1500,windowWidth:1500,windowHeight:1800,scrollX:0,scrollY:0,useCORS:true,allowTaint:false,imageTimeout:12000,logging:false,
+   backgroundColor:getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()||'#e0e0e0',
+   onclone:doc=>{
+    const root=doc.getElementById('mainApp'),dash=doc.getElementById('page-dashboard'),content=root?.querySelector('main');
+    if(!root||!dash||!content)throw Error('Visão Geral indisponível.');
+    // Include exactly the real dashboard sections up to the three bottom cards.
+    const bottom=dash.querySelector('.dash-three');
+    if(!bottom)throw Error('Resumo de vendas e escala indisponível.');
+    for(let node=bottom.nextElementSibling;node;){const next=node.nextElementSibling;node.remove();node=next;}
+    doc.getElementById('macAreaOverview')?.remove();
+    const style=doc.createElement('style');style.textContent=`
+     html,body{width:1500px!important;min-width:1500px!important;height:auto!important;overflow:visible!important;margin:0!important}
+     #mainApp{display:block!important;width:1500px!important;min-width:0!important;height:auto!important;min-height:0!important;overflow:visible!important;background:var(--bg)!important}
+     #mainApp>.sidebar{display:none!important}
+     #mainApp main.main{display:block!important;box-sizing:border-box!important;width:1500px!important;max-width:none!important;min-width:0!important;height:auto!important;min-height:0!important;margin:0!important;padding:20px!important;overflow:visible!important;transform:none!important}
+     #mainApp main>.page{display:none!important}
+     #mainApp main>#page-dashboard{display:block!important;height:auto!important;overflow:visible!important}
+     #mainApp,#mainApp main,#mainApp main *{content-visibility:visible!important;contain:none!important;contain-intrinsic-size:none!important;animation:none!important;transition:none!important}
+     #mainApp .topbar{display:flex!important;position:static!important;flex-wrap:nowrap!important;align-items:flex-start!important;justify-content:space-between!important;gap:16px!important;margin-bottom:24px!important}
+     #mainApp .topbar>div:first-child{flex:1 1 auto!important;min-width:0!important;width:auto!important}
+     #mainApp .topbar>.top-controls{display:flex!important;flex:0 0 auto!important;flex-wrap:nowrap!important;width:auto!important;max-width:none!important;align-items:center!important;gap:10px!important}
+     #mainApp .top-controls #storeSelect{width:275px!important;max-width:275px!important}
+     #mainApp .date-share-group{display:flex!important;flex-wrap:nowrap!important;align-items:center!important;width:auto!important}
+     #mainApp .date-pt-wrap{width:185px!important;flex:0 0 auto!important}
+     #mainApp #globalDateView{width:100%!important;text-align:center!important}
+     #mainApp #globalDate,#mainApp #openCalendar,#mainApp #macShareIOS,#mainApp #macShareSchedule{display:none!important}
+     #mainApp #metrics{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:12px!important;align-items:stretch!important}
+     #mainApp #trafficMetrics{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:12px!important;align-items:stretch!important}
+     #mainApp #trafficMetrics>.metric{grid-column:span 2!important;min-width:0!important}
+     #mainApp #trafficMetrics>.metric:nth-child(-n+2){grid-column:span 3!important}
+     #mainApp #metrics>*,#mainApp .dash-three>*{min-width:0!important;height:auto!important}
+     #mainApp .dash-three{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:16px!important;align-items:stretch!important;margin-bottom:0!important}
+     #mainApp .production-heading{display:flex!important;flex-wrap:nowrap!important;align-items:center!important}
+     #mainApp #page-dashboard .metric *{overflow-wrap:anywhere!important}
+     #mainApp .tablewrap{overflow:visible!important;max-height:none!important;height:auto!important}
+     #mainApp [title]:hover::after{display:none!important}
+    `;doc.head.append(style);
+    doc.documentElement.style.zoom='1';doc.body.style.zoom='1';
+    root.querySelectorAll('[style*="zoom"]').forEach(node=>{node.style.zoom='1';});
+    const button=doc.getElementById('macShareOverview');if(button){button.textContent='▲';button.disabled=false;}
+    content.querySelectorAll('img').forEach(image=>{image.loading='eager';});
+   }
+  });
+  check();return {canvas,date,shop};
  }
  shareButton.addEventListener('click',async()=>{
   if(shareButton.disabled)return;
-  shareButton.disabled=true;
-  const oldText=shareButton.textContent;shareButton.textContent='…';
+  shareButton.disabled=true;const originalText=shareButton.textContent;shareButton.textContent='…';
   try{
-   const canvas=renderImage();
-   const blob=await blobFromCanvas(canvas);
-   const date=typeof state!=='undefined'&&state?.selectedDate?state.selectedDate:new Date().toISOString().slice(0,10);
-   const shopChoice=document.getElementById('storeSelect')?.selectedOptions?.[0];
-   const shopName=shopChoice?.value==='__mac_todas_as_lojas__'?'Todas as Lojas':
-     shopChoice?.textContent?.trim()||(typeof currentStore==='function'?currentStore()?.name:'')||'Loja';
-   const shareDate=date.split('-').reverse().join('/');
-   const description='Fecho "'+shopName+'" '+shareDate;
-   const filename='Fecho_'+shopName.replace(/[^a-zA-Z0-9À-ÿ_-]+/g,'_')+'_'+date+'.png';
-   const file=new File([blob],filename,{type:'image/png'});
-   const title='Fecho '+shopName;
-   if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
-    try{await navigator.share({files:[file],title,text:description});return}
-    catch(err){if(err?.name==='AbortError')return;/* Fall back below. */}
-   }
+   const {canvas,date,shop}=await renderImage();
+   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+   if(!blob||blob.type!=='image/png')throw Error('Não foi possível gerar a imagem PNG.');
+   const description='Fecho '+shop+' '+date.split('-').reverse().join('/');
+   const filename='Fecho_'+shop.replace(/[^a-zA-Z0-9À-ÿ_-]+/g,'_')+'_'+date+'.png';
+   const file=new File([blob],filename,{type:'image/png'}),item={files:[file],title:'Fecho '+shop,text:description};
+   if(canShare(file)){try{await navigator.share(item);return;}catch(error){if(error?.name==='AbortError')return;}}
    downloadFile(blob,filename);
+   pendingShare=item;directShare.hidden=!canShare(file);
    whatsappLink.href='https://api.whatsapp.com/send?text='+encodeURIComponent(description);
    if(typeof shareDialog.showModal==='function')shareDialog.showModal();
-   else alert('Imagem PNG sem perda descarregada. Para enviar, abre o WhatsApp e anexa o ficheiro. Texto: '+description);
-  }catch(err){console.error('Falha ao criar imagem da Visão Geral',err);
-   if(typeof toast==='function')toast('Não foi possível gerar a imagem: '+err.message,true);
-   else alert('Não foi possível gerar a imagem: '+err.message);
-  }finally{shareButton.disabled=false;shareButton.textContent=oldText}
+   else alert('Imagem PNG guardada. Abre o WhatsApp e anexa o ficheiro. '+description);
+  }catch(error){console.error('Exportação da Visão Geral:',error);toast('Não foi possível gerar a imagem: '+error.message,true);}
+  finally{shareButton.disabled=false;shareButton.textContent=originalText;}
  });
  closeButton?.addEventListener('click',()=>shareDialog.close());
- shareDialog.addEventListener('click',e=>{if(e.target===shareDialog)shareDialog.close()});
-
+ shareDialog.addEventListener('click',event=>{if(event.target===shareDialog)shareDialog.close();});
+ shareDialog.addEventListener('close',()=>{pendingShare=null;directShare.hidden=true;});
 })();
 </script>
 
@@ -6302,6 +6199,7 @@ window.macCloud.loadGate()
    return result;
  };
 
+ window.macRefreshOverviewForExport=refreshAll;
  // The global period and date controls already call renderMetrics/renderDashboard;
  // both functions now read the combined snapshots while in All Stores mode.
  // Explicitly refresh the area breakdown after a date/period change too.
