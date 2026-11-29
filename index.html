@@ -1983,10 +1983,10 @@ body.mac-starting:not(.mac-cloud-transition) #macStartupLoading{position:fixed;i
 
 </section>
 <section id="page-ios" class="page">
- <div class="surface card ios-head"><div class="section-head"><div><h2>▤ Quadro IOS</h2><p class="smalltext muted" id="iosScopeLabel">Resultados gerados a partir das vendas registadas.</p></div><div class="mac-ios-head-actions"></div></div>
+ <div class="surface card ios-head"><div class="section-head"><div><h2>▤ Quadro IOS</h2><p class="smalltext muted" id="iosScopeLabel">Resultados gerados a partir das vendas registadas.</p></div><div class="mac-ios-head-actions"><button type="button" class="btn small" id="macIosStoreTargetsBtn" title="Editar objetivos da loja" aria-label="Editar objetivos da loja" hidden>🏪</button></div></div>
  <div class="ios-kpis" id="iosKpis"></div></div>
  <div class="surface card" style="margin-top:16px"><div class="section-head"><div><h2>Vendas por colaborador</h2></div><span class="tag">Vendas registadas</span></div><div class="tablewrap" id="iosTable"></div></div>
- <div class="surface card" style="margin-top:16px"><div class="section-head"><h2>Detalhe de produtos e ações</h2></div><div class="ios-product-grid" id="iosProducts"></div></div>
+ <div id="iosProducts" hidden aria-hidden="true" style="display:none!important"></div>
  <div class="surface card mac-ios-schedule" id="iosCollaboratorSchedule" hidden style="margin-top:16px"><div class="section-head"><div><h2>📆 Escala Mensal</h2><p class="smalltext muted">Controlo de horas diárias</p></div><button type="button" class="btn small" data-go="schedule">Abrir escala completa</button></div><div class="tablewrap mac-ios-schedule-wrap" id="iosCollaboratorCalendar"></div></div>
 </section>
 <section id="page-sales" class="page">
@@ -2001,7 +2001,7 @@ body.mac-starting:not(.mac-cloud-transition) #macStartupLoading{position:fixed;i
 </section>
 <section id="page-imports" class="page">
  <div class="grid2 equal">
-  <div class="surface card"><div class="section-head"><h2>▦ Importar Senhas</h2><span class="tag">MOVIIK</span></div><p class="smalltext muted">Importa senhas MOVIIK em Excel ou CSV para a loja atual.</p><div class="upload-box" style="max-width:none"><div class="upload-icon">📥</div><h3>Importar senhas MOVIIK</h3><p class="smalltext muted mac-moviik-distribution-note">O ficheiro MOVIIK é distribuído automaticamente pelas lojas reconhecidas na coluna D, desde que estejam associadas nas definições de Lojas. Registos sem loja reconhecida não são atribuídos.</p><label for="fileTickets" class="btn primary">Selecionar senhas MOVIIK</label><input id="fileTickets" type="file" multiple accept=".xlsx,.xlsb,.xls,.csv"></div></div>
+  <div class="surface card"><div class="section-head"><h2>▦ Importar Senhas</h2><span class="tag" id="macImportMoviikTag">MOVIIK</span></div><p class="smalltext muted">Importa senhas MOVIIK em Excel ou CSV para a loja atual.</p><div class="upload-box" style="max-width:none"><div class="upload-icon">📥</div><h3>Importar senhas MOVIIK</h3><p class="smalltext muted mac-moviik-distribution-note">O ficheiro MOVIIK é distribuído automaticamente pelas lojas reconhecidas na coluna D, desde que estejam associadas nas definições de Lojas. Registos sem loja reconhecida não são atribuídos.</p><label for="fileTickets" class="btn primary">Selecionar senhas MOVIIK</label><input id="fileTickets" type="file" multiple accept=".xlsx,.xlsb,.xls,.csv"></div></div>
   <div class="surface card"><div class="section-head"><h2>📤 Histórico de Importações</h2><span class="tag" id="importCount">0</span></div><div id="importLog"></div></div>
  </div>
  <div id="macMoviikPendingImportsPanel" class="surface card" style="margin:16px 0" hidden aria-live="polite"></div>
@@ -2178,7 +2178,7 @@ body.mac-starting:not(.mac-cloud-transition) #macStartupLoading{position:fixed;i
    <input id="editStoreId" type="hidden">
    <div class="field"><label for="editStoreName">Nome da loja</label><input id="editStoreName" maxlength="90" minlength="2" required></div>
    <div class="field"><label for="editStoreMoviik">Loja no ficheiro MOVIIK</label><select id="editStoreMoviik"><option value="">Sem associação MOVIIK</option></select><small class="muted" id="editStoreMoviikHelp">Seleciona o nome reconhecido no ficheiro MOVIIK importado.</small></div><div class="field"><label for="editStoreMoviikUrl">Link da página MOVIIK</label><input type="url" id="editStoreMoviikUrl" maxlength="2048" inputmode="url" autocomplete="url" placeholder="https://…" pattern="https://.*" title="Introduz um endereço seguro iniciado por https://"><small class="muted">Link externo aberto pelo botão 🌐 na lista de lojas. Não é necessário para importar os ficheiros MOVIIK.</small></div>
-   <div class="mac-create-user-actions"><button id="cancelEditStore" class="btn" type="button">Cancelar</button><button class="btn primary" type="submit">Guardar nome</button></div>
+   <div class="field"><label>Objetivos da loja · Quadro IOS</label><button type="button" class="btn" id="editStoreDailyTargetsBtn" aria-haspopup="dialog">🏪 Editar Objetivos</button></div><div class="mac-create-user-actions"><button id="cancelEditStore" class="btn" type="button">Cancelar</button><button class="btn primary" type="submit">Guardar nome</button></div>
   </form>
  </dialog>
  <dialog id="newUserDialog" class="mac-edit-dialog mac-create-user-dialog" aria-labelledby="newUserDialogTitle">
@@ -2670,7 +2670,7 @@ async function macRefreshLocalState(){
  macRefreshPromise=(async()=>{
   const saved=await readKey('store:'+shopId);
   if(!saved||!session||currentShopId!==shopId||saveTimer!==null||macStateDirty)return;
-  const fields=['sales','tickets','schedules','employees','imports','weights'];
+  const fields=['sales','tickets','schedules','employees','imports','weights','storeDailyTargets','macScheduleRowsByMonth','macScheduleAliasesByMonth'];
   if(saved.__macWriteRevision&&saved.__macWriteRevision===state.__macWriteRevision)return;
   const hasVersions=Boolean(saved.__macWriteRevision&&state.__macWriteRevision);
   if((hasVersions&&saved.__macWriteRevision!==state.__macWriteRevision)||(!hasVersions&&fields.some(field=>JSON.stringify(saved[field]||[])!==JSON.stringify(state[field]||[])))){
@@ -4267,7 +4267,7 @@ async function updateLocalHealth(){
   if(saveTimer===null&&!macStateDirty&&!['sales','config'].includes(page)){
    const saved=await readKey('store:'+shopId);
    if(saved&&currentShopId===shopId&&session){
-    const keys=['sales','tickets','schedules','employees','imports'];
+    const keys=['sales','tickets','schedules','employees','imports','storeDailyTargets','macScheduleRowsByMonth','macScheduleAliasesByMonth'];
     if(keys.some(k=>JSON.stringify(saved[k]||[])!==JSON.stringify(state[k]||[]))){
      const selectedDate=state.selectedDate;
      state=shape(saved);state.selectedDate=isCollaborator()?localTodayIso():selectedDate;
@@ -4790,7 +4790,8 @@ async function start(){
      if(gap>90){raw+=gap;cnt++;maxGap=Math.max(maxGap,gap)}}
     lastEnd=t.ended===null?null:Math.max(lastEnd||0,t.ended);
    }
-   const row=result[entry.name]??={total:0,average:0,count:0,maxGap:0,rawTotal:0,breakDeduction:0};
+   const row=result[entry.name]??={total:0,average:0,count:0,maxGap:0,rawTotal:0,breakDeduction:0,days:0};
+   row.days++;
    const deduction=Math.min(raw,5400);row.total+=Math.max(0,raw-deduction);row.breakDeduction+=deduction;
    row.rawTotal+=raw;row.count+=cnt;row.maxGap=Math.max(row.maxGap,maxGap);
   }
@@ -6539,7 +6540,7 @@ window.macCloud.loadGate()
    let color=zero?'mac-ios-zero':plain?'mac-ios-neutral':'mac-ios-positive';
    let hint=label.replace('|',' ') + ': '+format(key,n);
    if(targets!==null){
-    if(hasTarget){hint+=' · Objetivo diário: '+format(key,target);color=n==null?'mac-ios-neutral':n+1e-9>=target?'mac-ios-goal-met':'mac-ios-goal-missed';}
+    if(hasTarget){hint+=' · Objetivo diário: '+format(key,target);color=n==null?'mac-ios-neutral':macIosTargetMet(key,n,target)?'mac-ios-goal-met':'mac-ios-goal-missed';}
     else color='mac-ios-neutral';
    }
    return `<div class="mac-ios-value ${color}" data-ios-key="${h(key)}" title="${h(hint)}">${h(format(key,n))}</div>`;
@@ -6547,7 +6548,7 @@ window.macCloud.loadGate()
   const headers=defs.map(([label,key])=>{const [emoji,name]=label.split('|');return `<div class="mac-ios-heading" data-ios-key="${h(key)}" title="${h(name)}"><span class="mac-ios-heading-icon">${h(emoji)}</span><span class="mac-ios-heading-label">${h(name)}</span></div>`}).join('');
   const header=`<div class="mac-ios-row mac-ios-table-header"><div class="mac-ios-heading mac-ios-label"></div>${headers}</div>`;
   const shopLabel=currentStore()?.name||state.store||'Loja';
-  $id('iosKpis').innerHTML=`<div class="mac-ios-scroll mac-ios-table" id="macIosTopGrid">${header}<div class="mac-ios-row mac-ios-total-row"><div class="mac-ios-label mac-ios-shopname" title="${h(shopLabel)}">${h(shopLabel)}</div>${cells(summary)}</div></div>`;
+  $id('iosKpis').innerHTML=`<div class="mac-ios-scroll mac-ios-table" id="macIosTopGrid">${header}<div class="mac-ios-row mac-ios-total-row"><div class="mac-ios-label mac-ios-shopname" title="${h(shopLabel)}">${h(shopLabel)}</div>${cells(summary,(isCollaborator()||period==='day')?(state.storeDailyTargets||null):null)}</div></div>`;
   $id('iosKpis').style.display='block';
   // O Quadro IOS lista APENAS pessoas com um turno de trabalho no dia escolhido.
   // Não confundir 'tem vendas' com 'está escalado': turnos sem vendas também aparecem.
@@ -10555,7 +10556,7 @@ const importLog=$('importLog');if(importLog){
   return function(...args){
    if(!session)return base.apply(this,args);
    const signature=[currentShopId,page,period,state?.selectedDate,$('scheduleMonth')?.value,
-      state?.store,state?.schedules?.length,state?.sales?.length,state?.tickets?.length,dataVersion].join('|');
+      state?.store,state?.schedules?.length,state?.sales?.length,state?.tickets?.length,JSON.stringify(state?.storeDailyTargets||{}),JSON.stringify(state?.macScheduleRowsByMonth||{}),JSON.stringify(state?.macScheduleAliasesByMonth||{}),dataVersion].join('|');
    const now=performance.now();
    if(signature===lastKey&&now-lastAt<110)return;
    lastKey=signature;lastAt=now;
@@ -12026,7 +12027,7 @@ html[data-theme="uni"].mac-dark #accessStoresPanel #macOpenNewStorePopup{color:#
  const historyFilter=document.createElement('select');historyFilter.id='macHistoryStoreFilter';historyFilter.setAttribute('aria-label','Filtrar histórico por loja');
  E('historyEmployee')?.parentElement?.insertBefore(historyFilter,E('historyEmployee'));
  const importFilter=document.createElement('select');importFilter.id='macImportsStoreFilter';importFilter.setAttribute('aria-label','Filtrar importações por loja');
- E('page-imports')?.querySelector('.section-head')?.append(importFilter);
+ E('importCount')?.closest('.section-head')?.insertBefore(importFilter,E('importCount'));
  function updateShopFilter(el){
    if(!el)return;
    const stores=allowed(),old=el.value;
@@ -12720,12 +12721,12 @@ body.mac-import-multishop #macImportsStoreFilter[hidden]{display:none!important}
   }
   const sorted=[...by.values()].sort((a,b)=>b.attended-a.attended||a.name.localeCompare(b.name,'pt-PT'));
   const html=sorted.length?`<table class="tbl"><thead><tr><th>Colaborador</th><th>Atendidas</th><th>Canceladas</th><th>Total</th><th>Ócio médio/dia</th></tr></thead><tbody>${sorted.map(r=>{
-   const days=workDays.get(norm(r.name))?.size||0,seconds=Math.max(0,Number(s.gaps[r.name]?.total||0));
-   const idle=days?seconds/days:null;const idleText=days?secTime(idle):'—';
+   const measured=s.gaps[r.name],days=Number(measured?.days||0),seconds=Math.max(0,Number(measured?.total||0));
+   const idle=days?seconds/days:null;const idleText=days?String(Math.floor(Math.round(idle)/3600)).padStart(2,'0')+':'+String(Math.floor(Math.round(idle)%3600/60)).padStart(2,'0')+':'+String(Math.round(idle)%60).padStart(2,'0'):'—';
    const attendedColor=r.attended>25?'traffic-good':'traffic-bad';
    const cancelColor=r.cancelled===0?'traffic-good':'traffic-bad';
    const idleColor=idle===null?'traffic-none':idle>300?'traffic-bad':'traffic-good';
-   return `<tr><td class="emph">${h(r.name)}</td><td class="${attendedColor}">${r.attended}</td><td class="${cancelColor}">${r.cancelled}</td><td>${r.total}</td><td class="${idleColor}" title="${days?days+' dia(s) trabalhado(s) na escala':'Sem dias de trabalho na escala'}">${idleText}</td></tr>`;
+   return `<tr><td class="emph">${h(r.name)}</td><td class="${attendedColor}">${r.attended}</td><td class="${cancelColor}">${r.cancelled}</td><td>${r.total}</td><td class="${idleColor}" title="${days?days+' dia(s) com atividade MOVIIK válida; desconto de pausas por dia':'Sem dados válidos de atividade'}">${idleText}</td></tr>`;
   }).join('')}</tbody></table>`:'<div class="empty">Ainda não existem senhas neste período.</div>';
   if($('ticketsByEmployee'))$('ticketsByEmployee').innerHTML=html;
   // TME e TMA são valores em segundos, nunca porcentagens nem somas de médias.
@@ -13691,10 +13692,10 @@ html[data-theme="uni"].mac-dark #accessStoresPanel #macOpenNewStorePopup {
    '<div class="rc-quality-box"><span>Atendidas</span><strong class="green">'+done+'</strong></div>'+
    '<div class="rc-quality-box"><span>Canceladas</span><strong class="orange">'+miss+'</strong></div></div>'+
    '<div class="rc-quality-info"><span>Taxa de atendimento</span><strong>'+pct(rate)+'</strong></div>'+
-   '<div class="rc-quality-info"><span>TD · Canceladas / Atendidas</span><strong>'+pct(td)+'</strong></div>'+
+   '<div class="rc-quality-info"><span>TD · Canceladas / Atendidas</span><strong class="'+(td===null?'traffic-none':td<=12?'traffic-good':'traffic-bad')+'" title="Objetivo: até 12%">'+pct(td)+'</strong></div>'+
    '<div class="rc-quality-info"><span>Hora de maior emissão</span><strong>'+(peak?peak[0]+':00 · '+peak[1]+' senhas':'—')+'</strong></div>'+
-   '<div class="rc-quality-info"><span>TME · Tempo médio de espera</span><strong>'+(timeText(tme))+'</strong></div>'+
-   '<div class="rc-quality-info"><span>TMA · Tempo médio de atendimento</span><strong>'+(timeText(tma))+'</strong></div>'+
+   '<div class="rc-quality-info"><span>TME · Tempo médio de espera</span><strong class="'+(tme===null?'traffic-none':tme<=300?'traffic-good':'traffic-bad')+'" title="Objetivo: até 5 minutos">'+timeText(tme)+'</strong></div>'+
+   '<div class="rc-quality-info"><span>TMA · Tempo médio de atendimento</span><strong class="'+(tma===null?'traffic-none':tma>=600&&tma<=900?'traffic-good':'traffic-bad')+'" title="Objetivo: entre 10 e 15 minutos">'+timeText(tma)+'</strong></div>'+
    '<p class="rc-quality-note">Cálculo efetuado somente com as senhas do período e lojas escolhidos. TME/TMA usam apenas senhas atendidas com tempos válidos; sem dados, apresenta —.</p>';
   // Os cinco cartões refletem a mesma amostra e média que a caixa de qualidade.
   const metrics=E('ticketMetrics');if(metrics){
@@ -13892,7 +13893,7 @@ html[data-theme="uni"].mac-dark #accessStoresPanel #macOpenNewStorePopup {
   E('recentSales').innerHTML=sales.length?sales.map(s=>'<div class="sale-latest-row"><div style="flex:1;min-width:0"><strong class="mac-name-avatar">'+avatarFor(s.employee,s.employeePhoto,'small')+'<span>'+h(s.employee)+'</span></strong><div class="smalltext">'+h(s.shopName)+' · '+h(s.label)+' · '+h(nf(s.qty,0))+'</div><div class="smalltext muted">'+h(saleCreationTime(s)||'')+'</div></div><strong>'+h(nf(s.points))+'</strong></div>').join(''):'<div class="empty">Sem vendas nas lojas autorizadas nesta data.</div>';
  }
  function allIOS(rows){
-  const original=state,combined={...original,store:'Todas as lojas',sales:[],tickets:[],employees:[],schedules:[]};
+  const original=state,combined={...original,store:'Todas as lojas',sales:[],tickets:[],employees:[],schedules:[],storeDailyTargets:macIosCombinedTargets(rows.map(x=>x.data.storeDailyTargets||{}))};
   for(const {shop,data} of rows){
    const canonical=name=>{const person=(data.employees||[]).find(e=>norm(e.name)===norm(name)||(e.alias&&norm(e.alias)===norm(name)));return (person?.name||name||'Sem atribuição')+' · '+shop.name;};
    combined.sales.push(...(data.sales||[]).map(s=>({...s,employee:canonical(s.employee)})));
@@ -14362,11 +14363,22 @@ html.mac-dark body #mainApp #page-ios .mac-ios-row .mac-ios-goal-missed{backgrou
  <p class="smalltext muted" id="macDailyTargetsName"></p>
  <div class="mac-target-header"><span>Indicador</span><span>Objetivo diário</span></div>
  <div id="macDailyTargetsRows"></div>
- <p class="smalltext muted">Deixa em branco os indicadores sem objetivo. Grava depois a ficha do colaborador para aplicar as alterações.</p>
+ <p class="smalltext muted" id="macDailyTargetsHelp">Deixa em branco os indicadores sem objetivo. Grava depois a ficha do colaborador para aplicar as alterações.</p>
  <div class="mac-target-actions"><button type="submit" class="btn primary">Gravar</button><button type="button" class="btn" id="macDailyTargetsCancel">Cancelar</button></div>
  </form>
 </dialog>
 <script id="mac-daily-ios-target-code">
+function macIosTargetMet(key,value,target){return key==='td'||key==='tma'?value<=target+1e-9:value+1e-9>=target;}
+function macIosCombinedTargets(list){
+ if(!list.length)return null;
+ const result={};
+ for(const key of ['points','fixed','mobile','marks','business','nc','alarms','energyTv','attended','te','td','tma']){
+  const values=list.map(item=>item[key]);if(!values.every(v=>typeof v==='number'&&Number.isFinite(v)))continue;
+  if(['te','td','tma'].includes(key)){if(values.every(v=>v===values[0]))result[key]=values[0];}
+  else result[key]=values.reduce((a,b)=>a+b,0);
+ }
+ return Object.keys(result).length?result:null;
+}
 var macNewDailyTargets=null,macEditDailyTargets=null,macEditDailyTargetsInitial={};
 function macUpdateDailyTargetButtons(){
  for(const [id,draft] of [['newUserDailyTargetsBtn',macNewDailyTargets],['editUserDailyTargetsBtn',macEditDailyTargets??macEditDailyTargetsInitial]]){
@@ -14377,7 +14389,7 @@ function macUpdateDailyTargetButtons(){
  'use strict';
  const E=id=>document.getElementById(id),dlg=E('macDailyTargetsDialog'),form=E('macDailyTargetsForm');
  const defs=[['points','⚖️ PONDERADOS'],['fixed','🏠 FIXO'],['mobile','📱 MÓVEL'],['marks','🎯 MARCAÇÕES'],['business','💼 + NEGÓCIOS'],['nc','📺 NC'],['alarms','🚨 ALARMES'],['energyTv','⚡ TV'],['attended','👨🏻‍💻 ATD'],['te','📈 TE (%)'],['td','🚨 TD (%)'],['tma','📈 TMA (min:ss)']];
- let editing='';
+ let editing='',storeContext=null,busy=false;
  const fieldId=k=>'macDailyTarget_'+k;
  for(const [key,label] of defs){
   const row=document.createElement('div');row.className='mac-target-line';
@@ -14395,25 +14407,61 @@ function macUpdateDailyTargetButtons(){
   const name=clean(E(mode==='new'?'newUserEmployee':'editUserName').value),owner=session;
   let values=mode==='new'?macNewDailyTargets:macEditDailyTargets??macEditDailyTargetsInitial;
   if(mode==='new'&&values===null&&name){try{const data=await dataForStore(shopId);if(session!==owner||!E('newUserDialog').open||E('newUserStore').value!==shopId||clean(E('newUserEmployee').value)!==name)return;values=data.employees.find(x=>norm(x.name)===norm(name))?.dailyTargets||{};}catch(err){return toast(err.message,true);}}
-  editing=mode;E('macDailyTargetsName').textContent=name||'Novo colaborador';
+  editing=mode;storeContext=null;E('macDailyTargetsHelp').textContent='Deixa em branco os indicadores sem objetivo. Grava depois a ficha do colaborador para aplicar as alterações.';E('macDailyTargetsName').textContent=name||'Novo colaborador';
   for(const [key] of defs){const v=values?.[key];E(fieldId(key)).value=typeof v==='number'&&Number.isFinite(v)?(key==='tma'?Math.floor(v/60)+':'+String(v%60).padStart(2,'0'):String(v)):'';}
   dlg.showModal();
  }
+ async function openStore(shopId){
+  if(busy||!shopId||session?.role!=='gestor'||!macCanAdministerStore(shopId)||!macCan('employees.manage',shopId))return toast('Seleciona uma loja autorizada.',true);
+  const owner=session,shop=shopRegistry.find(s=>s.id===shopId);if(!shop)return;
+  try{
+   const data=await dataForStore(shopId);
+   if(session!==owner||!macCan('employees.manage',shopId))return;
+   editing='store';storeContext={shopId,owner};
+   E('macDailyTargetsName').textContent='🏪 '+shop.name;
+   E('macDailyTargetsHelp').textContent='Objetivos diários da loja. Deixa em branco os indicadores sem objetivo. TD e TMA são limites máximos; os restantes são mínimos. Grava para aplicar ao Quadro IOS.';
+   for(const [key] of defs){const v=data.storeDailyTargets?.[key];E(fieldId(key)).value=typeof v==='number'&&Number.isFinite(v)?(key==='tma'?Math.floor(v/60)+':'+String(v%60).padStart(2,'0'):String(v)):'';}
+   dlg.showModal();
+  }catch(err){toast(err.message||'Não foi possível carregar os objetivos.',true);}
+ }
+ E('editStoreDailyTargetsBtn').addEventListener('click',()=>void openStore(E('editStoreId').value));
+ E('macIosStoreTargetsBtn').addEventListener('click',()=>{if(E('storeSelect')?.value==='__mac_all_section_stores__')return toast('Seleciona uma loja para editar os seus objetivos.',true);void openStore(currentShopId);});
+ function syncStoreButton(){
+  const btn=E('macIosStoreTargetsBtn');btn.hidden=!(session?.role==='gestor'&&macCan('employees.manage',currentShopId)&&E('storeSelect')?.value!=='__mac_all_section_stores__');
+  btn.classList.toggle('primary',Object.keys(state?.storeDailyTargets||{}).length>0);
+ }
+ const prior=renderIOS;renderIOS=function(...args){const result=prior.apply(this,args);syncStoreButton();return result;};
+ E('storeSelect')?.addEventListener('change',()=>queueMicrotask(syncStoreButton),true);
  E('newUserDailyTargetsBtn').addEventListener('click',()=>open('new'));
  E('editUserDailyTargetsBtn').addEventListener('click',()=>open('edit'));
  E('newUserForm').addEventListener('reset',()=>{macNewDailyTargets=null;macUpdateDailyTargetButtons();});
  E('macDailyTargetsCancel').addEventListener('click',()=>dlg.close());
- form.addEventListener('submit',e=>{
-  e.preventDefault();if(!editing||!form.reportValidity())return;
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();if(busy||!editing||!form.reportValidity())return;
   const out={};
   for(const [key] of defs){const raw=E(fieldId(key)).value.trim();if(raw==='')continue;
    const n=key==='tma'?Number(raw.split(':')[0])*60+Number(raw.split(':')[1]):Number(raw);
    if(!Number.isFinite(n)||n<0)return toast('Introduz um objetivo válido.',true);out[key]=n;
   }
+  if(editing==='store'){
+   const ctx=storeContext;
+   if(!ctx||ctx.owner!==session||!macCanAdministerStore(ctx.shopId)||!macCan('employees.manage',ctx.shopId))return toast('Sem permissão para alterar esta loja.',true);
+   busy=true;for(const node of form.querySelectorAll('button,input'))node.disabled=true;
+   try{
+    if(!(await macFlushChangesForExit()))throw Error('Existem alterações pendentes. Sincroniza antes de continuar.');
+    if(ctx.owner!==session||!macCan('employees.manage',ctx.shopId))throw Error('A sessão mudou.');
+    if(ctx.shopId===currentShopId){state.storeDailyTargets=out;macMarkUnsaved();if(!await persist())throw Error('Objetivos pendentes de sincronização.');}
+    else {const data=await dataForStore(ctx.shopId);if(ctx.owner!==session||!macCan('employees.manage',ctx.shopId))throw Error('A sessão mudou.');data.storeDailyTargets=out;await writeKey('store:'+ctx.shopId,data);signalMacLocalChange('store',ctx.shopId);}
+    if(ctx.owner===session){renderIOS();syncStoreButton();toast('Objetivos da loja guardados.');dlg.close();}
+   }catch(err){toast(err.message||'Não foi possível guardar os objetivos da loja.',true);}
+   finally{busy=false;for(const node of form.querySelectorAll('button,input'))node.disabled=false;}
+   return;
+  }
   if(editing==='new')macNewDailyTargets=out;else macEditDailyTargets=out;
   macUpdateDailyTargetButtons();dlg.close();
  });
- dlg.addEventListener('close',()=>{editing='';});
+ dlg.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
+ dlg.addEventListener('close',()=>{editing='';storeContext=null;});
 })();
 </script>
 <style id="mac-settings-inline-back-20261129">
@@ -14964,6 +15012,17 @@ html body #rcSetupPhotoImage{
 html body #macEmployeeWelcome .welcome-mark:has(.employee-avatar){
  border-radius:50%!important;overflow:hidden!important;
 }
+</style>
+<style id="mac-import-header-and-store-targets">
+#page-imports .section-head:has(#macImportMoviikTag){display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;flex-wrap:nowrap!important;width:100%!important}
+#page-imports #macImportMoviikTag{margin-left:auto!important;flex:0 0 auto!important;align-self:center!important}
+#page-ios #macIosStoreTargetsBtn[hidden]{display:none!important}
+#page-ios #macIosStoreTargetsBtn:not([hidden]){display:inline-flex!important;align-items:center;justify-content:center;min-width:36px;min-height:36px}
+#page-imports .section-head:has(#importCount){flex-wrap:wrap}
+html body #trafficDetail .traffic-good,html body #ticketsByEmployee .traffic-good{color:#387b13!important;font-weight:800}
+html body #trafficDetail .traffic-bad,html body #ticketsByEmployee .traffic-bad{color:#bf243b!important;font-weight:800}
+html.mac-dark body #trafficDetail .traffic-good,html.mac-dark body #ticketsByEmployee .traffic-good{color:#25d68e!important}
+html.mac-dark body #trafficDetail .traffic-bad,html.mac-dark body #ticketsByEmployee .traffic-bad{color:#ff667e!important}
 </style>
 </body>
 </html>
