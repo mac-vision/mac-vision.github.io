@@ -5951,6 +5951,16 @@ window.macCloud.loadGate()
   }catch(error){console.error('Exportação da Visão Geral:',error);toast('Não foi possível gerar a imagem: '+error.message,true);}
   finally{shareButton.disabled=false;shareButton.textContent=originalText;}
  });
+ window.macReportImageRenderer=loadRenderer;
+ window.macShareReportImage=async(blob,filename,title,description)=>{
+  const file=new File([blob],filename,{type:'image/jpeg'}),item={files:[file],title,text:description};
+  if(canShare(file)){try{await navigator.share(item);return;}catch(error){if(error?.name==='AbortError')return;}}
+  downloadFile(blob,filename);
+  pendingShare=item;directShare.hidden=!canShare(file);
+  whatsappLink.href='https://api.whatsapp.com/send?text='+encodeURIComponent(description);
+  if(typeof shareDialog.showModal==='function')shareDialog.showModal();
+  else alert('Imagem JPEG guardada. Abre o WhatsApp e anexa o ficheiro. '+description);
+ };
  closeButton?.addEventListener('click',()=>shareDialog.close());
  shareDialog.addEventListener('click',event=>{if(event.target===shareDialog)shareDialog.close();});
  shareDialog.addEventListener('close',()=>{pendingShare=null;directShare.hidden=true;});
@@ -6030,81 +6040,63 @@ window.macCloud.loadGate()
    if(collab){const grid=$('calendarWrap')?.querySelector('.calendar');const host=$('iosCollaboratorCalendar');if(grid&&host)host.innerHTML=grid.outerHTML;}
   };
  }
- function rounded(ctx,x,y,w,h,r,fill){ctx.fillStyle=fill;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
- function drawText(ctx,text,x,y,width,settings={}){
-  ctx.font=settings.font||'600 13px Arial';ctx.textAlign=settings.align||'left';ctx.fillStyle=settings.color||'#26321e';
-  let t=String(text??'');while(t.length>1&&ctx.measureText(t).width>width)t=t.slice(0,-2)+'…';ctx.fillText(t,x,y);ctx.textAlign='left';
- }
- function drawGrid(ctx,container,x,y,W){
-  const header=container?.querySelector('.mac-ios-table-header');const rows=[...(container?.querySelectorAll('.mac-ios-row:not(.mac-ios-table-header)')||[])];
-  const columns=[...(header?.children||[])].map(cell=>{
-   const icon=cell.querySelector('.mac-ios-heading-icon')?.textContent||'';const label=cell.querySelector('.mac-ios-heading-label')?.textContent||cell.textContent;
-   return {icon,label};
+ const EXPORT_WIDTH=1024,EXPORT_SCALE=1.5,JPEG_QUALITY=0.96;
+ async function renderIOSImage(){
+  if(!session||page!=='ios')throw Error('Abre o Quadro IOS para enviar os resultados.');
+  const owner=session,shopId=currentShopId,date=isCollaborator()?localTodayIso():state.selectedDate,scope=$('storeSelect')?.value;
+  const check=()=>{if(session!==owner||page!=='ios'||currentShopId!==shopId||(isCollaborator()?localTodayIso():state.selectedDate)!==date||period!=='day'||$('storeSelect')?.value!==scope)throw Error('A seleção mudou. Tenta novamente.');};
+  if(period!=='day'){period='day';render();}
+  check();
+  if(typeof macRefreshLocalState==='function')await macRefreshLocalState();
+  check();
+  if(scope==='__mac_all_section_stores__'){
+   if(typeof window.macRefreshIOSForExport!=='function')throw Error('Não foi possível atualizar todas as lojas.');
+   await window.macRefreshIOSForExport();
+  }else renderIOS();
+  check();
+  const panel=$('page-ios'),main=$('mainApp')?.querySelector('main');
+  if(!main||!panel||!$('macIosTopGrid')||!$('macIosPeopleGrid'))throw Error('O Quadro IOS ainda não está preparado.');
+  const shop=$('storeSelect')?.selectedOptions?.[0]?.textContent?.trim()||currentStore()?.name||'Loja';
+  const displayDate=date.split('-').reverse().join('/');
+  const capture=await window.macReportImageRenderer();
+  if(document.fonts?.ready)await document.fonts.ready;
+  await Promise.all([...panel.querySelectorAll('img')].map(img=>img.complete?null:new Promise(resolve=>{img.addEventListener('load',resolve,{once:true});img.addEventListener('error',resolve,{once:true});setTimeout(resolve,3000);})));
+  check();
+  const canvas=await capture(main,{
+   scale:EXPORT_SCALE,width:EXPORT_WIDTH,windowWidth:1500,windowHeight:1536,scrollX:0,scrollY:0,useCORS:true,allowTaint:false,imageTimeout:12000,logging:false,
+   backgroundColor:getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()||'#e0e0e0',
+   onclone:doc=>{
+    const root=doc.getElementById('mainApp'),ios=doc.getElementById('page-ios'),content=root?.querySelector('main');
+    if(!root||!ios||!content)throw Error('Quadro IOS indisponível.');
+    content.querySelector('.topbar .top-controls')?.remove();
+    ios.querySelector('.mac-ios-head-actions')?.remove();
+    doc.getElementById('iosCollaboratorSchedule')?.remove();
+    doc.getElementById('iosProducts')?.remove();
+    const label=doc.getElementById('iosScopeLabel');
+    if(label)label.textContent='Resultados de '+displayDate+' · '+shop;
+    const columns=ios.querySelector('.mac-ios-table-header')?.children.length||13;
+    const style=doc.createElement('style');style.textContent="html,body{width:1024px!important;min-width:1024px!important;height:auto!important;overflow:visible!important;margin:0!important}\nhtml body #mainApp{display:block!important;width:1024px!important;min-width:0!important;height:auto!important;min-height:0!important;overflow:visible!important;background:var(--bg)!important}\nhtml body #mainApp>.sidebar{display:none!important}\nhtml body #mainApp main.main{display:block!important;box-sizing:border-box!important;width:1024px!important;max-width:none!important;min-width:0!important;height:auto!important;min-height:0!important;margin:0!important;padding:14px 14px 28px!important;overflow:visible!important;transform:none!important}\nhtml body #mainApp main>.page{display:none!important}\nhtml body #mainApp main>#page-ios{display:block!important;height:auto!important;overflow:visible!important}\nhtml body #mainApp,html body #mainApp main,html body #mainApp main *{content-visibility:visible!important;contain:none!important;contain-intrinsic-size:none!important;animation:none!important;transition:none!important}\nhtml body #mainApp .topbar{display:flex!important;position:static!important;align-items:flex-start!important;margin-bottom:24px!important;min-height:0!important}\n#mainApp .topbar .eyebrow{font-size:14px!important;letter-spacing:2px!important}\n#mainApp .topbar .heading{font-size:42px!important;line-height:1.12!important;margin:5px 0 10px!important}\n#mainApp .topbar .subhead{font-size:15px!important;line-height:1.4!important}\nhtml body #mainApp #page-ios>.surface.card{width:100%!important;max-width:none!important;min-width:0!important;padding:16px!important;box-sizing:border-box!important;overflow:visible!important}\nhtml body #mainApp #page-ios .section-head{min-width:0!important;margin-bottom:14px!important}\nhtml body #mainApp #page-ios #iosScopeLabel{font-size:15px!important;white-space:normal!important;line-height:1.4!important}\nhtml body #mainApp #page-ios :is(#iosKpis,#iosTable,.mac-ios-scroll){width:100%!important;max-width:none!important;min-width:0!important;height:auto!important;max-height:none!important;overflow:visible!important;padding:0!important}\nhtml body #mainApp #page-ios .mac-ios-row{grid-template-columns:var(--mac-ios-template)!important;min-width:0!important;width:100%!important;gap:3px!important;align-items:stretch!important}\nhtml body #mainApp #page-ios .mac-ios-row>div{height:auto!important;min-height:42px!important;max-height:none!important;padding:4px 2px!important;overflow:visible!important;font-size:11px!important}\nhtml body #mainApp #page-ios .mac-ios-row.mac-ios-table-header>div{height:auto!important;min-height:60px!important;max-height:none!important}\nhtml body #mainApp #page-ios .mac-ios-heading-label{font-size:9px!important;white-space:normal!important;overflow-wrap:anywhere!important}\nhtml body #mainApp #page-ios .mac-ios-row .mac-ios-label{position:static!important;min-width:0!important;white-space:normal!important;padding:5px 6px!important;gap:5px!important}\nhtml body #mainApp #page-ios .mac-ios-employee-name{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere!important;line-height:1.25!important}\nhtml body #mainApp #page-ios .mac-ios-shopname{overflow-wrap:anywhere!important;line-height:1.25!important}\nhtml body #mainApp #page-ios .mac-ios-person-row .employee-avatar{border-radius:50%!important;overflow:hidden!important}\nhtml body #mainApp #page-ios .mac-ios-scroll::-webkit-scrollbar{display:none!important}";
+    doc.head.append(style);
+    ios.querySelectorAll('.mac-ios-table').forEach(node=>node.style.setProperty('--mac-ios-template','minmax(0,210px) repeat('+Math.max(1,columns-1)+',minmax(0,1fr))','important'));
+    doc.documentElement.style.zoom='1';doc.body.style.zoom='1';
+    root.querySelectorAll('[style*="zoom"]').forEach(node=>{node.style.zoom='1';});
+    ios.querySelectorAll('img').forEach(image=>{image.loading='eager';});
+    ios.querySelectorAll('.mac-ios-scroll').forEach(node=>{node.scrollLeft=0;});
+   }
   });
-  if(!columns.length)return 55;
-  const nameWidth=252,gap=3,cellWidth=Math.max(85,(W-nameWidth-gap*(columns.length-1))/(columns.length-1));
-  const headHeight=72,rowHeight=40;
-  columns.forEach((c,i)=>{const cx=x+(i===0?0:nameWidth+gap+(i-1)*(cellWidth+gap));const cw=i===0?nameWidth:cellWidth;
-   rounded(ctx,cx,y,cw,headHeight,6,'#e8f1cf');
-   if(c.icon)drawText(ctx,c.icon,cx+cw/2,y+26,cw-8,{font:'19px Arial',align:'center'});
-   drawText(ctx,c.label,cx+(i===0?12:cw/2),y+(c.icon?49:39),cw-10,{font:'700 11px Arial',align:i===0?'left':'center',color:'#314221'});
-  });
-  let yy=y+headHeight+3;
-  rows.slice(0,35).forEach(row=>{[...row.children].forEach((cell,i)=>{
-    const cx=x+(i===0?0:nameWidth+gap+(i-1)*(cellWidth+gap)),cw=i===0?nameWidth:cellWidth;
-    const positive=cell.classList.contains('mac-ios-positive');
-    rounded(ctx,cx,yy,cw,rowHeight,5,positive?'#d8eea2':'#edf2e0');
-    const content=i===0?cell.textContent.trim().replace(/^\d+\s*/, ''):cell.textContent.trim();
-    drawText(ctx,content,cx+(i===0?12:cw/2),yy+25,cw-12,{font:'700 12px Arial',align:i===0?'left':'center',color:positive?'#355000':'#26321e'});
-   });yy+=rowHeight+3;
-  });
-  if(rows.length===0)drawText(ctx,'Sem registos para este período',x+15,yy+24,W-30,{font:'13px Arial'});
-  return headHeight+3+Math.max(1,Math.min(35,rows.length))*(rowHeight+3)+15;
+  check();return {canvas,date,shop,displayDate};
  }
- function makeIOSCanvas(){
-  const top=$('macIosTopGrid'),people=$('macIosPeopleGrid');
-  if(!top||!people)throw new Error('O Quadro IOS ainda não está preparado.');
-  const n=people.querySelectorAll('.mac-ios-person-row').length;
-  const W=1500,topH=72+45+15,peopleH=72+Math.max(1,Math.min(35,n))*43+15,H=195+topH+70+peopleH+75;
-  const canvas=document.createElement('canvas');canvas.width=W*2;canvas.height=H*2;
-  const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Não foi possível gerar imagem.');ctx.scale(2,2);
-  ctx.fillStyle='#f7f9f1';ctx.fillRect(0,0,W,H);
-  drawText(ctx,window.macWalletHeader?.()||'CARTEIRA EMR - PDS',32,38,600,{font:'800 17px Arial',color:'#6b880b'});
-  drawText(ctx,'Quadro IOS',32,91,580,{font:'800 42px Arial'});
-  const shop=$('storeSelect')?.selectedOptions?.[0]?.textContent?.trim()||'Loja';
-  const date=$('globalDateView')?.value||'';
-  drawText(ctx,shop,970,48,490,{font:'700 18px Arial',color:'#596a4c'});
-  drawText(ctx,date,970,77,490,{font:'700 16px Arial',color:'#596a4c'});
-  let y=121;rounded(ctx,20,y,W-40,topH+51,16,'#ffffff');drawText(ctx,'▤ Quadro IOS',40,y+36,900,{font:'800 21px Arial'});
-  drawGrid(ctx,top,40,y+56,W-80);y+=topH+69;
-  rounded(ctx,20,y,W-40,peopleH+58,16,'#ffffff');drawText(ctx,'Produção por colaborador',40,y+35,930,{font:'800 21px Arial'});
-  drawGrid(ctx,people,40,y+52,W-80);
-  return canvas;
- }
- async function blobOf(canvas){return new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error('Falha ao guardar a imagem.')),'image/jpeg',.78))}
- function download(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)}
  $('macShareIOS')?.addEventListener('click',async e=>{
   const button=e.currentTarget;if(button.disabled)return;button.disabled=true;const before=button.textContent;button.textContent='…';
   try{
-   const blob=await blobOf(makeIOSCanvas());
-   // O nome do anexo e o assunto enviado usam a loja e a data efetivamente selecionadas.
-   const selectedShop=$('storeSelect')?.selectedOptions?.[0];
-   const shopName=selectedShop?.value==='__mac_todas_as_lojas__'?'Todas as Lojas':
-    (selectedShop?.textContent?.trim()||currentStore()?.name||'Loja');
-   const isoDate=$('globalDate')?.value||state?.selectedDate||'';
-   const displayDate=/^\d{4}-\d{2}-\d{2}$/.test(isoDate)?isoDate.split('-').reverse().join('-'):
-    (($('globalDateView')?.value||'').replace(/\//g,'-')||'Sem data');
-   const title='Quadro IOS - '+shopName+' - '+displayDate;
-   const name=title.replace(/[\\/:*?"<>|\x00-\x1f]/g,'-').replace(/\s+/g,' ').trim()+'.jpg';
-   const f=new File([blob],name,{type:'image/jpeg'});
-   if(navigator.share&&navigator.canShare&&navigator.canShare({files:[f]})){
-    try{await navigator.share({files:[f],title,text:title});return}catch(error){if(error?.name==='AbortError')return}
-   }
-   download(blob,name);
-   const d=$('macShareDialog'),wa=$('macShareOpenWhatsApp');if(wa)wa.href='https://api.whatsapp.com/send?text='+encodeURIComponent(title);
-   if(d?.showModal)d.showModal();else alert('Imagem JPG guardada. Podes anexá-la no WhatsApp.');
-  }catch(error){console.error(error);if(typeof toast==='function')toast('Erro ao partilhar Quadro IOS: '+error.message,true);}
-  finally{button.disabled=false;button.textContent=before}
+   const {canvas,date,shop,displayDate}=await renderIOSImage();
+   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',JPEG_QUALITY));
+   if(!blob||blob.type!=='image/jpeg')throw Error('Não foi possível gerar a imagem JPEG.');
+   const title='Quadro IOS - '+shop+' - '+displayDate;
+   const filename='Quadro_IOS_'+shop.replace(/[^a-zA-Z0-9À-ÿ_-]+/g,'_')+'_'+date+'.jpg';
+   await window.macShareReportImage(blob,filename,title,title);
+  }catch(error){console.error('Exportação Quadro IOS:',error);toast('Erro ao partilhar Quadro IOS: '+error.message,true);}
+  finally{button.disabled=false;button.textContent=before;}
  });
 
 })();
@@ -13848,6 +13840,12 @@ html[data-theme="uni"].mac-dark #accessStoresPanel #macOpenNewStorePopup {
   if(!cache||scopeOwner!==owner||force){if(output)output.innerHTML='<div class="empty">A carregar todas as lojas…</div>';}
   void collect(force).then(rows=>{if(!rows||page!==which||!isAll()||owner!==fingerprint())return;if(which==='sales')allSales(rows);else allIOS(rows);}).catch(e=>{if(page===which&&isAll()&&output)output.innerHTML='<div class="empty">Não foi possível carregar todas as lojas. Seleciona uma loja ou tenta novamente.</div>';console.warn('Consolidação de lojas:',e);});
  }
+ window.macRefreshIOSForExport=async()=>{
+  if(page!=='ios'||!isAll())throw Error('Seleciona todas as lojas no Quadro IOS.');
+  const owner=fingerprint(),rows=await collect(true);
+  if(!rows||page!=='ios'||!isAll()||owner!==fingerprint())throw Error('A seleção mudou. Tenta novamente.');
+  allIOS(rows);
+ };
  renderSaleSummary=function(...args){if(page==='sales'&&isAll()){formMode();renderCombined('sales');return;}return priorSummary.apply(this,args);};
  renderIOS=function(...args){if(page==='ios'&&isAll()){renderCombined('ios');return;}return priorIOS.apply(this,args);};
  const beforeOptions=renderOptions;renderOptions=function(...args){const result=beforeOptions.apply(this,args);options();return result;};
