@@ -9481,7 +9481,44 @@ function macRenderManagerStores(){
   catch{oldSaleSound()}}
  macPlaySaleNotification=function(){soundSale(false)};
  window.macVisionTestSaleAudio=()=>soundSale(true);
- window.macVisionManagerSaleAlert=()=>{const p=prefs();if(p.otherSales&&p.otherSaleSound&&p.volume>0)soundSale(true);return {visual:!!(p.otherSales&&p.visual)};};
+ // A single, short tone for incoming manager sales; no two-note fallback.
+ const managerSaleSounds=new Map();
+ function playManagerSaleTone(volume){
+  try{
+   const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)return;
+   if(!macSaleAudioContext||macSaleAudioContext.state==='closed')macSaleAudioContext=new Ctx();
+   const ctx=macSaleAudioContext;
+   const play=()=>{const t=ctx.currentTime+.012,osc=ctx.createOscillator(),gain=ctx.createGain();
+    osc.type='sine';osc.frequency.setValueAtTime(810,t);gain.gain.setValueAtTime(.0001,t);
+    gain.gain.exponentialRampToValueAtTime(Math.max(.0001,Math.min(1,volume/100)*.09),t+.016);
+    gain.gain.exponentialRampToValueAtTime(.0001,t+.22);
+    osc.connect(gain);gain.connect(ctx.destination);osc.start(t);osc.stop(t+.24);
+    osc.onended=()=>{try{osc.disconnect();gain.disconnect()}catch{}};
+   };
+   if(ctx.state==='running')play();else{const requested=Date.now();void ctx.resume().then(()=>{if(ctx.state==='running'&&Date.now()-requested<2500)play();}).catch(()=>{});}
+  }catch(error){console.debug('Som de venda indisponível.',error);}
+ }
+ function managerSaleSoundOnce(saleKey,volume){
+  if(!saleKey||!session?.id)return;
+  const now=Date.now(),owner=String(session.id),key=owner+'|'+String(saleKey),ttl=86400000;
+  for(const [k,t] of managerSaleSounds)if(now-t>ttl)managerSaleSounds.delete(k);
+  if(managerSaleSounds.has(key))return;managerSaleSounds.set(key,now);
+  const storageKey='mac-vision-manager-sale-sounds-v1:'+owner;
+  const claimAndPlay=()=>{
+   if(String(session?.id||'')!==owner||!macIsAreaSession()||macSessionProfileLabel()!=='Gestor MAC Vision')return;
+   try{
+    let seen=JSON.parse(localStorage.getItem(storageKey)||'{}');
+    if(!seen||typeof seen!=='object'||Array.isArray(seen))seen={};
+    for(const k of Object.keys(seen))if(now-Number(seen[k])>ttl)delete seen[k];
+    if(Object.hasOwn(seen,key))return;
+    seen[key]=now;localStorage.setItem(storageKey,JSON.stringify(seen));
+   }catch{}
+   playManagerSaleTone(volume);
+  };
+  if(navigator.locks?.request)void navigator.locks.request(storageKey,claimAndPlay).catch(()=>{});
+  else claimAndPlay();
+ }
+ window.macVisionManagerSaleAlert=saleKey=>{const p=prefs();if(p.otherSales&&p.otherSaleSound&&p.volume>0)managerSaleSoundOnce(saleKey,p.volume);return {visual:!!(p.otherSales&&p.visual)};};
  el('macTestSaleSound')?.addEventListener('click',()=>soundSale(true));
  function softAlert(){const p=prefs();if(!p.volume||!p.chatSound)return;try{const AudioContext=window.AudioContext||window.webkitAudioContext;if(!AudioContext)return;const ctx=new AudioContext(),osc=ctx.createOscillator(),gain=ctx.createGain();osc.frequency.value=810;gain.gain.value=(p.volume/100)*0.06;osc.connect(gain);gain.connect(ctx.destination);osc.start();gain.gain.exponentialRampToValueAtTime(0.001,ctx.currentTime+.18);osc.stop(ctx.currentTime+.2);osc.onended=()=>void ctx.close();}catch{}}
   // Chat Vision Cloud: mensagens e identidade validadas pelo Supabase.
@@ -14908,7 +14945,7 @@ html body #mainApp #page-sales #saleForm :is(#saleEmployee,#saleDate,#saleKind,#
   return id;
  }
  function notify(shop,sale,actor,registeredAt){
-  const settings=window.macVisionManagerSaleAlert?.()||{visual:true};
+  const settings=window.macVisionManagerSaleAlert?.(String(shop.id)+'|'+String(sale.id))||{visual:true};
   if(!settings.visual)return;
   const card=document.createElement('article');card.className='mac-manager-sale-alert';
   const heading=document.createElement('strong');heading.textContent='🔔 NOVA VENDA REGISTADA';
