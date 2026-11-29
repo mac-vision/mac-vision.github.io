@@ -4485,6 +4485,24 @@ function macRestoreImportedScheduleRows(data,rows){
   if(Array.isArray(excluded))data.macScheduleExcludedByMonth[month]=excluded.filter(name=>!names.has(norm(name)));
  }
 }
+// Row management is scoped to the store document and the selected calendar month.
+function macScheduleRows(data,month,includeRemoved=false){
+ const shifts=(data.schedules||[]).filter(s=>String(s.date||'').startsWith(month));
+ const excluded=new Set((data.macScheduleExcludedByMonth?.[month]||[]).map(norm));
+ for(const shift of shifts)excluded.delete(norm(shift.employee));
+ const settings=data.macScheduleRowsByMonth?.[month]||{};
+ const names=new Map();
+ for(const n of [...(data.employees||[]).map(e=>e.name),...shifts.map(s=>s.employee),...Object.values(settings).map(v=>v?.name)]){
+  if(typeof n!=='string'||!n.trim()||isScheduleHeadingName(n))continue;
+  const key=norm(n);if(key&&!names.has(key))names.set(key,n);
+ }
+ return [...names].map(([key,name])=>{
+  const config=Object.hasOwn(settings,key)?settings[key]:null;
+  const status=config?.status==='removed'||(!config&&excluded.has(key))?'removed':config?.status==='hidden'?'hidden':'visible';
+  const alias=data.macScheduleAliasesByMonth?.[month]?.[key];
+  return {key,name,display:alias||name,status};
+ }).filter(r=>includeRemoved||r.status!=='removed');
+}
 function isScheduleHeadingName(name){
  const key=norm(name);
  return /^HORARIOS?(COM|SEM)/.test(key)||/^HORARIOS?(?:DE)?(?:HORAS)?NOTURN/.test(key)||key.includes('HORARIOSSEMHORASNOTURN');
@@ -4878,11 +4896,7 @@ async function start(){
   const [year,month]=chosenMonth.split('-').map(Number),days=new Date(year,month,0).getDate();
   const schedules=state.schedules.filter(s=>s.date.startsWith(chosenMonth));
   const lookup=new Map(schedules.map(s=>[norm(s.employee)+'|'+s.date,s]));
-  const macExcludedScheduleNames=new Set((state.macScheduleExcludedByMonth?.[chosenMonth]||[]).map(n=>norm(n)));
-  // Uma linha com turnos guardados existe: exclusões antigas não podem esconder reimportações.
-  for(const shift of schedules)macExcludedScheduleNames.delete(norm(shift.employee));
-  const names=[...new Set([...state.employees.map(x=>x.name),...schedules.map(x=>x.employee)])]
-   .filter(n=>n && !isScheduleHeadingName(n) && !macExcludedScheduleNames.has(norm(n)))
+  const names=macScheduleRows(state,chosenMonth).filter(row=>row.status==='visible').map(row=>row.name)
    .sort((a,b)=>(norm(b)===norm('Tiago Almeida'))-(norm(a)===norm('Tiago Almeida'))||rankCargo(a)-rankCargo(b)||a.localeCompare(b,'pt'));
 
   let html=`<div class="calendar mac-schedule-grid" style="grid-template-columns:200px repeat(${days}, 30px); width:max-content; min-width:${200+days*30+days*3}px">`;
@@ -14813,6 +14827,126 @@ html body #mainApp #page-sales #saleForm :is(#saleEmployee,#saleDate,#saleKind,#
  window.addEventListener('focus',()=>void scan());
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void scan();});
  setInterval(()=>void scan(),12000);void scan();
+})();
+</script>
+
+<style id="mac-schedule-row-manager-css">
+#page-schedule #macManageScheduleRows{min-width:35px!important;width:35px!important;height:35px!important;min-height:35px!important;max-height:35px!important;border-radius:9px!important;padding:0!important;font-size:16px!important;align-items:center!important;justify-content:center!important;margin:0!important;line-height:1!important;flex:0 0 35px!important}
+#page-schedule #macManageScheduleRows:not([hidden]){display:inline-flex!important}
+#page-schedule #macManageScheduleRows[hidden]{display:none!important}
+#macScheduleRowsDialog{box-sizing:border-box;width:min(660px,calc(100vw - 24px));max-width:100%;max-height:calc(100dvh - 28px);overflow:auto;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:16px;padding:20px;box-shadow:0 24px 70px #0008}
+#macScheduleRowsDialog::backdrop{background:#0009;backdrop-filter:blur(4px)}
+#macScheduleRowsDialog .mac-rows-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+#macScheduleRowsDialog h2{margin:0;font-size:18px}
+#macScheduleRowsDialog .mac-rows-list{display:flex;flex-direction:column;gap:8px;margin:12px 0}
+#macScheduleRowsDialog .mac-rows-item{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--surface2);flex-wrap:wrap}
+#macScheduleRowsDialog .mac-rows-name{flex:1 1 155px;min-width:0;display:flex;align-items:center;gap:8px;overflow-wrap:anywhere;font-weight:650;font-size:13px}
+#macScheduleRowsDialog .mac-rows-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#macScheduleRowsDialog .mac-rows-actions .btn{font-size:12px;min-height:34px;padding:6px 9px}
+#macScheduleRowsDialog .mac-rows-state{font-size:11px;color:var(--muted)}
+#macScheduleRowsDialog .mac-rows-state[data-visible="true"]{color:var(--accent)}
+#macScheduleRowsDialog .mac-rows-form{display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin-top:12px}
+#macScheduleRowsDialog .mac-rows-field{flex:1 1 180px;min-width:0}
+#macScheduleRowsDialog input{display:block;width:100%;min-width:0;margin-top:5px;min-height:38px;box-sizing:border-box}
+#macScheduleRowsDialog #macRowsFeedback{min-height:18px;margin:8px 0 0;overflow-wrap:anywhere}
+@media(max-width:480px){#macScheduleRowsDialog{padding:14px}#macScheduleRowsDialog .mac-rows-actions{width:100%;justify-content:flex-end}#macScheduleRowsDialog .mac-rows-actions .btn{flex:1}}
+</style>
+<script id="mac-schedule-row-manager-js">
+(function(){
+ 'use strict';
+ const E=id=>document.getElementById(id);
+ const header=E('macScheduleTitle')?.closest('.section-head'),actions=header?.querySelector('.filter-row');
+ if(!actions)return;
+ const canEdit=()=>!!session&&!!currentShopId&&macCan('schedule.edit',currentShopId);
+ const selectedMonth=()=>E('scheduleMonth')?.value||state?.selectedDate?.slice(0,7)||'';
+ const btn=document.createElement('button');btn.id='macManageScheduleRows';btn.type='button';btn.className='btn small';btn.textContent='✏️';btn.title='Gerir Linhas da Escala';btn.setAttribute('aria-label',btn.title);btn.hidden=true;actions.appendChild(btn);
+ const dialog=document.createElement('dialog');dialog.id='macScheduleRowsDialog';dialog.setAttribute('aria-labelledby','macRowsTitle');
+ dialog.innerHTML='<div class="mac-rows-head"><h2 id="macRowsTitle">✏️ Gerir Linhas da Escala</h2><button type="button" class="btn small" id="macRowsClose" aria-label="Fechar">✕</button></div><p class="smalltext muted" id="macRowsContext"></p><div id="macRowsList" class="mac-rows-list"></div><form id="macRowsForm" class="mac-rows-form"><div class="mac-rows-field"><label for="macRowsName" id="macRowsNameLabel">Adicionar linha</label><input id="macRowsName" maxlength="90" autocomplete="off" list="macRowsChoices" placeholder="Nome do colaborador" required><datalist id="macRowsChoices"></datalist></div><button type="submit" class="btn primary" id="macRowsSave">＋ Adicionar</button><button type="button" class="btn small" id="macRowsCancelEdit" hidden>Cancelar</button></form><p id="macRowsFeedback" class="smalltext muted" role="status" aria-live="polite"></p><p class="smalltext muted">Ocultar ou remover afeta apenas a apresentação da escala deste mês. Os horários, acessos e vendas são preservados.</p>';
+ document.body.appendChild(dialog);
+ let context=null,editing=null,busy=false;
+ const valid=()=>!!context&&canEdit()&&context.shop===currentShopId&&context.month===selectedMonth()&&context.owner===session;
+ const rows=()=>macScheduleRows(state,context.month,true);
+ const feedback=msg=>{E('macRowsFeedback').textContent=msg;};
+ function resetForm(){
+  editing=null;E('macRowsName').value='';E('macRowsName').setAttribute('list','macRowsChoices');E('macRowsNameLabel').textContent='Adicionar linha';E('macRowsSave').textContent='＋ Adicionar';E('macRowsCancelEdit').hidden=true;
+ }
+ function syncButton(){btn.hidden=!canEdit();if(dialog.open&&!valid()&&!busy)dialog.close();}
+ function renderList(){
+  if(!valid())return;
+  const all=rows(),visible=all.filter(r=>r.status!=='removed').sort((a,b)=>a.display.localeCompare(b.display,'pt'));
+  const list=E('macRowsList');list.replaceChildren();
+  if(!visible.length){const empty=document.createElement('p');empty.className='smalltext muted';empty.textContent='Não existem linhas. Adiciona uma linha para começar.';list.append(empty);}
+  for(const row of visible){
+   const item=document.createElement('div');item.className='mac-rows-item';
+   const name=document.createElement('div');name.className='mac-rows-name';
+   const avatar=document.createElement('span');avatar.innerHTML=avatarFor(row.name,profilePhoto(row.name),'small');name.append(avatar);
+   const label=document.createElement('span');label.textContent=row.display;name.append(label);
+   const group=document.createElement('div');group.className='mac-rows-actions';
+   const status=document.createElement('span');status.className='mac-rows-state';status.dataset.visible=String(row.status==='visible');status.textContent=row.status==='visible'?'Visível':'Oculta';group.append(status);
+   for(const [action,title] of [[row.status==='visible'?'hide':'show',row.status==='visible'?'Ocultar':'Mostrar'],['edit','✏️'],['remove','−']]){
+    const b=document.createElement('button');b.type='button';b.className='btn small'+(action==='remove'?' danger':'');b.dataset.action=action;b.dataset.key=row.key;b.textContent=title;b.title=(action==='edit'?'Editar':action==='remove'?'Remover':title)+' '+row.display;b.setAttribute('aria-label',b.title);group.append(b);
+   }
+   item.append(name,group);list.append(item);
+  }
+  const opts=E('macRowsChoices');opts.replaceChildren();
+  for(const row of all.filter(r=>r.status==='removed')){const option=document.createElement('option');option.value=row.name;opts.append(option);}
+  lock(busy);
+ }
+ function lock(on){for(const node of dialog.querySelectorAll('button,input'))node.disabled=on;}
+ async function save(change){
+  if(busy||!valid())return;
+  busy=true;lock(true);feedback('A guardar na Cloud…');
+  try{
+   change();macMarkUnsaved();renderSchedule();renderList();
+   const ok=await macFlushChangesForExit();
+   if(valid()){renderSchedule();renderList();feedback(ok?'Alterações sincronizadas.':'Alterações pendentes. Não feches a aplicação antes de guardar.');}
+  }catch(e){feedback(e.message||'Não foi possível guardar.');}
+  finally{busy=false;lock(false);syncButton();}
+ }
+ function setStatus(row,status){
+  state.macScheduleRowsByMonth??={};state.macScheduleRowsByMonth[context.month]??={};
+  state.macScheduleRowsByMonth[context.month][row.key]={name:row.name,status};
+  if(status==='visible'&&Array.isArray(state.macScheduleExcludedByMonth?.[context.month]))state.macScheduleExcludedByMonth[context.month]=state.macScheduleExcludedByMonth[context.month].filter(n=>norm(n)!==row.key);
+ }
+ btn.addEventListener('click',()=>{
+  if(!canEdit())return;
+  context={shop:currentShopId,month:selectedMonth(),owner:session};if(!/^\d{4}-\d{2}$/.test(context.month))return;
+  E('macRowsContext').textContent=(currentStore()?.name||'Loja')+' · '+new Date(context.month+'-01T12:00:00').toLocaleDateString('pt-PT',{month:'long',year:'numeric'});
+  resetForm();feedback('');renderList();dialog.showModal();
+ });
+ E('macRowsList').addEventListener('click',event=>{
+  const b=event.target.closest('button[data-action]');if(!b||busy||!valid())return;
+  const row=rows().find(r=>r.key===b.dataset.key);if(!row)return;
+  if(b.dataset.action==='edit'){
+   editing=row.key;E('macRowsName').removeAttribute('list');E('macRowsName').value=row.display;E('macRowsNameLabel').textContent='Editar nome na escala';E('macRowsSave').textContent='Guardar';E('macRowsCancelEdit').hidden=false;E('macRowsName').focus();return;
+  }
+  if(b.dataset.action==='remove'){
+   if(!confirm('Remover '+row.display+' da apresentação da escala deste mês? Os horários e a conta serão mantidos.'))return;
+   if(editing===row.key)resetForm();void save(()=>setStatus(row,'removed'));return;
+  }
+  void save(()=>setStatus(row,b.dataset.action==='hide'?'hidden':'visible'));
+ });
+ E('macRowsForm').addEventListener('submit',event=>{
+  event.preventDefault();if(busy||!valid())return;
+  const value=E('macRowsName').value.trim(),key=norm(value);
+  if(value.length<2||value.length>90||!key||isScheduleHeadingName(value)){feedback('Introduz um nome válido.');return;}
+  const all=rows();
+  if(editing){
+   const row=all.find(r=>r.key===editing&&r.status!=='removed');if(!row){resetForm();return;}
+   if(all.some(r=>r.key!==row.key&&r.status!=='removed'&&norm(r.display)===key)){feedback('Já existe uma linha com esse nome.');return;}
+   void save(()=>{state.macScheduleAliasesByMonth??={};state.macScheduleAliasesByMonth[context.month]??={};const aliases=state.macScheduleAliasesByMonth[context.month];if(value===row.name)delete aliases[row.key];else aliases[row.key]=value;resetForm();});
+  }else{
+   const row=all.find(r=>r.key===key||norm(r.display)===key);
+   if(row&&row.status==='visible'){feedback('Essa linha já existe.');return;}
+   void save(()=>{setStatus(row||{name:value,key},'visible');resetForm();});
+  }
+ });
+ E('macRowsCancelEdit').addEventListener('click',resetForm);
+ E('macRowsClose').addEventListener('click',()=>{if(!busy)dialog.close();});
+ dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
+ dialog.addEventListener('close',()=>{context=null;editing=null;});
+ const prev=renderSchedule;renderSchedule=function(){const result=prev.apply(this,arguments);syncButton();return result;};
+ syncButton();
 })();
 </script>
 </body>
