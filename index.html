@@ -5798,6 +5798,7 @@ window.macCloud.loadGate()
  const E=id=>document.getElementById(id);
  const shareButton=E('macShareOverview'),shareDialog=E('macShareDialog'),closeButton=E('macShareClose'),whatsappLink=E('macShareOpenWhatsApp');
  if(!shareButton||!shareDialog)return;
+ const EXPORT_WIDTH=1024,EXPORT_SCALE=1;
  let renderer,pendingShare=null;
  function loadRenderer(){
   if(window.html2canvas)return Promise.resolve(window.html2canvas);
@@ -5844,7 +5845,7 @@ window.macCloud.loadGate()
   await Promise.all([...E('page-dashboard').querySelectorAll('img')].map(img=>img.complete?null:new Promise(resolve=>{img.addEventListener('load',resolve,{once:true});img.addEventListener('error',resolve,{once:true});setTimeout(resolve,3000);})));
   check();
   const canvas=await capture(main,{
-   scale:2,width:1500,windowWidth:1500,windowHeight:1800,scrollX:0,scrollY:0,useCORS:true,allowTaint:false,imageTimeout:12000,logging:false,
+   scale:EXPORT_SCALE,width:EXPORT_WIDTH,windowWidth:1500,windowHeight:1536,scrollX:0,scrollY:0,useCORS:true,allowTaint:false,imageTimeout:12000,logging:false,
    backgroundColor:getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()||'#e0e0e0',
    onclone:doc=>{
     const root=doc.getElementById('mainApp'),dash=doc.getElementById('page-dashboard'),content=root?.querySelector('main');
@@ -5855,19 +5856,19 @@ window.macCloud.loadGate()
     for(let node=bottom.nextElementSibling;node;){const next=node.nextElementSibling;node.remove();node=next;}
     doc.getElementById('macAreaOverview')?.remove();
     const style=doc.createElement('style');style.textContent=`
-     html,body{width:1500px!important;min-width:1500px!important;height:auto!important;overflow:visible!important;margin:0!important}
-     #mainApp{display:block!important;width:1500px!important;min-width:0!important;height:auto!important;min-height:0!important;overflow:visible!important;background:var(--bg)!important}
+     html,body{width:${EXPORT_WIDTH}px!important;min-width:${EXPORT_WIDTH}px!important;height:auto!important;overflow:visible!important;margin:0!important}
+     #mainApp{display:block!important;width:${EXPORT_WIDTH}px!important;min-width:0!important;height:auto!important;min-height:0!important;overflow:visible!important;background:var(--bg)!important}
      #mainApp>.sidebar{display:none!important}
-     #mainApp main.main{display:block!important;box-sizing:border-box!important;width:1500px!important;max-width:none!important;min-width:0!important;height:auto!important;min-height:0!important;margin:0!important;padding:20px!important;overflow:visible!important;transform:none!important}
+     #mainApp main.main{display:block!important;box-sizing:border-box!important;width:${EXPORT_WIDTH}px!important;max-width:none!important;min-width:0!important;height:auto!important;min-height:0!important;margin:0!important;padding:14px 14px 28px!important;overflow:visible!important;transform:none!important}
      #mainApp main>.page{display:none!important}
      #mainApp main>#page-dashboard{display:block!important;height:auto!important;overflow:visible!important}
      #mainApp,#mainApp main,#mainApp main *{content-visibility:visible!important;contain:none!important;contain-intrinsic-size:none!important;animation:none!important;transition:none!important}
      #mainApp .topbar{display:flex!important;position:static!important;flex-wrap:nowrap!important;align-items:flex-start!important;justify-content:space-between!important;gap:16px!important;margin-bottom:24px!important}
      #mainApp .topbar>div:first-child{flex:1 1 auto!important;min-width:0!important;width:auto!important}
      #mainApp .topbar>.top-controls{display:flex!important;flex:0 0 auto!important;flex-wrap:nowrap!important;width:auto!important;max-width:none!important;align-items:center!important;gap:10px!important}
-     #mainApp .top-controls #storeSelect{width:275px!important;max-width:275px!important}
+     #mainApp .top-controls #storeSelect{width:245px!important;max-width:245px!important}
      #mainApp .date-share-group{display:flex!important;flex-wrap:nowrap!important;align-items:center!important;width:auto!important}
-     #mainApp .date-pt-wrap{width:185px!important;flex:0 0 auto!important}
+     #mainApp .date-pt-wrap{width:150px!important;flex:0 0 auto!important}
      #mainApp #globalDateView{width:100%!important;text-align:center!important}
      #mainApp #globalDate,#mainApp #openCalendar,#mainApp #macShareIOS,#mainApp #macShareSchedule{display:none!important}
      #mainApp #metrics{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:12px!important;align-items:stretch!important}
@@ -5880,6 +5881,45 @@ window.macCloud.loadGate()
      #mainApp #page-dashboard .metric *{overflow-wrap:anywhere!important}
      #mainApp .tablewrap{overflow:visible!important;max-height:none!important;height:auto!important}
      #mainApp [title]:hover::after{display:none!important}
+
+     /* Compact 1024px export only: match the supplied portrait reference without clipping live data. */
+     html[data-theme] #mainApp main.main{width:${EXPORT_WIDTH}px!important;min-height:0!important}
+     html[data-theme] #mainApp .topbar{gap:12px!important;margin-bottom:32px!important;min-height:108px!important}
+     #mainApp .topbar .eyebrow{font-size:14px!important;letter-spacing:2px!important}
+     #mainApp .topbar .heading{font-size:42px!important;line-height:1.12!important;margin:5px 0 10px!important}
+     #mainApp .topbar .subhead{font-size:15px!important;line-height:1.4!important}
+     #mainApp .topbar .top-controls{gap:9px!important}
+     #mainApp #storeSelect,#mainApp #globalDateView{font-size:14px!important}
+     html[data-theme] #mainApp #page-dashboard .mac-overview-period-bar{min-height:94px!important;padding:18px 22px!important;margin:0 0 32px!important}
+     #mainApp #displayPeriodDate{font-size:29px!important;line-height:1.2!important}
+     #mainApp #displayPeriodStore{font-size:15px!important}
+     html[data-theme] #mainApp #page-dashboard .production-heading{min-height:88px!important;margin:0 0 20px!important;gap:12px!important}
+     html[data-theme] #mainApp #page-dashboard .total-kpi{width:auto!important;min-width:0!important;min-height:84px!important;padding:14px 18px!important;gap:14px!important}
+     html[data-theme] #mainApp #page-dashboard .total-kpi .mac-total-caption,html[data-theme] #mainApp #page-dashboard .total-kpi #totalProductionPoints{font-size:34px!important;text-transform:none!important}
+     #mainApp #page-dashboard .dash-section-heading h2{font-size:21px!important}
+     #mainApp #page-dashboard .dash-section-heading p{font-size:13px!important}
+     html[data-theme] #mainApp #page-dashboard #metrics{grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:7px!important;margin:0 0 38px!important}
+     html[data-theme] #mainApp #page-dashboard #metrics .metric{min-height:274px!important;padding:16px 7px!important;border-radius:12px!important}
+     html[data-theme] #mainApp #page-dashboard #metrics .metric .ico{gap:4px!important;min-width:0!important}
+     html[data-theme] #mainApp #page-dashboard #metrics .metric .ico>span:first-child{font-size:12px!important;line-height:1.25!important;overflow-wrap:normal!important}
+     html[data-theme] #mainApp #page-dashboard #metrics .metric .symbol{width:30px!important;height:30px!important;flex:0 0 30px!important;font-size:16px!important}
+     html[data-theme] #mainApp #page-dashboard #metrics .metric .value{font-size:30px!important;text-align:center!important;margin:14px 0 16px!important}
+     html[data-theme] #mainApp #page-dashboard #metrics .metric-sub{gap:5px!important;margin:0!important}
+     html[data-theme] #mainApp #page-dashboard #metrics .metric-sub>span{font-size:10px!important;line-height:1.35!important;padding:6px 3px!important;min-width:0!important;white-space:normal!important;overflow-wrap:normal!important}
+     html[data-theme] #mainApp #page-dashboard .traffic-heading{min-height:52px!important;margin:0 0 18px!important}
+     html[data-theme] #mainApp #page-dashboard #trafficMetrics{grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:14px!important;margin:0 0 24px!important}
+     html[data-theme] #mainApp #page-dashboard #trafficMetrics>.metric{grid-column:span 2!important;min-height:174px!important;padding:22px 24px!important}
+     html[data-theme] #mainApp #page-dashboard #trafficMetrics>.metric:nth-child(-n+2){grid-column:span 3!important}
+     #mainApp #page-dashboard #trafficMetrics .metric .value{font-size:32px!important;margin-top:16px!important}
+     #mainApp #page-dashboard #trafficMetrics .metric .ico>span:first-child{font-size:17px!important}
+     html[data-theme] #mainApp #page-dashboard .dash-three{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:12px!important;margin:0!important}
+     html[data-theme] #mainApp #page-dashboard .dash-three>.surface.card{grid-column:auto!important;min-height:300px!important;padding:22px 18px!important}
+     html[data-theme] #mainApp #page-dashboard .dash-three .section-head h2{font-size:16px!important;line-height:1.25!important}
+     html[data-theme] #mainApp #page-dashboard .dash-three .section-head p{font-size:13px!important}
+     #mainApp #page-dashboard .dash-three .empty{min-height:140px!important;display:grid!important;place-items:center!important;text-align:center!important}
+     html[data-theme] #mainApp #page-dashboard #todaySchedule .rank-row{gap:5px!important;grid-template-columns:minmax(0,1fr) 26px max-content!important}
+     html[data-theme] #mainApp #page-dashboard #todaySchedule .rank-row .smalltext{font-size:11px!important;white-space:nowrap!important}
+     #mainApp #page-dashboard .dash-three .mac-cell-user{white-space:normal!important;min-width:0!important}
     `;doc.head.append(style);
     doc.documentElement.style.zoom='1';doc.body.style.zoom='1';
     root.querySelectorAll('[style*="zoom"]').forEach(node=>{node.style.zoom='1';});
