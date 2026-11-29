@@ -1211,7 +1211,7 @@ async function chat(action,args={}){
  try{observeNativeChat(action,args,result);}catch(e){console.warn('Notificações do dispositivo indisponíveis.');}
  return result;
 }
-window.macCloud={shared,get,peekSales,put,stagePending,readPending,clearPending,reconcile:merge,remove,readBrand,loadGate,autoLogin,bindIdentity,signOut,factoryReset,chat,beginTransition,endTransition,uploadAttachment,downloadAttachment,removeAttachment,
+window.macCloud={mail:(action,args={})=>authRequest('/rest/v1/rpc/mac_vision_mail',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_action:action,p_args:args})}),shared,get,peekSales,put,stagePending,readPending,clearPending,reconcile:merge,remove,readBrand,loadGate,autoLogin,bindIdentity,signOut,factoryReset,chat,beginTransition,endTransition,uploadAttachment,downloadAttachment,removeAttachment,
  get profile(){return profile},get access(){return access},get session(){return tokens},get lastCloudError(){return lastCloudError}
 };
 })();
