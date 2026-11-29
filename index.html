@@ -15039,6 +15039,7 @@ html[data-theme] body #productivityTable .tbl td.traffic-bad{color:#ff667e!impor
 <style id="mac-faq-tour-style">
 #macFaqTour{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;overflow:hidden!important;background:transparent!important;color:var(--text)!important;box-shadow:none!important;transform:none!important;zoom:1!important}
 #macFaqTour:not([open]){display:none!important}
+#macFaqTour[open]{display:block!important;min-width:0!important;min-height:0!important}
 #macFaqTour::backdrop{background:transparent!important;backdrop-filter:none!important}
 #macFaqTourSpot{position:absolute;box-sizing:border-box;border:3px solid #b6dc29;border-radius:12px;box-shadow:0 0 0 200vmax rgba(0,0,0,.62),0 0 0 5px rgba(183,220,41,.25);pointer-events:none;transition:left .2s ease,top .2s ease,width .2s ease,height .2s ease;animation:macFaqSpotPulse 1.8s ease-in-out infinite}
 #macFaqTourSpot[hidden]{display:none!important}
@@ -15212,7 +15213,7 @@ html[data-theme] body #productivityTable .tbl td.traffic-bad{color:#ff667e!impor
  function tourValid(){return !!tourLesson&&session===tourOwner&&currentShopId===tourShop&&isCollaborator()&&allowed(tourLesson);}
  function visible(el){if(!el||el.closest('[hidden]'))return false;const r=el.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(el).visibility!=='hidden'&&getComputedStyle(el).display!=='none';}
  function findTarget(selectors){for(const selector of selectors||[]){if(selector==='simulation')continue;for(const el of document.querySelectorAll(selector)){if(visible(el))return el;}}return null;}
- function goSafe(next){if(!nav(next)||nav(next).hidden)return false;if(page!==next)go(next);return page===next;}
+ function goSafe(next){if(!nav(next)||nav(next).hidden)return false;if(page!==next){go(next);const panel=E('page-'+next);if(page===next&&panel&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&typeof panel.animate==='function')panel.animate([{opacity:.55},{opacity:1}],{duration:280,easing:'ease-out'});}return page===next;}
  function openSettings(view){if(!goSafe('config'))return false;if(configView!==view)showConfigView(view);return configView===view;}
  function navigateTour(){
   const id=tourLesson.id,menu=tourLesson.menu;
@@ -15312,7 +15313,7 @@ html[data-theme] body #productivityTable .tbl td.traffic-bad{color:#ff667e!impor
  E('macFaqTourClose').addEventListener('click',()=>stopTour(true));
  E('macFaqTourRead').addEventListener('click',()=>stopTour(true));
  tour.addEventListener('cancel',e=>{e.preventDefault();stopTour(true);});
- tour.addEventListener('close',()=>{if(tourLesson)stopTour(false);});
+ tour.addEventListener('close',()=>{if(tourLesson&&!tour.open)stopTour(false);});
  window.addEventListener('resize',schedulePosition);
  document.addEventListener('scroll',schedulePosition,true);
 
