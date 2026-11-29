@@ -192,6 +192,7 @@ function installCloudNavigationTracking(){
 }
 const endpoint=String(cfg.url||'').replace(/\/$/,'');
 let tokens=null,profile=null,access=[],lastCloudError='',bootPromise=null;
+let authEpoch=0,signingOut=false,refreshPromise=null,signOutPromise=null;
 const versions=new Map(),bases=new Map(),salesReadCache=new Map();
 const encode=s=>encodeURIComponent(String(s));
 const clone=v=>v===undefined||typeof v==='symbol'?v:structuredClone(v);
@@ -385,7 +386,7 @@ function gate(){
 }
 function status(text){const x=document.getElementById('macCloudError');if(x)x.textContent=text||'';lastCloudError=text||'';}
 function sessionGet(){try{return JSON.parse(sessionStorage.getItem(AUTH_CACHE)||'null')}catch{return null}}
-function sessionSave(t){if(!t){clearStoreCache();versions.clear();bases.clear();salesReadCache.clear();}tokens=t;try{if(t)sessionStorage.setItem(AUTH_CACHE,JSON.stringify(t));else {sessionStorage.removeItem(AUTH_CACHE);sessionStorage.removeItem(NAV_CACHE)}}catch{}}
+function sessionSave(t){if(t&&signingOut)throw Error('A sessão terminou.');if(!t){authEpoch++;clearStoreCache();versions.clear();bases.clear();salesReadCache.clear();}tokens=t;try{if(t)sessionStorage.setItem(AUTH_CACHE,JSON.stringify(t));else {sessionStorage.removeItem(AUTH_CACHE);sessionStorage.removeItem(NAV_CACHE)}}catch{}}
 async function raw(path,options={}){
  const headers={'apikey':cfg.publishableKey,...options.headers};
  const r=await fetch(endpoint+path,{...options,headers});
@@ -395,17 +396,28 @@ async function raw(path,options={}){
  return body;
 }
 async function refresh(){
- if(!tokens?.refresh_token)throw Error('Sessão expirada. Volta a iniciar sessão.');
- const next=await raw('/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({refresh_token:tokens.refresh_token})});
- sessionSave(next);return next;
+ if(signingOut||!tokens?.refresh_token)throw Error('Sessão expirada. Volta a iniciar sessão.');
+ if(refreshPromise)return refreshPromise;
+ const epoch=authEpoch,token=tokens.refresh_token;
+ const task=(async()=>{
+  const next=await raw('/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({refresh_token:token})});
+  if(signingOut||epoch!==authEpoch||!tokens)throw Error('A sessão terminou.');
+  sessionSave(next);return next;
+ })();
+ refreshPromise=task;
+ try{return await task;}finally{if(refreshPromise===task)refreshPromise=null;}
 }
 async function authRequest(path,options={},isRetry=false){
- if(!tokens?.access_token)throw Error('Não foi iniciada sessão na Cloud.');
- if(tokens.expires_at && Date.now()/1000>tokens.expires_at-90){await refresh();}
+ if(signingOut||!tokens?.access_token)throw Error('Não foi iniciada sessão na Cloud.');
+ const epoch=authEpoch;
+ if(tokens.expires_at && Date.now()/1000>tokens.expires_at-90)await refresh();
+ if(signingOut||epoch!==authEpoch||!tokens?.access_token)throw Error('A sessão terminou.');
  try{
-  return await raw(path,{...options,headers:{Authorization:'Bearer '+tokens.access_token,...options.headers}});
+  const result=await raw(path,{...options,headers:{Authorization:'Bearer '+tokens.access_token,...options.headers}});
+  if(signingOut||epoch!==authEpoch)throw Error('A sessão terminou.');
+  return result;
  }catch(e){
-  if(!isRetry&&/JWT|expired|token|401|autentica/i.test(e.message||'')){
+  if(!signingOut&&epoch===authEpoch&&!isRetry&&(e.status===401||/JWT|expired|token|401|autentica/i.test(e.message||''))){
    try{await refresh();return authRequest(path,options,true)}catch{}
   }
   throw e;
@@ -989,10 +1001,25 @@ async function factoryReset(confirmation){
  clearStoreCache();versions.clear();bases.clear();salesReadCache.clear();access=[];selectedCloudShop='';if(profile)profile={...profile,app_user_id:null};return result;
 }
 async function signOut(){
- beginTransition('A terminar sessão…');
- try{if(tokens?.access_token)await authRequest('/auth/v1/logout',{method:'POST'})}catch(e){console.warn('Logout remoto:',e)}
- sessionSave(null);profile=null;access=[];versions.clear();bases.clear();
- location.reload();
+ if(signOutPromise)return signOutPromise;
+ signingOut=true;
+ const token=tokens?.access_token;
+ // Remove authentication immediately, before any network request can delay logout.
+ sessionSave(null);profile=null;access=[];selectedCloudShop='';resumeCloudNavigation=false;
+ try{if(typeof forgetLocalSession==='function')forgetLocalSession();}catch(e){console.warn('Sessão local:',e);}
+ const task=(async()=>{
+  try{
+   beginTransition('A terminar sessão…');
+   if(token){
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4000);
+    try{await raw('/auth/v1/logout?scope=local',{method:'POST',headers:{Authorization:'Bearer '+token},signal:controller.signal});}
+    finally{clearTimeout(timer);}
+   }
+  }catch(e){console.warn('Logout remoto:',e);}
+  finally{location.reload();}
+ })();
+ signOutPromise=task;
+ return task;
 }
 async function uploadAttachment(blob,id,shopId){
  if(!(blob instanceof Blob))throw Error('Anexo inválido.');

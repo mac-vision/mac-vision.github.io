@@ -3208,44 +3208,40 @@ async function loginToStore(shop,user,managerAccess=null){
  else $('saleEmployee').disabled=false;
  applySalesRoleUI();go(page);rememberLocalSession();updateLocalHealth();$('loginPassword').value='';
 }
+let macLogoutInProgress=false;
 async function logout(){
- if(session){
-  const saved=await macFlushChangesForExit();
-  if(!saved){
-   // Não terminar sessão se existem alterações que não puderam ser guardadas.
-   // Permite ao utilizador exportar o backup antes de sair.
-   toast('Existem dados por guardar. Exporta um backup JSON antes de terminar sessão.',true);
-   return;
+ if(macLogoutInProgress)return;
+ macLogoutInProgress=true;
+ const button=$('logoutBtn');if(button)button.disabled=true;
+ try{
+  if(session){
+   const saved=await macFlushChangesForExit();
+   if(!saved){
+    toast('Existem dados por guardar. Exporta um backup JSON antes de terminar sessão.',true);
+    return;
+   }
   }
- }
- if(window.macCloud?.session)window.macCloud.beginTransition?.('A terminar sessão…');
- forgetLocalSession();
- session=null;currentShopId=null;accessViewedStoreId=null;authFailures=0;
- setLanguageForSession('pt');
- $('mainApp').classList.add('is-locked');
- $('authScreen').hidden=false;
- $('saleEmployee').disabled=false;
- $('globalDate').disabled=false;
- applySalesRoleUI();
- // Regressa ao início do fluxo: acesso, utilizador, loja e password.
- $('loginPassword').value='';
- renderLogin();
- $('loginRole').focus();
- if(window.macCloud?.session)await window.macCloud.signOut();
+  forgetLocalSession();
+  session=null;currentShopId=null;accessViewedStoreId=null;authFailures=0;
+  $('mainApp').classList.add('is-locked');
+  $('loginPassword').value='';
+  if(window.macCloud?.signOut){
+   // The Cloud gate is rebuilt on reload, never expose the obsolete local login.
+   await window.macCloud.signOut();return;
+  }
+  setLanguageForSession('pt');
+  $('authScreen').hidden=false;
+  $('saleEmployee').disabled=false;
+  $('globalDate').disabled=false;
+  applySalesRoleUI();renderLogin();$('loginRole').focus();
+ }finally{macLogoutInProgress=false;if(button)button.disabled=false;}
 }
 async function submitLogin(e){
  e.preventDefault();const {shop:store,user}=selectedLoginAccount();
  if(!store||!user)return authError('Escolhe o acesso, o utilizador e a loja atribuída.');
  const password=$('loginPassword').value;
  try{
-  if(window.macCloud?.session){
-   const p=window.macCloud.profile;
-   if(String(p?.app_user_id)!==String(user.id))throw Error('Esta conta Cloud não está autorizada a entrar como este utilizador.');
-   const permitted=p.role==='admin'||window.macCloud.access.some(x=>x.shop_id===store.id);
-   if(!permitted)throw Error('Sem autorização para esta loja.');
-   const managerAccess=Object.fromEntries(shopRegistry.filter(st=>st.users.some(u=>u.id===user.id)).map(st=>[st.id,user.id]));
-   await loginToStore(store,user,managerAccess,p.role==='admin'?'administrador':'gestor');return;
-  }
+  if(window.macCloud?.signOut){await window.macCloud.signOut();return;}
   const hash=await hashPassword(password,user.salt,macUserIterations(user));
   if(hash!==user.hash){authFailures++;$('loginPassword').value='';authError('Palavra-passe incorreta.');return}
   const managerAccess={};
@@ -5759,7 +5755,7 @@ async function macRPC(action,args={}){
 }
 </script>
 <script src="./legacy-github-upload/cloud-config.js"></script>
-<script src="./legacy-github-upload/cloud-bridge.js?v=20261129-independent-cache4"></script>
+<script src="./legacy-github-upload/cloud-bridge.js?v=20261129-logout5"></script>
 <script>
 window.macCloud.loadGate()
  .then(()=>start())
