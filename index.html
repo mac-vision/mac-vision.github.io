@@ -9438,8 +9438,14 @@ function macRenderManagerStores(){
 @media(prefers-reduced-motion:reduce){#macChatBubble.mac-chat-nudge-shake,#macChatPanel.mac-chat-nudge-shake,#macChatNudgeNotice.mac-chat-nudge-shake,#macChatSelectedContact .mac-chat-nudge-shake{animation:none!important;outline:2px solid var(--accent);outline-offset:2px}}
 </style>
 <section id="macChatPanel" role="dialog" aria-label="Chat MAC Vision" aria-modal="false" hidden>
- <div class="mac-chat-head"><div><strong id="macChatTitle">💬 Chat MAC Vision</strong><div id="macChatCloudStatus" style="font-size:10px;line-height:1.3;margin-top:3px">● Cloud · inicia sessão</div></div><div class="mac-chat-head-actions"><button type="button" class="btn small mac-chat-action" id="macChatPeople" title="Utilizadores disponíveis" aria-label="Utilizadores disponíveis" aria-controls="macChatParticipants" aria-expanded="false">👥</button><button type="button" class="btn small mac-chat-action" id="macChatEditMode" title="Gerir mensagens deste utilizador" aria-label="Editar conversas" aria-pressed="false" hidden>✏️</button><button type="button" class="btn small mac-chat-action mac-chat-danger" id="macChatDeleteConversation" title="Apagar conversas do utilizador" aria-label="Apagar conversas" hidden>🗑️</button><button type="button" class="btn small" id="macChatClose" title="Fechar chat">✕</button></div></div>
- <div id="macChatSelectedContact" aria-label="Conversas abertas" hidden></div>
+ <div class="mac-chat-head"><div><div class="mac-chat-title-row"><button type="button" id="macChatPresenceBtn" class="mac-chat-status-dot absent" aria-label="Alterar estado de presença" title="Alterar estado de presença" aria-expanded="false" aria-controls="macChatPresenceMenu"></button><strong id="macChatTitle">💬 Chat MAC Vision</strong></div><div id="macChatCloudStatus" style="font-size:10px;line-height:1.3;margin-top:3px">● Cloud · inicia sessão</div></div><div class="mac-chat-head-actions"><button type="button" class="btn small mac-chat-action" id="macChatPeople" title="Utilizadores disponíveis" aria-label="Utilizadores disponíveis" aria-controls="macChatParticipants" aria-expanded="false">👥</button><button type="button" class="btn small mac-chat-action" id="macChatEditMode" title="Gerir mensagens deste utilizador" aria-label="Editar conversas" aria-pressed="false" hidden>✏️</button><button type="button" class="btn small mac-chat-action mac-chat-danger" id="macChatDeleteConversation" title="Apagar conversas do utilizador" aria-label="Apagar conversas" hidden>🗑️</button><button type="button" class="btn small" id="macChatClose" title="Fechar chat">✕</button></div></div>
+ <div id="macChatPresenceMenu" role="group" aria-label="Estado de presença" hidden>
+ <button type="button" data-chat-status="online"><span class="mac-chat-status-dot online"></span><span>Online</span><span class="mac-chat-status-check">✓</span></button>
+ <button type="button" data-chat-status="away"><span class="mac-chat-status-dot away"></span><span>Away</span><span class="mac-chat-status-check">✓</span></button>
+ <button type="button" data-chat-status="busy"><span class="mac-chat-status-dot busy"></span><span>Indisponível</span><span class="mac-chat-status-check">✓</span></button>
+ <button type="button" data-chat-status="absent"><span class="mac-chat-status-dot absent"></span><span>Ausente</span><span class="mac-chat-status-check">✓</span></button>
+</div>
+<div id="macChatSelectedContact" aria-label="Conversas abertas" hidden></div>
  <div id="macChatParticipants" class="mac-chat-participants" aria-label="Utilizadores disponíveis" hidden></div>
  <div id="macChatMessages" class="mac-chat-log" aria-live="polite"></div>
  <div id="macChatStickers" hidden aria-label="Escolher sticker"><div class="mac-sticker-heading"><strong>🎨 Stickers</strong><button type="button" id="macChatStickerClose" aria-label="Fechar stickers">×</button></div><div id="macChatStickerGrid"></div></div>
@@ -9483,7 +9489,7 @@ function macRenderManagerStores(){
   const normChat = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/gi, '').toUpperCase();
   const chatToday = () => new Date().toLocaleDateString('pt-PT');
   let cloudReady = false, cloudConnecting = false, cloudReason = 'A ligar à Cloud…';
-  let cloudUser = null, cloudMembers = [], cloudMessages = [], cloudRead = new Set(), cloudPresence = {}, cloudReceipts = {};
+  let cloudUser = null, cloudMembers = [], cloudMessages = [], cloudRead = new Set(), cloudPresence = {}, cloudReceipts = {}, cloudPresenceStatus = {};
   let cloudSeen = new Set(), cloudInitialLoad = false;
   let chatRecipient = undefined, chatEditMode = false, chatOpen = false, cloudCurrentStore = '', chatPeopleOpen=false;
   let chatTabs=[], chatDrafts=new Map();
@@ -9667,6 +9673,54 @@ function macRenderManagerStores(){
     updateNudgeButton();updateStickerButton();
   }
   function chatRPC(action,payload={}) { return macRPC('chat-'+action,payload); }
+  const CHAT_PRESENCE_LABELS=Object.freeze({online:'Online',away:'Away',busy:'Indisponível',absent:'Ausente'});
+  let presenceSaving=false;
+  function chatPresenceFor(id){
+    if(id===null)return 'online';
+    const seen=cloudPresence[id],age=seen?Date.now()-new Date(seen).getTime():Infinity;
+    if(!Number.isFinite(age)||age>=300000)return 'absent';
+    const status=cloudPresenceStatus[id];
+    if(status&&Object.hasOwn(CHAT_PRESENCE_LABELS,status)&&status!=='online')return status;
+    return age<60000?'online':'away';
+  }
+  function ownPresence(){
+    const status=cloudPresenceStatus[cloudUser?.id];
+    return cloudReady&&chatPermitted()?(Object.hasOwn(CHAT_PRESENCE_LABELS,status)?status:'online'):'absent';
+  }
+  function setPresenceMenu(open){
+    const menu=el('macChatPresenceMenu'),button=el('macChatPresenceBtn');if(!menu||!button)return;
+    menu.hidden=!open;button.setAttribute('aria-expanded',String(open));
+  }
+  function renderPresenceMenu(){
+    const button=el('macChatPresenceBtn'),menu=el('macChatPresenceMenu');if(!button||!menu)return;
+    const status=ownPresence();
+    button.className='mac-chat-status-dot '+status;
+    button.title='Alterar estado · '+CHAT_PRESENCE_LABELS[status];
+    button.setAttribute('aria-label',button.title);
+    if(!session||!chatOpen)setPresenceMenu(false);
+    for(const option of menu.querySelectorAll('[data-chat-status]')){
+      const selected=option.dataset.chatStatus===status;
+      option.setAttribute('aria-pressed',String(selected));option.disabled=presenceSaving||!chatPermitted();
+    }
+  }
+  el('macChatPresenceBtn')?.addEventListener('click',()=>{
+    if(!chatPermitted()){toast('Chat Vision indisponível. Verifica a ligação à Cloud.',true);return;}
+    setPresenceMenu(el('macChatPresenceMenu').hidden);renderPresenceMenu();
+  });
+  el('macChatPresenceMenu')?.addEventListener('click',async e=>{
+    const option=e.target.closest('[data-chat-status]');if(!option||presenceSaving||!chatPermitted())return;
+    const status=option.dataset.chatStatus;if(!Object.hasOwn(CHAT_PRESENCE_LABELS,status))return;
+    const owner=cloudUser.id,store=chatStoreId();presenceSaving=true;renderPresenceMenu();
+    try{
+      await chatRPC('presence',{storeId:store,status});
+      if(!session||cloudUser?.id!==owner||chatStoreId()!==store)return;
+      cloudPresenceStatus[owner]=status;cloudPresence[owner]=new Date().toISOString();
+      setPresenceMenu(false);renderChatCloud();scheduleChatLoad();
+    }catch(error){if(cloudUser?.id===owner)toast('Não foi possível alterar o estado: '+error.message,true);}
+    finally{presenceSaving=false;renderPresenceMenu();}
+  });
+  document.addEventListener('click',e=>{const menu=el('macChatPresenceMenu'),button=el('macChatPresenceBtn');if(menu&&!menu.hidden&&!menu.contains(e.target)&&!button?.contains(e.target))setPresenceMenu(false);});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!el('macChatPresenceMenu')?.hidden){setPresenceMenu(false);el('macChatPresenceBtn')?.focus();}});
   // Sincronização entre separadores da mesma origem, nunca com outras máquinas.
   try{macChatNotify?.addEventListener('message',()=>{if(session&&cloudReady)scheduleChatLoad()})}catch{}
   function scheduleChatLoad(){clearTimeout(chatRefreshTimer);chatRefreshTimer=setTimeout(()=>{if(session && cloudReady)void loadChatCloud(true)},80);}
@@ -9685,6 +9739,7 @@ function macRenderManagerStores(){
       if(!own)throw Error('O utilizador não pertence à loja selecionada.');
       if(normChat(own.display_name)!==normChat(chatUserName()))throw Error('A identidade Cloud não corresponde à conta selecionada.');
       if(cloudUser&&cloudUser.id!==res.user.id){cloudSeen.clear();chatReadPending.clear();resetChatTabs();}
+      if(!cloudUser||cloudUser.id!==res.user.id)cloudPresenceStatus={};
       cloudUser=res.user;cloudMembers=members; cloudCurrentStore=chatStoreId();
       window.__macChatStoreEnabled = res.settings?.[cloudCurrentStore] !== false;
       cloudLastSession=fingerprint;cloudReady=true;cloudInitialLoad=false;setChatStatus('● Cloud · ligado',true);
@@ -9705,6 +9760,7 @@ function macRenderManagerStores(){
       cloudRead=new Set([...(Array.isArray(data.readIds)?data.readIds:[]),...chatReadPending]);
       cloudReceipts=data.receipts||{};
       cloudPresence=data.presence||{};
+      cloudPresenceStatus=data.presenceStatus||{};
       // As mensagens de Todos abrangem as lojas autorizadas devolvidas pela Cloud.
       // Recuperar também avisos de grupo não lidos após início/religação da sessão.
       const incoming=cloudMessages.filter(m=>chatIncoming(m)&&!cloudRead.has(m.id)&&!cloudSeen.has(m.id)&&(cloudInitialLoad||chatGroupMessage(m)||(isNudge(m)&&Date.now()-new Date(m.created_at).getTime()<60000)));
@@ -9779,9 +9835,8 @@ function macRenderManagerStores(){
     if(!session||!cloudReady||!chatTabs.length){slot.hidden=true;slot.replaceChildren();return;}
     const unread=chatUnread();
     const markup=chatTabs.map((id,i)=>{
-      const group=id===null,name=group?'Todos':memberName(id),seen=cloudPresence[id],age=seen?Date.now()-new Date(seen).getTime():Infinity;
-      const status=group||age<60000?'online':age<300000?'away':'offline';
-      const statusLabel=group?'Conversa de grupo':status==='online'?'Online':status==='away'?'Ausente':'Offline';
+      const group=id===null,name=group?'Todos':memberName(id);
+      const status=chatPresenceFor(id),statusLabel=group?'Conversa de grupo':CHAT_PRESENCE_LABELS[status];
       const count=unread.filter(m=>group?chatGroupMessage(m):m.recipient_id!=null&&m.sender_id===id).length;
       const avatar=group?'<span class="employee-avatar mac-chat-group-avatar" aria-hidden="true">👥</span>':avatarFor(name,chatContactPhoto(id),'small');
       return '<div class="mac-chat-selected-chip '+(id===chatRecipient?'active':'')+'"><button type="button" class="mac-chat-tab-select" data-chat-tab="'+i+'" aria-pressed="'+(id===chatRecipient)+'" title="'+escChat(name)+'">'+avatar+'<span class="mac-chat-selected-name">'+escChat(name)+'</span><span class="mac-chat-selected-presence '+status+'" title="'+statusLabel+'" aria-label="'+statusLabel+'"></span>'+(count?'<span class="mac-chat-tab-count">'+Math.min(count,99)+'</span>':'')+'</button><button type="button" class="mac-chat-tab-close" data-chat-close="'+i+'" aria-label="Fechar conversa de '+escChat(name)+'" title="Fechar conversa">×</button></div>';
@@ -9816,7 +9871,7 @@ function macRenderManagerStores(){
   function renderChatCloud(){
     const bubble=el('macChatBubble'), panel=el('macChatPanel');if(!bubble || !panel)return;
     bubble.hidden = !session;
-    syncChatPanel();
+    syncChatPanel();renderPresenceMenu();
     if(!session)return;
     bubble.classList.toggle('mac-chat-locked',!chatPermitted());
     bubble.title=cloudReady?'Chat Vision — Cloud':'Chat Vision — '+cloudReason;
@@ -9835,11 +9890,10 @@ function macRenderManagerStores(){
     const peopleMarkup = cloudReady ? participants.map(m=>{
       const count=unread.filter(msg=>m.user_id===null?chatGroupMessage(msg):msg.recipient_id!=null&&msg.sender_id===m.user_id).length;
       const p=cloudPresence[m.user_id]||'';
-      const age=p?Date.now()-new Date(p).getTime():Infinity;
-      const presence=m.user_id===null?'🟢':age<60000?'🟢':age<300000?'🟡':'🔴';
-      const lastSeen=m.user_id===null?'':chatLastSeenLabel(p);
+      const presence=chatPresenceFor(m.user_id);
+      const lastSeen=m.user_id===null?'':(CHAT_PRESENCE_LABELS[presence]+(presence==='absent'&&p?' · '+chatLastSeenLabel(p):''));
       const lastSeenTime=p&&Number.isFinite(new Date(p).getTime())?new Date(p).toLocaleString('pt-PT'):'';
-      return '<button type="button" class="mac-chat-person '+(chatRecipient===m.user_id?'active':'')+'" data-cloud-person="'+escChat(m.user_id??'todos')+'"><span class="mac-chat-presence">'+presence+'</span>'+(m.user_id===null?'<span class="mac-chat-avatar-fallback" aria-hidden="true">👥</span>':avatarFor(m.display_name,chatContactPhoto(m.user_id),'small'))+'<span class="mac-chat-person-label"><span class="mac-chat-person-name">'+escChat(m.display_name)+'</span>'+(lastSeen?'<small class="mac-chat-last-seen" title="'+escChat(lastSeenTime)+'">'+escChat(lastSeen)+'</small>':'')+'</span>'+(count?'<span class="mac-chat-person-count">'+count+'</span>':'')+'</button>';
+      return '<button type="button" class="mac-chat-person '+(chatRecipient===m.user_id?'active':'')+'" data-cloud-person="'+escChat(m.user_id??'todos')+'"><span class="mac-chat-presence mac-chat-status-dot '+presence+'" title="'+CHAT_PRESENCE_LABELS[presence]+'" aria-label="'+CHAT_PRESENCE_LABELS[presence]+'"></span>'+(m.user_id===null?'<span class="mac-chat-avatar-fallback" aria-hidden="true">👥</span>':avatarFor(m.display_name,chatContactPhoto(m.user_id),'small'))+'<span class="mac-chat-person-label"><span class="mac-chat-person-name">'+escChat(m.display_name)+'</span>'+(lastSeen?'<small class="mac-chat-last-seen" title="'+escChat(lastSeenTime)+'">'+escChat(lastSeen)+'</small>':'')+'</span>'+(count?'<span class="mac-chat-person-count">'+count+'</span>':'')+'</button>';
     }).join('') : '<div class="smalltext muted" style="padding:12px">'+escChat(cloudReason)+'</div>';
     if(all&&peopleMarkup!==chatPeopleMarkup&&(!chatPeopleOpen||all.hidden||Date.now()>=chatPeopleTouchUntil)){
       const previousScroll=all.scrollTop;
@@ -9881,7 +9935,7 @@ function macRenderManagerStores(){
     if(chatOpen){void connectChatCloud(); if(cloudReady)void loadChatCloud();}
     renderChatCloud();
   });
-  el('macChatClose')?.addEventListener('click',()=>{chatOpen=false;chatPeopleOpen=false;syncChatPanel();});
+  el('macChatClose')?.addEventListener('click',()=>{chatOpen=false;chatPeopleOpen=false;setPresenceMenu(false);syncChatPanel();});
   el('macChatPeople')?.addEventListener('click',()=>{closeStickers();chatPeopleOpen=!chatPeopleOpen;renderChatCloud();});
   el('macChatSelectedContact')?.addEventListener('click',e=>{
     const close=e.target.closest('[data-chat-close]'),tab=e.target.closest('[data-chat-tab]');
@@ -9977,7 +10031,7 @@ function macRenderManagerStores(){
   const previousGo=go;go=function(){const value=previousGo.apply(this,arguments);if(session && cloudLastSession!==String(session.id)+'|'+chatStoreId())void connectChatCloud(true);renderChatCloud();return value;};
   const previousRender=render;render=function(){const value=previousRender.apply(this,arguments);if(chatOpen)renderChatCloud();return value;};
   const previousLogin=loginToStore;loginToStore=async function(){const value=await previousLogin.apply(this,arguments);chatOpen=false;syncChatPanel(true);resetChatTabs();cloudLastSession='';await connectChatCloud(true);return value;};
-  const previousLogout=logout;logout=async function(){if(session&&cloudReady)await chatRPC('offline',{storeId:chatStoreId()}).catch(()=>{});const value=await previousLogout.apply(this,arguments);chatOpen=false;cloudReady=false;cloudUser=null;cloudMembers=[];cloudMessages=[];cloudRead.clear();cloudSeen.clear();chatReadPending.clear();chatLoadAgain=false;resetChatTabs();cloudLastSession='';syncChatPanel(true);renderChatCloud();return value;};
+  const previousLogout=logout;logout=async function(){if(session&&cloudReady)await chatRPC('offline',{storeId:chatStoreId()}).catch(()=>{});const value=await previousLogout.apply(this,arguments);chatOpen=false;cloudReady=false;cloudUser=null;cloudMembers=[];cloudMessages=[];cloudRead.clear();cloudSeen.clear();chatReadPending.clear();chatLoadAgain=false;resetChatTabs();cloudLastSession='';cloudPresenceStatus={};cloudPresence={};setPresenceMenu(false);syncChatPanel(true);renderChatCloud();return value;};
   const previousShowConfig=showConfigView;showConfigView=function(){const value=previousShowConfig.apply(this,arguments);if(arguments[0]==='appearance')refreshAudioUI();return value;};
   document.querySelectorAll('[data-appearance-target="audio"]').forEach(btn=>btn.addEventListener('click',()=>{
     const home=el('macAppearanceHome'),audio=el('macAppearanceAudio');if(home)home.hidden=true;
@@ -15429,6 +15483,27 @@ html[data-theme] body #productivityTable .tbl td.traffic-bad{color:#ff667e!impor
 #mainApp #page-tickets .filter-row #macTicketImportShortcut[hidden]{display:none!important}
 #mainApp #page-tickets .filter-row:has(#ticketSearch){min-width:0!important;flex-wrap:nowrap}
 #mainApp #page-tickets #ticketSearch{min-width:0!important;flex:1 1 210px}
+</style>
+<style id="mac-chat-manual-presence">
+#macChatPanel #macChatTitle::before,#macChatPanel:has(#macChatCloudStatus.mac-cloud-off) #macChatTitle::before{content:none!important;display:none!important}
+#macChatPanel .mac-chat-title-row{display:flex;align-items:center;gap:6px;min-width:0}
+#macChatPanel .mac-chat-status-dot{display:inline-block!important;width:11px!important;height:11px!important;min-width:11px!important;min-height:11px!important;flex:0 0 11px!important;border-radius:50%!important;padding:0!important;box-sizing:border-box!important;line-height:1!important;box-shadow:none!important;border:1px solid transparent!important}
+#macChatPanel #macChatPresenceBtn{cursor:pointer;position:relative}
+#macChatPanel #macChatPresenceBtn::after{content:'';position:absolute;inset:-7px}
+#macChatPanel #macChatPresenceBtn:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+#macChatPanel :is(.mac-chat-status-dot,.mac-chat-selected-presence).online{background:#10b981!important}
+#macChatPanel :is(.mac-chat-status-dot,.mac-chat-selected-presence).away{background:#eab308!important}
+#macChatPanel :is(.mac-chat-status-dot,.mac-chat-selected-presence).busy{background:#ef4444!important}
+#macChatPanel :is(.mac-chat-status-dot,.mac-chat-selected-presence).absent{background:transparent!important;border:1px solid var(--muted,#929292)!important}
+#macChatPanel #macChatPresenceMenu[hidden]{display:none!important}
+#macChatPanel #macChatPresenceMenu{display:grid;gap:3px;flex:0 0 auto;z-index:5;align-self:stretch;margin:5px 10px 8px;padding:6px;border:1px solid var(--border);border-radius:10px;background:var(--surface2,var(--surface));box-shadow:0 6px 16px #0002;animation:macPresenceEnter .18s ease-out}
+#macChatPanel #macChatPresenceMenu button{display:flex;align-items:center;gap:10px;width:100%;min-height:36px;border:0;border-radius:6px;padding:7px 10px;background:transparent;color:var(--text);cursor:pointer;text-align:left;font:inherit;font-size:12px}
+#macChatPanel #macChatPresenceMenu button:hover,#macChatPanel #macChatPresenceMenu button[aria-pressed="true"]{background:var(--surface);color:var(--text)}
+#macChatPanel #macChatPresenceMenu button:disabled{opacity:.55;cursor:default}
+#macChatPanel .mac-chat-status-check{margin-left:auto;color:var(--accent);visibility:hidden}
+#macChatPanel #macChatPresenceMenu button[aria-pressed="true"] .mac-chat-status-check{visibility:visible}
+@keyframes macPresenceEnter{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){#macChatPanel #macChatPresenceMenu{animation:none}}
 </style>
 </body>
 </html>
