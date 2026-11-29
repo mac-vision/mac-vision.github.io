@@ -451,6 +451,28 @@ document.addEventListener('submit',async event=>{
  }catch(e){toast('Erro ao associar: '+(e.message||String(e)),true);}
  finally{cloudAssociationBusy=false;if(submit)submit.disabled=false;}
 },true);
+// Revision-guarded JSON changes. Unchanged ticket/import collections never cross the wire.
+function storePatch(before,after){
+ if(!before||!after||Array.isArray(before)||Array.isArray(after)||typeof before!=='object'||typeof after!=='object')return null;
+ const ops=[], eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+ for(const k of new Set([...Object.keys(before),...Object.keys(after)])){
+  if(!Object.hasOwn(after,k)){ops.push({op:'remove',path:[k]});continue;}
+  const a=before[k],v=after[k];
+  if(eq(a,v))continue;
+  if(Array.isArray(a)&&Array.isArray(v)){
+   const changes=[];
+   const n=Math.min(a.length,v.length);
+   for(let i=0;i<n&&changes.length<=128;i++)if(!eq(a[i],v[i]))changes.push({op:'set',path:[k,String(i)],value:v[i]});
+   if(changes.length<=128&&Math.abs(v.length-a.length)<=128){
+    for(let i=a.length-1;i>=v.length;i--)changes.push({op:'remove',path:[k,String(i)]});
+    for(let i=a.length;i<v.length;i++)changes.push({op:'set',path:[k,String(i)],value:v[i]});
+    if(changes.length<=128&&JSON.stringify(changes).length<JSON.stringify(v).length+40){ops.push(...changes);continue;}
+   }
+  }
+  ops.push({op:'set',path:[k],value:v});
+ }
+ return ops.length<=512?ops:null;
+}
 async function put(key,value){
  if(!shared(key))throw Error('Chave não partilhada.');
  // A lista de colaboradores inteira é uma operação administrativa; não substituir dados silenciosamente.
@@ -514,20 +536,33 @@ async function put(key,value){
   bases.set(key,clone(value));return {data:clone(value),merged:false};
  }
  let base=clone(bases.get(key)),revision=Number(versions.get(key)||0),candidate=clone(value);
+ let patchBase=base;
  for(let attempt=0;attempt<4;attempt++){
   try{
    if(revision===0){
     const ins=await authRequest('/rest/v1/mac_vision_docs',{method:'POST',headers:{'Content-Type':'application/json','Prefer':'return=representation'},body:JSON.stringify({key,data:candidate})});
     setBase(key,ins[0]);return {data:clone(candidate),merged:!same(candidate,value)};
    }
-   const updated=await authRequest('/rest/v1/mac_vision_docs?key=eq.'+encode(key)+'&revision=eq.'+revision,{method:'PATCH',headers:{'Content-Type':'application/json','Prefer':'return=representation'},body:JSON.stringify({data:candidate})});
-   if(updated.length){setBase(key,updated[0]);return {data:clone(candidate),merged:!same(candidate,value)};}
+   const normalized=JSON.parse(JSON.stringify(candidate)),ops=storePatch(patchBase,normalized);
+   let useLegacy=ops===null;
+   if(!useLegacy){
+    try{
+     const next=await authRequest('/rest/v1/rpc/mac_vision_patch_store',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_key:key,p_revision:revision,p_ops:ops})});
+     if(next!==null&&Number.isSafeInteger(Number(next))&&Number(next)>=revision){
+      setBase(key,{data:normalized,revision:Number(next)});return {data:clone(normalized),merged:!same(normalized,value)};
+     }
+    }catch(error){if(error.code==='PGRST202'||error.code==='42883')useLegacy=true;else throw error;}
+   }
+   if(useLegacy){
+    const updated=await authRequest('/rest/v1/mac_vision_docs?key=eq.'+encode(key)+'&revision=eq.'+revision,{method:'PATCH',headers:{'Content-Type':'application/json','Prefer':'return=representation'},body:JSON.stringify({data:candidate})});
+    if(updated.length){setBase(key,updated[0]);return {data:clone(candidate),merged:!same(candidate,value)};}
+   }
   }catch(e){if(!/duplicate key|23505|409|unique/i.test(e.message))throw e;}
   // Outro utilizador gravou primeiro: juntar apenas alterações independentes.
   const rows=await authRequest('/rest/v1/mac_vision_docs?key=eq.'+encode(key)+'&select=data,revision&limit=1');
   const latest=rows[0];if(!latest)throw Error('A loja foi eliminada entretanto.');
   candidate=merge(base,value,latest.data);
-  revision=Number(latest.revision);
+  revision=Number(latest.revision);patchBase=latest.data;
  }
  throw Error('A loja foi alterada muitas vezes durante a gravação. Tenta novamente.');
 }
