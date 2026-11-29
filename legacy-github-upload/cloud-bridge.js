@@ -301,6 +301,14 @@ async function readBrand(){
  const rows=await authRequest('/rest/v1/mac_vision_directory?select=data&order=shop_id.asc');
  return rows.map(row=>row.data?.rcSharedBrand).filter(x=>x&&/^[A-Z0-9]{2,6}$/.test(x.mark||'')).sort((a,b)=>Number(b.updatedAt||0)-Number(a.updatedAt||0))[0]||null;
 }
+// Read-only sales notifications: never modify merge bases or revisions.
+async function peekSales(storeId){
+ if(!tokens||profile?.role!=='admin')return [];
+ const key='store:'+String(storeId);
+ if(!shared(key))return [];
+ const rows=await authRequest('/rest/v1/mac_vision_docs?key=eq.'+encode(key)+'&select=data&limit=1');
+ return Array.isArray(rows[0]?.data?.sales)?rows[0].data.sales:[];
+}
 async function get(key){
  if(!shared(key))throw Error('Esta chave não pertence à base de dados partilhada.');
  if(key===registryKey){
@@ -908,7 +916,7 @@ async function chat(action,args={}){
  try{observeNativeChat(action,args,result);}catch(e){console.warn('Notificações do dispositivo indisponíveis.');}
  return result;
 }
-window.macCloud={shared,get,put,remove,readBrand,loadGate,autoLogin,bindIdentity,signOut,factoryReset,chat,beginTransition,endTransition,uploadAttachment,downloadAttachment,removeAttachment,
+window.macCloud={shared,get,peekSales,put,remove,readBrand,loadGate,autoLogin,bindIdentity,signOut,factoryReset,chat,beginTransition,endTransition,uploadAttachment,downloadAttachment,removeAttachment,
  get profile(){return profile},get access(){return access},get session(){return tokens},get lastCloudError(){return lastCloudError}
 };
 })();
