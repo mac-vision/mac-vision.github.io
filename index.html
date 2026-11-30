@@ -15706,9 +15706,16 @@ html[data-theme] body #productivityTable .tbl td.traffic-bad{color:#ff667e!impor
  }
  function open(){
   if(!allowed())return;
+  const hasUnread=photo.hasAttribute('data-mail-unread'),openingSession=session;
   if(page!==target)previousPage=pages[page]?page:'dashboard';
   go(target);
   const mobile=document.getElementById('mobileMenuToggle');if(mobile?.getAttribute('aria-expanded')==='true')mobile.click();
+  // Apenas uma ação explícita no perfil abre a caixa de entrada; não marcar mensagens como lidas.
+  if(hasUnread&&session===openingSession&&page===target){
+   document.getElementById('macMailOpen')?.click();
+   const search=document.getElementById('macMailSearch');if(search)search.value='';
+   document.querySelector('#macMailFolders button[data-folder="inbox"]')?.click();
+  }
  }
  photo.addEventListener('click',open);
  photo.addEventListener('keydown',event=>{if(allowed()&&(event.key==='Enter'||event.key===' ')){event.preventDefault();open();}});
