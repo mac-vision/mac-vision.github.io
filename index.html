@@ -15875,9 +15875,16 @@ window.addEventListener('focus',()=>{if(active())void refresh();void refreshUnre
 #macAgendaDialog .mac-calendar-side-top,#macAgendaDialog .mac-agenda-nav{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:10px}
 #macAgendaMonth{font-size:13px;text-transform:capitalize}
 #macAgendaDialog .mac-agenda-nav .btn{border-radius:18px;min-height:28px;padding:4px 10px}
-#macAgendaMini,.mac-cal-month-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+#macAgendaMini{display:block;width:100%;min-width:0;max-width:320px;margin:6px auto 0;box-sizing:border-box}
+#macAgendaDialog .mac-cal-month-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;width:100%;min-width:0;box-sizing:border-box;align-items:center}
+#macAgendaDialog .mac-cal-month-grid>*{min-width:0;box-sizing:border-box}
+#macAgendaMini>.mac-cal-month-grid{width:100%;grid-auto-rows:minmax(24px,auto)}
+#macAgendaDialog .mac-calendar-side{container-type:inline-size}
+#macAgendaDialog .agenda-weekday{display:flex;align-items:center;justify-content:center;white-space:nowrap;line-height:1.2}
 #macAgendaDialog .agenda-weekday{text-align:center;font-size:11px;color:var(--muted);padding:6px 0}
-#macAgendaMini button,#macAgendaDialog .cal-mini-day{border:0;background:transparent;color:var(--text);border-radius:50%;aspect-ratio:1;min-width:0;padding:0;font-size:11px;position:relative}
+#macAgendaDialog button.cal-mini-day{display:grid!important;place-items:center;justify-self:center;align-self:center;box-sizing:border-box;width:100%!important;max-width:32px;height:auto!important;min-height:0!important;min-width:0!important;aspect-ratio:1/1;border:0;background:transparent;color:var(--text);border-radius:50%;padding:0!important;margin:0!important;font-size:11px;line-height:1;position:relative;text-align:center;white-space:nowrap}
+#macAgendaDialog #macAgendaMini button.cal-mini-day{font-size:clamp(11px,4.2cqw,14px)}
+#macAgendaDialog #macAgendaMini .agenda-weekday{font-size:11px;font-weight:600}
 #macAgendaDialog button[data-today=true]{color:var(--accent);font-weight:800}
 #macAgendaDialog button[aria-pressed=true].cal-mini-day{background:var(--text);color:var(--surface)}
 #macAgendaDialog .cal-mini-day.has-shift::after{content:"";position:absolute;bottom:2px;left:calc(50% - 2px);width:4px;height:4px;border-radius:50%;background:var(--cal-event)}
@@ -15902,15 +15909,15 @@ window.addEventListener('focus',()=>{if(active())void refresh();void refreshUnre
 #macAgendaDialog .cal-month-day{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-height:74px;padding:7px;border:0;border-top:1px solid var(--border);border-left:1px solid var(--border);background:transparent;color:var(--text);text-align:left;overflow:hidden}
 #macAgendaDialog .cal-month-day[aria-pressed=true]{background:var(--surface2);outline:1px solid var(--accent);outline-offset:-1px}
 #macAgendaDialog .cal-month-day .cal-event{max-width:100%;white-space:nowrap;text-overflow:ellipsis}
-#macAgendaDialog .cal-year-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding:12px}
+#macAgendaDialog .cal-year-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:16px;padding:12px}
 #macAgendaDialog .cal-year-month{min-width:0}
 #macAgendaDialog .cal-year-month>button{background:none;border:0;color:var(--text);font-size:12px;font-weight:700;text-transform:capitalize;margin:0 0 5px}
 #macAgendaDialog .cal-year-month .cal-mini-day{font-size:10px}
 #macAgendaSearch{width:100%;min-width:0;margin:6px 0;box-sizing:border-box}
 #macAgendaResults{display:grid;gap:4px;max-height:170px;overflow:auto;margin-bottom:12px}
 #macAgendaResults button{background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:6px;text-align:left;padding:6px;font-size:11px}
-@media(max-width:850px){#macAgendaDialog{grid-template-columns:1fr}#macAgendaDialog .mac-calendar-side{border-left:0;border-top:1px solid var(--border)}#macAgendaMini{max-width:300px}#macAgendaDialog .cal-year-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:480px){#page-collaborator-view .mac-collaborator-actions{gap:6px}#page-collaborator-view .mac-collaborator-actions .btn{padding:8px;font-size:13px}#macAgendaDialog .cal-year-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#macAgendaDialog .mac-calendar-switch button{padding:6px 9px}#macAgendaDialog .cal-month-day{padding:3px;min-height:54px}#macAgendaDialog .cal-month-day .cal-event{font-size:9px;padding:2px}}
+@media(max-width:850px){#macAgendaDialog{grid-template-columns:1fr}#macAgendaDialog .mac-calendar-side{border-left:0;border-top:1px solid var(--border)}#macAgendaMini{max-width:300px}}
+@media(max-width:480px){#page-collaborator-view .mac-collaborator-actions{gap:6px}#page-collaborator-view .mac-collaborator-actions .btn{padding:8px;font-size:13px}#macAgendaDialog .cal-year-grid{gap:10px}#macAgendaDialog .mac-calendar-switch button{padding:6px 9px}#macAgendaDialog .cal-month-day{padding:3px;min-height:54px}#macAgendaDialog .cal-month-day .cal-event{font-size:9px;padding:2px}}
 </style>
 <script id="mac-agenda-code">
 (function(){
@@ -15929,7 +15936,7 @@ window.addEventListener('focus',()=>{if(active())void refresh();void refreshUnre
  function mins(t){const m=String(t||'').match(/^(\d{1,2}):(\d{2})/);return m?Number(m[1])*60+Number(m[2]):NaN;}
  function select(k,newView){selected=k;if(newView)view=newView;render();}
  function dayButton(d,cls,full=false){const k=key(d),b=make('button',String(d.getDate()),cls);b.type='button';b.dataset.today=String(k===todayKey());b.setAttribute('aria-pressed',String(k===selected));b.setAttribute('aria-label',fmt(d,{dateStyle:'full'}));if(eventInfo(k))b.classList.add('has-shift');b.addEventListener('click',()=>select(k,full?'day':undefined));return b;}
- function monthGrid(y,m,large=false){const box=make('div',null,'mac-cal-month-grid');for(const w of weekdays)box.append(make('span',large?w:w.slice(0,1),'agenda-weekday'));const first=new Date(y,m,1,12),last=new Date(y,m+1,0,12).getDate();for(let i=0;i<(first.getDay()+6)%7;i++)box.append(make('span'));for(let i=1;i<=last;i++){const d=new Date(y,m,i,12),b=dayButton(d,large?'cal-month-day':'cal-mini-day',large);if(large){const ev=eventInfo(key(d));if(ev)b.append(make('span',ev.title,'cal-event'));}box.append(b);}return box;}
+ function monthGrid(y,m,large=false){const box=make('div',null,'mac-cal-month-grid');for(const w of weekdays)box.append(make('span',large?w:w.slice(0,2),'agenda-weekday'));const first=new Date(y,m,1,12),last=new Date(y,m+1,0,12).getDate();for(let i=0;i<(first.getDay()+6)%7;i++)box.append(make('span'));for(let i=1;i<=last;i++){const d=new Date(y,m,i,12),b=dayButton(d,large?'cal-month-day':'cal-mini-day',large);if(large){const ev=eventInfo(key(d));if(ev)b.append(make('span',ev.title,'cal-event'));}box.append(b);}return box;}
  function detail(){const el=E('macAgendaDetail');el.replaceChildren();const ev=eventInfo(selected),d=date(selected);const card=make('div',null,'cal-detail-card'+(ev?' event':''));card.append(make('strong',ev?.title||'Sem horário registado'),make('p',fmt(d,{dateStyle:'full'})));if(ev?.start&&ev?.end)card.append(make('p',ev.start+' – '+ev.end));if(ev?.breakStart&&ev?.breakEnd&&ev.start)card.append(make('p','Pausa: '+ev.breakStart+' – '+ev.breakEnd));if(!allowed())card.replaceChildren(make('strong','Calendário'),make('p',fmt(d,{dateStyle:'full'})),make('p','Não tens acesso à escala pessoal neste perfil.'));el.append(card);if(ev&&allowed()){const store=make('div',null,'cal-detail-card');store.append(make('strong',currentStore()?.name||'Loja'),make('p',session?.name||''));el.append(store);}}
  function timeline(days){
   const outer=make('div',null,'cal-timeline'),head=make('div',null,'cal-time-layout'),all=make('div',null,'cal-time-layout'),scroll=make('div',null,'cal-hours-scroll'),body=make('div',null,'cal-time-layout');
