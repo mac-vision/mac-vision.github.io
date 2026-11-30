@@ -9558,7 +9558,10 @@ function macRenderManagerStores(){
 <div id="macChatNudgeNotice" hidden><button type="button" id="macChatNudgeOpen"><span aria-hidden="true">👋</span><span><strong>NUDGE · Chat Vision</strong><small id="macChatNudgeText" role="status" aria-live="polite"></small></span></button><button type="button" id="macChatNudgeDismiss" aria-label="Fechar notificação">×</button></div>
 <style id="mac-chat-nudge-20261125">
 #macChatPanel #macChatStickers[hidden]{display:none!important}
-#macChatStickers{flex:0 1 auto;min-height:0;padding:8px 10px 10px;background:var(--surface);border-top:1px solid var(--border);display:flex;flex-direction:column;max-height:min(285px,40dvh);overflow:hidden}
+#macChatPanel #macChatStickers{position:absolute;z-index:12;left:var(--chat-sticker-left,10px);bottom:var(--chat-sticker-bottom,65px);width:var(--chat-sticker-width,min(300px,calc(100% - 20px)));box-sizing:border-box;min-height:0;padding:8px 10px 10px;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:14px;box-shadow:0 8px 26px #0005;display:flex;flex-direction:column;max-height:var(--chat-sticker-height,min(285px,40dvh));overflow:visible}
+#macChatPanel #macChatStickers::after{content:"";position:absolute;left:var(--chat-sticker-arrow,50%);bottom:-6px;width:10px;height:10px;transform:translateX(-50%) rotate(45deg);background:var(--surface);border-right:1px solid var(--border);border-bottom:1px solid var(--border);pointer-events:none}
+#macChatStickers .mac-sticker-heading{flex:0 0 auto}
+#macChatStickerGrid{flex:1 1 auto}
 .mac-sticker-heading{display:flex;align-items:center;justify-content:space-between;padding:0 2px 5px;font-size:13px}
 #macChatStickerClose{width:28px;height:28px;border:0;background:transparent;color:var(--text);font-size:22px;line-height:1;cursor:pointer}
 #macChatStickerGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;overflow-y:auto;overscroll-behavior:contain;padding:3px;min-height:0}
@@ -9740,8 +9743,9 @@ function macRenderManagerStores(){
   function updateStickerButton(){const btn=el('macChatStickerButton');if(!btn)return;btn.disabled=chatSending||!chatPermitted()||!hasChatTab();if(btn.disabled)closeStickers();}
   const stickerGrid=el('macChatStickerGrid');
   if(stickerGrid)stickerGrid.innerHTML=CHAT_STICKERS.map(sticker=>'<button type="button" data-sticker="'+escChat(sticker[0])+'" title="'+escChat(sticker[2])+'" aria-label="Enviar sticker: '+escChat(sticker[2])+'">'+stickerMarkup(sticker)+'</button>').join('');
-  el('macChatStickerButton')?.addEventListener('click',()=>{if(chatSending||!chatPermitted()||!hasChatTab())return;const panel=el('macChatStickers');if(el('macChatStickerButton').getAttribute('aria-expanded')==='true'){closeStickers();return;}setPresenceMenu(false);chatPeopleOpen=false;renderChatCloud();setChatMenuVisible(panel,true);el('macChatStickerButton').setAttribute('aria-expanded','true');});
+  el('macChatStickerButton')?.addEventListener('click',()=>{if(chatSending||!chatPermitted()||!hasChatTab())return;const panel=el('macChatStickers');if(el('macChatStickerButton').getAttribute('aria-expanded')==='true'){closeStickers();return;}setPresenceMenu(false);chatPeopleOpen=false;renderChatCloud();positionChatPopovers();setChatMenuVisible(panel,true);el('macChatStickerButton').setAttribute('aria-expanded','true');});
   el('macChatStickerClose')?.addEventListener('click',()=>{closeStickers();el('macChatStickerButton')?.focus();});
+  document.addEventListener('click',e=>{const panel=el('macChatStickers'),button=el('macChatStickerButton');if(button?.getAttribute('aria-expanded')==='true'&&!panel?.contains(e.target)&&!button.contains(e.target))closeStickers();});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&el('macChatStickerButton')?.getAttribute('aria-expanded')==='true'){closeStickers();el('macChatStickerButton')?.focus();}});
   stickerGrid?.addEventListener('click',async e=>{
     const btn=e.target.closest('[data-sticker]');if(!btn||chatSending||!chatPermitted()||!hasChatTab())return;
@@ -9911,6 +9915,20 @@ function macRenderManagerStores(){
     const rect=panel.getBoundingClientRect(),scale=rect.width/panel.offsetWidth||1;
     const top=head.offsetTop+head.offsetHeight+9;
     panel.style.setProperty('--chat-popover-top',top+'px');
+    const sticker=el('macChatStickerButton'),form=el('macChatForm');
+    if(sticker&&form){
+      const buttonRect=sticker.getBoundingClientRect(),formRect=form.getBoundingClientRect();
+      const center=(buttonRect.left+buttonRect.width/2-rect.left)/scale-panel.clientLeft;
+      const width=Math.min(300,Math.max(0,panel.clientWidth-20));
+      const left=Math.max(10,Math.min(panel.clientWidth-width-10,center-width/2));
+      const formTop=(formRect.top-rect.top)/scale-panel.clientTop;
+      const bottom=Math.max(8,panel.clientHeight-formTop+8);
+      panel.style.setProperty('--chat-sticker-width',width+'px');
+      panel.style.setProperty('--chat-sticker-left',left+'px');
+      panel.style.setProperty('--chat-sticker-arrow',Math.max(12,Math.min(width-12,center-left))+'px');
+      panel.style.setProperty('--chat-sticker-bottom',bottom+'px');
+      panel.style.setProperty('--chat-sticker-height',Math.max(0,Math.min(285,formTop-18))+'px');
+    }
     for(const [id,key] of [['macChatPresenceBtn','presence'],['macChatPeople','people']]){
       const button=el(id);if(!button)continue;
       const r=button.getBoundingClientRect(),x=(r.left+r.width/2-rect.left)/scale-panel.clientLeft;
@@ -9923,7 +9941,8 @@ function macRenderManagerStores(){
   window.addEventListener('resize',positionChatPopovers);
   if(typeof ResizeObserver==='function'){
     const head=el('macChatPanel')?.querySelector('.mac-chat-head');
-    if(head)new ResizeObserver(positionChatPopovers).observe(head);
+    const observer=new ResizeObserver(positionChatPopovers);
+    for(const node of [head,el('macChatPanel'),el('macChatForm')])if(node)observer.observe(node);
   }
   function setPresenceMenu(open){
     const menu=el('macChatPresenceMenu'),button=el('macChatPresenceBtn');if(!menu||!button)return;
@@ -10180,7 +10199,7 @@ function macRenderManagerStores(){
     if(edit){edit.hidden=!chatManager();edit.disabled=!hasChatTab();edit.setAttribute('aria-pressed',String(chatEditMode&&chatManager()));}
     if(del){del.hidden=!chatManager();del.disabled=!chatEditMode||!hasChatTab();}
     if(el('macChatStoreEnabled')){el('macChatStoreEnabled').checked=currentStoreEnabled();el('macChatStoreEnabled').disabled=!chatManager()||!cloudReady;}
-    if(chatPeopleOpen||el('macChatPresenceBtn')?.getAttribute('aria-expanded')==='true')positionChatPopovers();
+    if(chatPeopleOpen||el('macChatPresenceBtn')?.getAttribute('aria-expanded')==='true'||el('macChatStickerButton')?.getAttribute('aria-expanded')==='true')positionChatPopovers();
     markReadCloud();setChatStatus(cloudReady?'● Cloud · ligado':cloudReason,cloudReady);
   }
   el('macChatBubble')?.addEventListener('click',event=>{
