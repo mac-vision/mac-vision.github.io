@@ -18,6 +18,12 @@ body:has(#mainApp.is-locked)::before{content:none!important;display:none!importa
 body:is(.mac-starting,.mac-cloud-transition) #macMobileBackdrop{display:none!important}
 body.mac-starting:not(.mac-cloud-transition) #macStartupLoading,
 body.mac-cloud-transition #macCloudTransition{background:var(--bg,#e0e0e0)!important;opacity:1!important}
+/* Cor oficial do logótipo desde o primeiro desenho e durante login/logout. */
+html[data-theme] body #macStartupLoading .brand-mark.mac-loading-logo,
+html[data-theme] body #macCloudTransition .brand-mark.mac-loading-logo{
+ background:#BAD80A!important;color:#101c25!important;border:0!important;box-shadow:none!important;
+}
+
 </style>
 <title>MAC Vision</title>
 <meta name="application-name" content="MAC Vision">
