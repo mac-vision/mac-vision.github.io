@@ -16299,5 +16299,22 @@ window.addEventListener('focus',()=>{if(active())void refresh();void refreshUnre
 #mainApp #page-history .mac-history-totals.mac-sale-preview-grid:not(:has(#macHistoryCommissionTotal:not([hidden]))){grid-template-columns:minmax(0,1fr)!important}
 @media(max-width:500px){#mainApp #page-history .mac-history-totals.mac-sale-preview-grid{grid-template-columns:minmax(0,1fr)!important}}
 </style>
+<style id="mac-green-profile-photo-ring">
+/* Aro verde nas fotografias reais, sem alterar dimensões nem iniciais. */
+html[data-theme] body .employee-avatar:has(> img),
+html[data-theme] body .mac-inline-photo-preview:has(img),
+html[data-theme] body #setupManagerForm .rc-setup-photo-avatar:has(img:not([hidden])),
+html[data-theme] body img:is(.mac-chat-avatar,.mac-chat-message-avatar){
+ border:2px solid #299c21!important;
+ box-sizing:border-box!important;
+ border-radius:50%!important;
+}
+html[data-theme] body .mac-inline-photo-preview .employee-avatar:has(> img){
+ border:0!important;
+}
+html[data-theme] body #sessionInfo #activeUserPhoto[data-mail-unread] .employee-avatar:has(> img){
+ border:0!important;
+}
+</style>
 </body>
 </html>
