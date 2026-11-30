@@ -10015,8 +10015,11 @@ function macRenderManagerStores(){
         if(m.store_id!==chatStoreId())continue;
         if(m.role==='gestor'){
           const shop=shopRegistry.find(s=>s.id===m.store_id);
-          const manager=shop?.users?.find(u=>String(u.id)===String(m.user_id)&&u.role==='gestor'&&u.active!==false&&!u.adminOnly);
-          if(!manager)continue;
+          const manager=shop?.users?.find(u=>String(u.id)===String(m.user_id)&&u.role==='gestor'&&u.active!==false);
+          // Include the dedicated MAC Vision manager, but not other administrative accounts.
+          const macVisionManager=manager?.adminRole==='mac'&&manager?.isAreaMaster===true;
+          if(!manager||(!macVisionManager&&(manager.adminOnly||manager.isAreaMaster||manager.adminRole)))continue;
+          if(macVisionManager){const prev=list.get(m.user_id);if(!prev||m.store_id===chatStoreId())list.set(m.user_id,{...m,macVisionManager:true});continue;}
         }else if(m.role!=='colaborador')continue;
       }else if(role!=='admin' && m.role!=='colaborador')continue;
       // Gestor MAC Vision com perfil Cloud admin: todos os colaboradores ativos
@@ -10025,7 +10028,7 @@ function macRenderManagerStores(){
       const prev=list.get(m.user_id);
       if(!prev || m.store_id===chatStoreId())list.set(m.user_id,m);
     }
-    return [...list.values()].sort((a,b)=>a.display_name.localeCompare(b.display_name,'pt-PT'));
+    return [...list.values()].sort((a,b)=>Number(!!b.macVisionManager)-Number(!!a.macVisionManager)||a.display_name.localeCompare(b.display_name,'pt-PT'));
   }
   function chatStoreFor(recipientId){
     if(!recipientId)return chatStoreId();
@@ -10112,7 +10115,7 @@ function macRenderManagerStores(){
       const presence=chatPresenceFor(m.user_id);
       const lastSeen=m.user_id===null?'':presenceLabel(m.user_id);
       const lastSeenTime=p&&Number.isFinite(new Date(p).getTime())?new Date(p).toLocaleString('pt-PT'):'';
-      return '<button type="button" class="mac-chat-person '+(chatRecipient===m.user_id?'active':'')+'" data-cloud-person="'+escChat(m.user_id??'todos')+'"><span class="mac-chat-presence mac-chat-status-dot '+presence+'" title="'+CHAT_PRESENCE_LABELS[presence]+'" aria-label="'+CHAT_PRESENCE_LABELS[presence]+'"></span>'+(m.user_id===null?'<span class="mac-chat-avatar-fallback" aria-hidden="true">👥</span>':avatarFor(m.display_name,chatContactPhoto(m.user_id),'small'))+'<span class="mac-chat-person-label"><span class="mac-chat-person-name">'+escChat(m.display_name)+'</span>'+(lastSeen?'<small class="mac-chat-last-seen" title="'+escChat(lastSeenTime)+'">'+escChat(lastSeen)+'</small>':'')+'</span>'+(count?'<span class="mac-chat-person-count">'+count+'</span>':'')+'</button>';
+      return '<button type="button" class="mac-chat-person '+(chatRecipient===m.user_id?'active':'')+'" data-cloud-person="'+escChat(m.user_id??'todos')+'"><span class="mac-chat-presence mac-chat-status-dot '+presence+'" title="'+CHAT_PRESENCE_LABELS[presence]+'" aria-label="'+CHAT_PRESENCE_LABELS[presence]+'"></span>'+(m.user_id===null?'<span class="mac-chat-avatar-fallback" aria-hidden="true">👥</span>':avatarFor(m.display_name,chatContactPhoto(m.user_id),'small'))+'<span class="mac-chat-person-label"><span class="mac-chat-person-name">'+escChat(m.display_name)+(m.macVisionManager?' · Gestor MAC Vision':'')+'</span>'+(lastSeen?'<small class="mac-chat-last-seen" title="'+escChat(lastSeenTime)+'">'+escChat(lastSeen)+'</small>':'')+'</span>'+(count?'<span class="mac-chat-person-count">'+count+'</span>':'')+'</button>';
     }).join('') : '<div class="smalltext muted" style="padding:12px">'+escChat(cloudReason)+'</div>';
     if(all&&peopleMarkup!==chatPeopleMarkup&&(!chatPeopleOpen||all.hidden||Date.now()>=chatPeopleTouchUntil)){
       const previousScroll=all.scrollTop;
