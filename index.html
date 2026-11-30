@@ -1318,9 +1318,9 @@ input.mac-calendar-only[type="datetime-local"]{
 #page-sales #saleForm .form-grid>.field:nth-child(1), #page-sales #saleForm .form-grid>.field:nth-child(2){grid-column:span 2}
 #page-sales #saleForm .form-grid>.field.mac-sale-points{grid-column:span 2}
 #page-sales #saleForm .form-grid .field label{line-height:1.35}
-#page-sales .mac-sale-preview-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:18px}
-#page-sales .mac-sale-preview-grid .form-preview{margin:0;min-height:87px;padding:14px 15px}
-#page-sales .mac-sale-preview-grid .form-preview .points{font-size:23px;white-space:nowrap}
+:is(#page-sales,#page-history) .mac-sale-preview-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:18px}
+:is(#page-sales,#page-history) .mac-sale-preview-grid .form-preview{margin:0;min-height:87px;padding:14px 15px}
+:is(#page-sales,#page-history) .mac-sale-preview-grid .form-preview .points{font-size:23px;white-space:nowrap}
 #page-history .mac-history-totals{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin:0 0 16px}
 #page-history .mac-history-total{display:flex;align-items:center;gap:10px;border:1px solid var(--border);background:var(--surface2);padding:8px 13px;border-radius:10px;font-size:12px}
 #page-history .mac-history-total strong{font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -1331,7 +1331,7 @@ input.mac-calendar-only[type="datetime-local"]{
 @media (max-width:850px){#page-sales #saleForm .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 #page-sales #saleForm .form-grid>.field:nth-child(1), #page-sales #saleForm .form-grid>.field:nth-child(2){grid-column:span 1}
 #page-sales #saleForm .form-grid>.field.mac-sale-points{grid-column:1/-1}}
-@media (max-width:500px){#page-sales .mac-sale-preview-grid{grid-template-columns:1fr}
+@media (max-width:500px){:is(#page-sales,#page-history) .mac-sale-preview-grid{grid-template-columns:1fr}
 #page-history .mac-history-totals{justify-content:stretch}
 #page-history .mac-history-total{flex:1 1 170px;justify-content:space-between}}
 </style>
@@ -1414,7 +1414,7 @@ input.mac-calendar-only[type="datetime-local"]{
 #page-sales .form-grid.mac-sale-four .mac-sale-quantity{grid-column:span 1!important}
 #page-sales #saleForm .form-grid.mac-sale-four>.field.mac-sale-quantity{grid-column:span 1!important}
 #page-sales .mac-sale-points{display:none!important}
-#page-sales .mac-sale-preview-grid strong{font-size:13px!important;letter-spacing:.4px!important}
+:is(#page-sales,#page-history) .mac-sale-preview-grid strong{font-size:13px!important;letter-spacing:.4px!important}
 #page-history .mac-history-header{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:14px!important;flex-wrap:wrap}
 #page-history .mac-history-header .mac-history-filters{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;align-items:center}
 #page-history .mac-history-tools{display:flex;align-items:stretch;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin:12px 0 15px}
@@ -1501,7 +1501,7 @@ input.mac-calendar-only[type="datetime-local"]{
 #page-sales #saleForm .form-grid.mac-sale-four{grid-template-columns:repeat(3,minmax(0,1fr))!important}
 #page-sales #saleForm .form-grid.mac-sale-four>.field.mac-sale-product, 
 #page-sales #saleForm .form-grid.mac-sale-four>.field.mac-sale-quantity{grid-column:span 1!important}
-#page-sales .mac-sale-preview-grid{grid-template-columns:1fr!important}
+:is(#page-sales,#page-history) .mac-sale-preview-grid{grid-template-columns:1fr!important}
 #page-history .mac-history-totals{display:flex;gap:8px;align-items:center;justify-content:flex-end}
 #page-history .mac-history-total{min-width:170px;justify-content:space-between}
 @media (max-width:780px){#page-sales #saleForm .form-grid.mac-sale-four{grid-template-columns:1fr!important}}
@@ -2067,7 +2067,7 @@ body.mac-starting:not(.mac-cloud-transition) #macStartupLoading{position:fixed;i
  <div class="surface card"><div class="section-head"><div><h2>Senhas importadas</h2><p class="muted smalltext">Consulta os registos de MOVIIK; inclui estado, espera e atendimento.</p></div><div class="filter-row"><input id="ticketSearch" placeholder="Procurar senha, AL ou serviço"><button class="btn small" id="macTicketImportShortcut" data-go="imports" aria-label="Importar senhas MOVIIK" title="Importar senhas MOVIIK">▲</button></div></div><div class="tablewrap" id="ticketTable"></div></div>
 </section>
 <section id="page-history" class="page">
- <div class="surface card"><div class="section-head"><div><h2>Histórico de Vendas</h2><p class="muted smalltext" id="historyHelp">Consulta, edita e exporta as vendas registadas.</p></div><div class="filter-row"><select id="historyEmployee" aria-label="Filtrar colaborador"></select><select id="historyKind"><option value="">Todas as famílias</option><option value="fixed">Fixo</option><option value="mobile">Móvel</option><option value="mark">Marcações</option><option value="business">Mais negócios</option><option value="var">VAR</option><option value="tlmk">TLMK</option></select><input id="historyDate" type="date" aria-label="Filtrar vendas por data" title="Escolher data das vendas"><button type="button" class="btn small" id="historyAllDates">Todas as datas</button><button class="btn primary mac-new-sale-btn" data-go="sales">＋ NOVA VENDA</button><div class="mac-history-totals"><div class="mac-history-total"><span>Total Ponderação</span><strong id="historyTotalPoints" class="green">0,00</strong></div></div></div></div><div class="tablewrap" id="historyTable"></div></div>
+ <div class="surface card"><div class="section-head"><div><h2>Histórico de Vendas</h2><p class="muted smalltext" id="historyHelp">Consulta, edita e exporta as vendas registadas.</p></div><div class="filter-row"><select id="historyEmployee" aria-label="Filtrar colaborador"></select><select id="historyKind"><option value="">Todas as famílias</option><option value="fixed">Fixo</option><option value="mobile">Móvel</option><option value="mark">Marcações</option><option value="business">Mais negócios</option><option value="var">VAR</option><option value="tlmk">TLMK</option></select><input id="historyDate" type="date" aria-label="Filtrar vendas por data" title="Escolher data das vendas"><button type="button" class="btn small" id="historyAllDates">Todas as datas</button><button class="btn primary mac-new-sale-btn" data-go="sales">＋ NOVA VENDA</button><div class="mac-history-totals mac-sale-preview-grid"><div class="form-preview"><div><strong>TOTAL PONDERAÇÃO</strong></div><div class="points" id="historyTotalPoints">0,00</div></div></div></div></div><div class="tablewrap" id="historyTable"></div></div>
 </section>
 <section id="page-config" class="page">
  <div id="configHome">
@@ -7393,15 +7393,15 @@ function macCommissionShowStatus(){
 #page-sales #saleForm #markFirstWrap,
 #page-sales #saleForm .mac-sale-points{display:none!important}
 #page-sales #saleForm .mac-sale-catalog-grid [hidden]{display:none!important}
-#page-sales .mac-sale-preview-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px}
-#page-sales .mac-sale-preview-grid .form-preview{min-width:0;overflow:hidden;gap:8px}
-#page-sales .mac-sale-preview-grid .form-preview .points{font-size:clamp(21px,2vw,29px)!important;font-variant-numeric:tabular-nums;white-space:nowrap}
+:is(#page-sales,#page-history) .mac-sale-preview-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px}
+:is(#page-sales,#page-history) .mac-sale-preview-grid .form-preview{min-width:0;overflow:hidden;gap:8px}
+:is(#page-sales,#page-history) .mac-sale-preview-grid .form-preview .points{font-size:clamp(21px,2vw,29px)!important;font-variant-numeric:tabular-nums;white-space:nowrap}
 #page-sales .mac-catalog-hint{font-size:12px;line-height:1.45;color:var(--muted);margin:8px 0 12px}
 #page-sales .mac-catalog-hint.warning{color:#a56308}
 #page-sales .mac-catalog-hint.ok{color:var(--accent)}
-#page-sales .mac-commission-preview{border-color:var(--border)!important;background:var(--surface2)!important}
-#page-sales .mac-commission-preview .points{color:var(--accent)!important}
-#page-sales .mac-commission-preview .points.is-unmatched{font-size:17px!important;color:var(--muted)!important}
+:is(#page-sales,#page-history) .mac-commission-preview{border-color:var(--border)!important;background:var(--surface2)!important}
+:is(#page-sales,#page-history) .mac-commission-preview .points{color:var(--accent)!important}
+:is(#page-sales,#page-history) .mac-commission-preview .points.is-unmatched{font-size:17px!important;color:var(--muted)!important}
 #page-history .mac-history-commission-total{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;min-width:155px;background:var(--surface2);font-weight:800;text-align:center}
 #page-history .mac-history-commission-total span{font-size:12px;color:var(--muted)}
 #page-history .mac-history-commission-total strong{font-size:19px;color:var(--accent);font-variant-numeric:tabular-nums}
@@ -7410,11 +7410,11 @@ function macCommissionShowStatus(){
 #page-sales .sale-latest-row .mac-comm-line{margin-top:5px;font-size:12px;font-weight:650;color:var(--muted)}
 html[data-theme="uni"] #page-sales #saleForm .mac-sale-catalog-grid select,
 html[data-theme="uni"] #page-sales #saleForm .mac-sale-catalog-grid input{background:#fff;border-color:#d5ddca;color:#1f2b21}
-html[data-theme="uni"] #page-sales .mac-commission-preview{background:#f5f9e9!important;border-color:#cedfa8!important}
+html[data-theme="uni"] :is(#page-sales,#page-history) .mac-commission-preview{background:#f5f9e9!important;border-color:#cedfa8!important}
 html[data-theme="uni"] #page-history .mac-history-commission-total{background:#f6f9eb;border-color:#d6dfc9}
 @media(max-width:1240px){#page-sales #saleForm .mac-sale-catalog-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:790px){#page-sales #saleForm .mac-sale-catalog-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:480px){#page-sales #saleForm>.form-grid{grid-template-columns:1fr!important}#page-sales #saleForm .mac-sale-catalog-grid{grid-template-columns:1fr}#page-sales .mac-sale-preview-grid{grid-template-columns:1fr!important}#page-history .mac-history-commission-total{width:100%;min-width:0}}
+@media(max-width:480px){#page-sales #saleForm>.form-grid{grid-template-columns:1fr!important}#page-sales #saleForm .mac-sale-catalog-grid{grid-template-columns:1fr}:is(#page-sales,#page-history) .mac-sale-preview-grid{grid-template-columns:1fr!important}#page-history .mac-history-commission-total{width:100%;min-width:0}}
 
 #page-sales #saleForm .mac-sale-notes{width:100%;margin:0 0 14px!important}
 
@@ -7679,12 +7679,13 @@ html[data-theme="uni"] #page-history .mac-history-commission-total{background:#f
    const known=sales.filter(r=>r.meta&&r.meta.catalogCommissionTotal!==null&&r.meta.catalogCommissionTotal!==undefined&&Number.isFinite(Number(r.meta.catalogCommissionTotal)));
    const sum=known.reduce((a,x)=>a+Number(x.meta.catalogCommissionTotal),0);
    let panel=document.getElementById('macHistoryCommissionTotal');
-   if(!panel){panel=document.createElement('div');panel.className='mac-history-commission-total';panel.id='macHistoryCommissionTotal';panel.innerHTML='<span>Total Comissão</span><strong id="macHistoryCommissionValue">—</strong>';}
+   if(!panel){panel=document.createElement('div');panel.className='form-preview mac-commission-preview';panel.id='macHistoryCommissionTotal';panel.innerHTML='<strong>TOTAL COMISSÃO</strong><div class="points is-unmatched" id="macHistoryCommissionValue">—</div>';}
    const parent=byId('historyTotalPoints')?.closest('.mac-history-totals')||byId('historyTotalPoints')?.parentElement?.parentElement;
    if(parent&&!panel.isConnected)parent.appendChild(panel);
    const showCommission=macCanViewCommission();
    panel.hidden=!showCommission;
    byId('macHistoryCommissionValue').textContent=showCommission&&known.length?euro(sum):'—';
+   byId('macHistoryCommissionValue').classList.toggle('is-unmatched',!showCommission||!known.length);
    byId('historyTotalPoints').textContent=pts(sales.reduce((a,s)=>a+Number(s.points||0),0));
    if(!table)return;
    const ths=[...table.querySelectorAll('thead th')];
@@ -12240,7 +12241,7 @@ html[data-theme="uni"].mac-dark #accessStoresPanel #macOpenNewStorePopup{color:#
    const money=value=>value==null||!Number.isFinite(Number(value))?'—':Number(value).toLocaleString('pt-PT',{style:'currency',currency:'EUR'});
    E('historyTotalPoints').textContent=total.toLocaleString('pt-PT',{minimumFractionDigits:2,maximumFractionDigits:2});
    if(E('macHistoryCommissionTotal'))E('macHistoryCommissionTotal').hidden=!showCommission;
-   if(E('macHistoryCommissionValue'))E('macHistoryCommissionValue').textContent=showCommission&&knownCommission.length?money(commission):'—';
+   if(E('macHistoryCommissionValue')){E('macHistoryCommissionValue').textContent=showCommission&&knownCommission.length?money(commission):'—';E('macHistoryCommissionValue').classList.toggle('is-unmatched',!showCommission||!knownCommission.length);}
    const fam=typeof family==='object'?family:{};
    E('historyHelp').textContent='Consulta, edita e exporta as vendas registadas.';
    E('historyTable').innerHTML=results.length?`<table class="tbl history-grid"><thead><tr><th class="mac-collab-center">Colaborador</th><th>Loja</th><th>Data</th><th>Hora</th><th>Família</th><th>Produto / Ação</th><th>Qtd.</th><th>Pond.</th>${showCommission?'<th class="mac-sale-hist-money">Comissão</th>':''}<th>Gerir</th></tr></thead><tbody>${results.slice(0,350).map(r=>{
@@ -12537,9 +12538,9 @@ html[data-theme="uni"].mac-dark{--bg:#17181c;--nav:#24252c;--surface:#31323a;--s
 html[data-theme="uni"].mac-dark :is(body,.main,#mainApp,.auth-screen){background:#17181c!important;color:#f5f6f8!important}
 html[data-theme="uni"].mac-dark .sidebar{background:#24252c!important}
 html[data-theme="uni"].mac-dark :is(.surface,.card,.metric,.access-section,.config-menu-tile,.mac-edit-dialog,dialog[open],.mac-user-profile,.upload-box,.mac-catalog-card,.mac-aggregate-store-card){background:#31323a!important;background-image:none!important;color:#f5f6f8!important;border-color:#52535d!important}
-html[data-theme="uni"].mac-dark :is(.form-preview,.mac-commission-preview,#page-sales .form-preview,#page-sales .mac-commission-preview,#page-sales .mac-sale-preview-grid .form-preview){background:#3a3b44!important;background-image:none!important;color:#f5f6f8!important;border:1px solid #585963!important}
-html[data-theme="uni"].mac-dark :is(#page-sales .form-preview strong,#page-sales .mac-commission-preview strong,#page-sales .mac-commission-preview .points){color:#f5f6f8!important}
-html[data-theme="uni"].mac-dark #page-sales .form-preview .points{color:#bad80a!important}
+html[data-theme="uni"].mac-dark :is(.form-preview,.mac-commission-preview,:is(#page-sales,#page-history) .form-preview,:is(#page-sales,#page-history) .mac-commission-preview,:is(#page-sales,#page-history) .mac-sale-preview-grid .form-preview){background:#3a3b44!important;background-image:none!important;color:#f5f6f8!important;border:1px solid #585963!important}
+html[data-theme="uni"].mac-dark :is(:is(#page-sales,#page-history) .form-preview strong,:is(#page-sales,#page-history) .mac-commission-preview strong,:is(#page-sales,#page-history) .mac-commission-preview .points){color:#f5f6f8!important}
+html[data-theme="uni"].mac-dark :is(#page-sales,#page-history) .form-preview .points{color:#bad80a!important}
 html[data-theme="uni"].mac-dark :is(.mac-font-option,.mac-night-shift-switch,.mac-night-shift-setting,.mac-custom-font-card,.mac-multishop-field,.mac-shop-checkbox){background:#3a3b44!important;color:#f5f6f8!important;border-color:#555761!important}
 html[data-theme="uni"].mac-dark :is(.mac-font-option strong,.mac-font-option small,.mac-multishop-field legend){color:#f5f6f8!important}
 html[data-theme="uni"].mac-dark .mac-dark-trigger{color:#f5f6f8!important}
@@ -14000,8 +14001,8 @@ html[data-theme="uni"].mac-dark #accessStoresPanel #macOpenNewStorePopup {
 })();
 </script>
 <style id="mac-no-schedule-no-commission">
-#mainApp:not(.mac-schedule-enabled) #nav [data-go="schedule"],#mainApp:not(.mac-schedule-enabled) #page-schedule,[data-go="schedule"]:not(#nav [data-go="schedule"]):not(#macOverviewScheduleButton),#iosCollaboratorSchedule,#macShareSchedule,#mainApp:not(.mac-commission-enabled) #page-sales .mac-commission-preview,#mainApp:not(.mac-commission-enabled) #page-history #macHistoryCommissionTotal,#mainApp:not(.mac-commission-enabled) #page-history .mac-sale-hist-money{display:none!important}
-#mainApp:not(.mac-commission-enabled) #page-sales .mac-sale-preview-grid{grid-template-columns:minmax(0,1fr)!important}
+#mainApp:not(.mac-schedule-enabled) #nav [data-go="schedule"],#mainApp:not(.mac-schedule-enabled) #page-schedule,[data-go="schedule"]:not(#nav [data-go="schedule"]):not(#macOverviewScheduleButton),#iosCollaboratorSchedule,#macShareSchedule,#mainApp:not(.mac-commission-enabled) :is(#page-sales,#page-history) .mac-commission-preview,#mainApp:not(.mac-commission-enabled) #page-history #macHistoryCommissionTotal,#mainApp:not(.mac-commission-enabled) #page-history .mac-sale-hist-money{display:none!important}
+#mainApp:not(.mac-commission-enabled) :is(#page-sales,#page-history) .mac-sale-preview-grid{grid-template-columns:minmax(0,1fr)!important}
 #mainApp.mac-collaborator-commission #page-schedule .mac-shift-small-actions{display:none!important}
 #page-dashboard .dash-three{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
 @media(max-width:1250px){#page-dashboard .dash-three{grid-template-columns:repeat(2,minmax(0,1fr))}#page-dashboard .dash-three>.surface.card:has(#todaySchedule){grid-column:1/-1}}
@@ -14865,8 +14866,8 @@ html[data-theme="uni"]:not(.mac-dark) #macPersonalizationBadge{
 :is(#macMobilePortabilityDialog,#macPromoFlashDialog) .mac-sale-confirm-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 :is(#macMobilePortabilityDialog,#macPromoFlashDialog) .btn{min-width:0;min-height:48px;font-size:24px}
 html body :is(#macMobilePortabilityDialog,#macPromoFlashDialog) .btn{background:transparent!important;border-color:var(--border)!important;transition:background-color .15s ease,border-color .15s ease}
-html body :is(#macMobilePortabilityDialog,#macPromoFlashDialog) .btn[value="yes"]:is(:hover,:active,:focus-visible){background:#16a34a!important;border-color:#16a34a!important}
-html body :is(#macMobilePortabilityDialog,#macPromoFlashDialog) .btn[value="no"]:is(:hover,:active,:focus-visible){background:#dc2626!important;border-color:#dc2626!important}
+html body :is(#macMobilePortabilityDialog,#macPromoFlashDialog) .btn[value="yes"]:is(:hover,:active,:focus-visible){background:#21ce83!important;border-color:#21ce83!important}
+html body :is(#macMobilePortabilityDialog,#macPromoFlashDialog) .btn[value="no"]:is(:hover,:active,:focus-visible){background:#ff667e!important;border-color:#ff667e!important}
 #historyTable .mac-sale-actions{min-width:max-content;flex-wrap:nowrap}
 #historyTable .mac-history-portability{background:var(--surface2);border-color:var(--border)}
 </style>
@@ -16247,6 +16248,15 @@ window.addEventListener('focus',()=>{if(active())void refresh();void refreshUnre
 #macVisionPermissions[data-permission-columns="2"] .mac-collaborator-permission-card>.mac-permission-row{grid-template-columns:minmax(0,1fr) 125px 145px!important}
 #macVisionPermissions[data-permission-columns="1"] .mac-collaborator-permission-card>.mac-permission-row{grid-template-columns:minmax(0,1fr) 145px!important}}
 @media(max-width:900px){#macVisionPermissions .mac-collaborator-permission-card>.mac-permission-row{display:flex!important;flex-wrap:wrap;align-items:center!important;gap:12px!important}#macVisionPermissions .mac-collaborator-permission-card>.mac-permission-row>div:first-child{flex:1 1 100%;min-width:0}#macVisionPermissions .mac-collaborator-permission-card>.mac-permission-row>.mac-permission-toggle{flex:0 1 auto}}
+</style>
+<style id="mac-history-sale-preview-parity">
+/* Totais do Histórico: componentes e estilos partilhados com o Registo de Vendas. */
+#mainApp #page-history .mac-history-totals.mac-sale-preview-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px!important;width:100%;flex:1 1 100%;min-width:0;margin:0 0 16px}
+#mainApp #page-history .mac-history-totals>.form-preview{box-sizing:border-box;width:100%;min-width:0}
+#mainApp #page-history #macHistoryCommissionTotal[hidden]{display:none!important}
+#mainApp:not(.mac-commission-enabled) #page-history .mac-history-totals.mac-sale-preview-grid,
+#mainApp #page-history .mac-history-totals.mac-sale-preview-grid:not(:has(#macHistoryCommissionTotal:not([hidden]))){grid-template-columns:minmax(0,1fr)!important}
+@media(max-width:500px){#mainApp #page-history .mac-history-totals.mac-sale-preview-grid{grid-template-columns:minmax(0,1fr)!important}}
 </style>
 </body>
 </html>
