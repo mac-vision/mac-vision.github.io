@@ -5180,12 +5180,45 @@ async function start(){
  const mgrSelect=$id('accessManagersView');let managerAllMode=false;
  let allUsersMode=false;
  const userPicker=$id('accessUsersView'),userProfiles=$id('userProfiles');
+ // O diretório de login não contém CAV, SFID, email ou contacto.
+ // Completar apenas a apresentação com os dados autorizados da loja, sem regravar o registo.
+ function hydrateUserCards(stores,globalMode){
+  if(!userProfiles||$id('accessUsersPanel')?.hidden||session?.role!=='gestor')return;
+  const owner=session,groups=new Map();
+  for(const card of userProfiles.querySelectorAll('.mac-user-profile')){
+   const btn=card.querySelector(globalMode?'[data-global-user-action="edit"]':'[data-profile-edit]');
+   if(!btn)continue;
+   const shopId=globalMode?btn.dataset.globalUserShop:stores[0]?.id;
+   const id=globalMode?btn.dataset.globalUserId:btn.dataset.profileEdit;
+   const st=stores.find(x=>x.id===shopId),u=st?.users?.find(x=>x.id===id);
+   if(!u||!macCanAdministerStore(shopId)||!['cav','sfid','email','contacto'].some(k=>u[k]==null))continue;
+   if(!groups.has(shopId))groups.set(shopId,[]);
+   groups.get(shopId).push({card,u,st});
+  }
+  for(const [shopId,cards] of groups){
+   void dataForStore(shopId).then(data=>{
+    if(session!==owner||!macCanAdministerStore(shopId))return;
+    for(const {card,u,st} of cards){
+     if(!card.isConnected||!userProfiles.contains(card))continue;
+     const matches=(data.employees||[]).filter(x=>norm(x.name)===norm(u.employee||u.name));
+     if(matches.length!==1)continue;
+     const p=profileFields(u,matches[0]),details=card.querySelector('.mac-user-details');
+     if(!details)continue;
+     details.innerHTML=(globalMode?'<div><b>Loja:</b> '+h(st.name)+'</div>':'')+'<div><b>CAV:</b> '+h(p.cav||'—')+' &nbsp;|&nbsp; <b>SFID:</b> '+h(p.sfid||'—')+'</div><div><b>Email:</b> '+h(p.email||'—')+'</div><div><b>Contacto:</b> '+h(p.contacto||'—')+'</div>';
+    }
+   }).catch(err=>console.warn('MAC Vision: não foi possível completar a ficha da loja.',err?.message));
+  }
+ }
  const priorAccess=renderAccess;
  renderAccess=function(...args){
   const result=priorAccess.apply(this,args);
-  if(!macGlobalSettingsScope()||!userPicker||!userProfiles)return result;
+  if(!userPicker||!userProfiles)return result;
+  if(!macGlobalSettingsScope()){
+   const shop=viewedAccessShop();if(shop)hydrateUserCards([shop],false);
+   return result;
+  }
   if(!userPicker.querySelector('option[value="__all_users__"]'))userPicker.add(new Option('Todas as Lojas','__all_users__'),0);
-  if(!allUsersMode)return result;
+  if(!allUsersMode){const shop=viewedAccessShop();if(shop)hydrateUserCards([shop],false);return result;}
   userPicker.value='__all_users__';
   $id('accessCurrentStore').textContent='Todas as Lojas';
   $id('accessCurrentStore').title='Todas as Lojas';
@@ -5199,6 +5232,7 @@ async function start(){
    }).join('');
    return `<section class="mac-global-user-group"><h3>${h(st.name)}</h3><div class="mac-user-list">${cards||'<p class="smalltext muted">Sem utilizadores nesta loja.</p>'}</div></section>`;
   }).join('')||'<p class="smalltext muted">Sem lojas disponíveis.</p>';
+  hydrateUserCards(stores,true);
   return result;
  };
  userPicker?.addEventListener('change',e=>{
