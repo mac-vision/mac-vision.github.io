@@ -15852,11 +15852,11 @@ function drawReading(){
  const meta=node('div',null,'mail-reading-meta');meta.append(node('span','📁 '+folders[folder][0]),node('time',mailDate(r.updated_at,true)));
  header.append(avatar,info,meta);
  const actions=node('div',null,'mail-actions');
- if(folder==='trash')actions.append(button('Eliminar definitivamente',()=>{if(confirm('Eliminar esta mensagem da tua caixa?'))void move('delete',r.id);}));
+ if(folder==='trash')actions.append(button('🗑️',()=>{if(confirm('Eliminar esta mensagem da tua caixa?'))void move('delete',r.id);},'Eliminar definitivamente'));
  else actions.append(button('🗑️',()=>move('trash',r.id),'Mover para o lixo'));
  if(folder==='drafts')actions.append(button('Editar rascunho',()=>openCompose(r)));
  if(folder==='inbox')actions.append(button('↩️',()=>openCompose(null,r),'Responder'),button('📧',()=>move('junk',r.id),'Indesejada'));
- if(folder==='junk'||folder==='trash')actions.append(button('Restaurar',()=>move('restore',r.id)));
+ if(folder==='junk'||folder==='trash')actions.append(button('♻',()=>move('restore',r.id),'Restaurar'));
  const actionWrap=node('div',null,'mail-action-wrap');actionWrap.append(actions);
  const body=node('div',r.body||'','mail-body');
  host.append(header,actionWrap,body);
