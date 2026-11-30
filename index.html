@@ -2725,19 +2725,24 @@ function signalMacLocalChange(kind,shopId){
 let macRefreshPromise=null;
 async function macRefreshLocalState(){
  if(macRefreshPromise)return macRefreshPromise;
- if(!session||!currentShopId||saveTimer!==null||macStateDirty||!['dashboard','history','ios','tickets','daily'].includes(page))return;
- const shopId=currentShopId;
+ if(!session||!currentShopId||saveTimer!==null||macStateDirty)return;
+ const normalPages=['dashboard','history','ios','tickets','daily'];
+ const administrator=session.role==='gestor'&&macIsAreaSession()&&macSessionProfileLabel()==='Administrador';
+ if(!administrator&&!normalPages.includes(page))return;
+ const shopId=currentShopId,owner=session,revision=macStateRevision;
  macRefreshPromise=(async()=>{
   const saved=await readKey('store:'+shopId);
-  if(!saved||!session||currentShopId!==shopId||saveTimer!==null||macStateDirty)return;
+  if(!saved||session!==owner||currentShopId!==shopId||saveTimer!==null||macStateDirty||macStateRevision!==revision)return;
   const fields=['sales','tickets','schedules','employees','imports','weights','storeDailyTargets','macScheduleRowsByMonth','macScheduleAliasesByMonth'];
-  if(saved.__macWriteRevision&&saved.__macWriteRevision===state.__macWriteRevision)return;
+  const permissionChanged=JSON.stringify(saved.macPagePermissions||{})!==JSON.stringify(state.macPagePermissions||{})||saved.macRequireScheduledShift!==state.macRequireScheduledShift;
+  if(!permissionChanged&&saved.__macWriteRevision&&saved.__macWriteRevision===state.__macWriteRevision)return;
   const hasVersions=Boolean(saved.__macWriteRevision&&state.__macWriteRevision);
-  if((hasVersions&&saved.__macWriteRevision!==state.__macWriteRevision)||(!hasVersions&&fields.some(field=>JSON.stringify(saved[field]||[])!==JSON.stringify(state[field]||[])))){
+  if(permissionChanged||(hasVersions&&saved.__macWriteRevision!==state.__macWriteRevision)||(!hasVersions&&fields.some(field=>JSON.stringify(saved[field]||[])!==JSON.stringify(state[field]||[])))){
     const selectedDate=state.selectedDate;
     state=shape(saved);
     state.selectedDate=isCollaborator()?localTodayIso():selectedDate;
-    updateDateView();render();
+    if(normalPages.includes(page)){updateDateView();render();}
+    if(permissionChanged)refreshNavigation();
   }
  })().catch(error=>console.warn('Releitura local não concluída',error))
    .finally(()=>{macRefreshPromise=null});
@@ -7837,12 +7842,16 @@ html[data-theme="uni"] #macCollapseSidebar{background:#34353e!important;color:#f
   return ['dashboard','sales','history','daily','ios','config','schedule'].includes(key);
  };
  const isAdmin=()=>session?.role==='gestor';
+ const canManagePagePermission=key=>permissionProfile()!=='administrador'||canShow(key);
+ window.macCanManagePagePermission=canManagePagePermission;
  window.macCollaboratorAccessAllowed=key=>canShow(key);
  const labelFor=key=>permissionPages.find(x=>x[0]===key)?.[2]||key;
  function renderPermissions(){const root=el('macVisionPermissions');if(!root)return;
   const roles=editableRoles();root.dataset.permissionColumns=String(roles.length);
   const permissionRow=([key,icon,title])=>`<div class="mac-permission-row"><div><div class="mac-permission-title">${esc(icon)} ${esc(title)}</div><div class="mac-permission-note">Visibilidade configurável por perfil</div></div>${roles.map(role=>`<label class="mac-permission-toggle"><input type="checkbox" data-mac-permission="${key}" data-mac-role="${role}" ${canShow(key,role,true)?'checked':''}><span class="mac-toggle-track" aria-hidden="true"></span><span>${({administrador:'Administrador',gestor:'Gestor',colaborador:'Colaborador'})[role]}</span></label>`).join('')}</div>`;
-  root.innerHTML=`<section class="mac-collaborator-permission-card" aria-label="Acessos da Visão Colaborador">${collaboratorPages.map(permissionRow).join('')}</section>`+macPages.map(permissionRow).join('')+`<div class="mac-permission-row mac-schedule-access-row"><div><div class="mac-permission-title">🔒 Segurança de acesso pela escala</div><div class="mac-permission-note">Por defeito, colaboradores têm acesso desde 15 minutos antes do turno até 15 minutos após a hora de saída. Folga, férias, faltas e dias sem escala bloqueiam. Administradores e Gestores de Loja têm acesso sem escala e podem gerir esta opção.</div></div><label class="mac-permission-toggle"><input type="checkbox" id="macRequireScheduledShift" ${state.macRequireScheduledShift!==false?'checked':''}><span class="mac-toggle-track" aria-hidden="true"></span><span>${state.macRequireScheduledShift!==false?'Ativa':'Desativada'}</span></label></div>`;
+  const visibleCollaboratorPages=collaboratorPages.filter(([key])=>canManagePagePermission(key));
+  const visibleMacPages=macPages.filter(([key])=>canManagePagePermission(key));
+  root.innerHTML=(visibleCollaboratorPages.length?`<section class="mac-collaborator-permission-card" aria-label="Acessos da Visão Colaborador">${visibleCollaboratorPages.map(permissionRow).join('')}</section>`:'')+visibleMacPages.map(permissionRow).join('')+(canManagePagePermission('schedule')?`<div class="mac-permission-row mac-schedule-access-row"><div><div class="mac-permission-title">🔒 Segurança de acesso pela escala</div><div class="mac-permission-note">Por defeito, colaboradores têm acesso desde 15 minutos antes do turno até 15 minutos após a hora de saída. Folga, férias, faltas e dias sem escala bloqueiam. Administradores e Gestores de Loja têm acesso sem escala e podem gerir esta opção.</div></div><label class="mac-permission-toggle"><input type="checkbox" id="macRequireScheduledShift" ${state.macRequireScheduledShift!==false?'checked':''}><span class="mac-toggle-track" aria-hidden="true"></span><span>${state.macRequireScheduledShift!==false?'Ativa':'Desativada'}</span></label></div>`:'');
   const gate=root.querySelector('.mac-schedule-access-row');
   const shiftRow=root.querySelector('input[data-mac-permission="schedule"]')?.closest('.mac-permission-row');
   if(gate&&shiftRow)shiftRow.appendChild(gate);
@@ -7858,6 +7867,7 @@ html[data-theme="uni"] #macCollapseSidebar{background:#34353e!important;color:#f
   const panel=el('configHome')?.querySelector('[data-config-target="vision"]');if(panel)panel.hidden=!isAdmin();
   window.macSyncCollaboratorViewAccess?.();
   window.macSyncCollaboratorPanelAccess?.();
+  if(page==='config'&&configView==='vision'&&isAdmin()&&canShow('config')&&!macGlobalSettingBusy)renderPermissions();
   if(!canShow(page)){
    const fallback=macPages.find(([key])=>canShow(key))?.[0];
    if(fallback&&page!==fallback)setTimeout(()=>go(fallback),0);
@@ -7868,7 +7878,7 @@ html[data-theme="uni"] #macCollapseSidebar{background:#34353e!important;color:#f
   const box=e.target.closest('input[data-mac-permission]');if(!box)return;
   if(!isAdmin()){box.checked=!box.checked;return;}
   const name=box.dataset.macPermission,role=box.dataset.macRole;
-  if(!editableRoles().includes(role)||!permissionPages.some(([key])=>key===name)||!macCan('settings.manage')){renderPermissions();return;} // Apenas perfis inferiores e lojas autorizadas.
+  if(!editableRoles().includes(role)||!permissionPages.some(([key])=>key===name)||!canManagePagePermission(name)||!macCan('settings.manage')){renderPermissions();return;} // Apenas perfis inferiores e lojas autorizadas.
   if(macGlobalSettingsScope()){
    const value=box.checked;
    if(macGlobalSettingBusy){renderPermissions();return;}
@@ -7886,7 +7896,7 @@ html[data-theme="uni"] #macCollapseSidebar{background:#34353e!important;color:#f
  };
  el('macVisionPermissions')?.addEventListener('change',updatePermEvent);
  showConfigView=function(view='home'){
-  if(view==='vision'&&!isAdmin())return toast('Apenas gestores podem alterar permissões.',true);
+  if(view==='vision'&&(!isAdmin()||!canShow('config')))return toast('Não tens acesso a estas configurações.',true);
   const out=oldShowConfig.apply(this,arguments);
   if(view==='vision'){renderPermissions();const note=el('macGlobalVisionScopeNote');if(note)note.hidden=!macGlobalSettingsScope();}
   if(view==='data')renderAudit();
@@ -8871,7 +8881,7 @@ function macConfirmDeleteSale(sale){
  $m('macVisionPermissions')?.addEventListener('change',async e=>{
   const input=e.target.closest('#macRequireScheduledShift');
   if(!input)return;
-  if(!session||session.role!=='gestor'||!macCan('settings.manage')){input.checked=state.macRequireScheduledShift!==false;return;}
+  if(!session||session.role!=='gestor'||!macCan('settings.manage')||window.macCanManagePagePermission?.('schedule')===false){input.checked=state.macRequireScheduledShift!==false;return;}
   if(macGlobalSettingsScope()){
    const checked=input.checked,owner=session;
    if(macGlobalSettingBusy){input.checked=state.macRequireScheduledShift!==false;return;}
