@@ -1986,7 +1986,7 @@ body.mac-starting:not(.mac-cloud-transition) #macStartupLoading{position:fixed;i
 </div></div>
 <section id="macAgendaDialog" aria-labelledby="macAgendaTitle" hidden>
 <div class="mac-calendar-main">
- <div class="mac-calendar-toolbar"><div class="mac-calendar-switch" role="group" aria-label="Vista do calendário"><button type="button" data-cal-view="day" aria-pressed="true">Dia</button><button type="button" data-cal-view="week" aria-pressed="false">Semana</button><button type="button" data-cal-view="month" aria-pressed="false">Mês</button><button type="button" data-cal-view="year" aria-pressed="false">Ano</button></div></div>
+ <div class="mac-calendar-toolbar"><button type="button" class="btn small" id="macAgendaNew" title="Novo evento" aria-label="Novo evento">＋</button><div class="mac-calendar-switch" role="group" aria-label="Vista do calendário"><button type="button" data-cal-view="day" aria-pressed="true">Dia</button><button type="button" data-cal-view="week" aria-pressed="false">Semana</button><button type="button" data-cal-view="month" aria-pressed="false">Mês</button><button type="button" data-cal-view="year" aria-pressed="false">Ano</button></div></div>
  <div class="mac-calendar-heading"><h2 id="macAgendaTitle"></h2><p id="macAgendaSubtitle"></p></div>
  <div id="macAgendaGrid"></div>
 </div>
@@ -1995,6 +1995,24 @@ body.mac-starting:not(.mac-cloud-transition) #macStartupLoading{position:fixed;i
  <div id="macAgendaSearchPanel" hidden><label class="smalltext" for="macAgendaSearch">Pesquisar na escala pessoal</label><input id="macAgendaSearch" type="search" placeholder="Horário, data ou código"><div id="macAgendaResults"></div></div>
  <div class="mac-agenda-nav"><button type="button" class="btn small" id="macAgendaPrev" aria-label="Período anterior">‹</button><button type="button" class="btn small" id="macAgendaToday">Hoje</button><button type="button" class="btn small" id="macAgendaNext" aria-label="Período seguinte">›</button></div>
  <div id="macAgendaMini"></div><div id="macAgendaDetail" aria-live="polite"></div>
+<form id="macAgendaEditor" hidden>
+ <div class="mac-calendar-switch" role="group" aria-label="Tipo de registo"><button type="button" data-cal-kind="event" aria-pressed="true">Evento</button><button type="button" data-cal-kind="reminder" aria-pressed="false">Lembrete</button></div>
+ <div class="cal-editor-card cal-editor-main">
+ <input id="macAgendaEventTitle" maxlength="160" placeholder="Título ou descrição do evento" aria-label="Título" required>
+ <label class="cal-editor-check"><input id="macAgendaAllDay" type="checkbox"> Todo o dia</label>
+ <label>Início <input id="macAgendaStartDate" type="date" required><input id="macAgendaStartTime" type="time" required></label>
+ <label>Fim <input id="macAgendaEndDate" type="date" required><input id="macAgendaEndTime" type="time" required></label>
+ <label>Repetir <select id="macAgendaRepeat"><option value="none">Nunca</option><option value="daily">Todos os dias</option><option value="weekly">Todas as semanas</option><option value="monthly">Todos os meses</option><option value="yearly">Todos os anos</option></select></label>
+ <label>Alerta <select id="macAgendaAlert"><option value="none">Nenhum</option><option value="0">Na hora</option><option value="15">15 minutos antes</option><option value="60">1 hora antes</option><option value="1440">1 dia antes</option></select></label>
+ </div>
+ <div class="cal-editor-card"><label>Local ou videochamada<input id="macAgendaLocation" placeholder="Adicionar local ou link" maxlength="300"></label></div>
+ <div class="cal-editor-card"><label>Convidados (nota)<input id="macAgendaGuests" placeholder="Nomes dos convidados" maxlength="300"></label></div>
+ <div class="cal-editor-card"><label>Cor <select id="macAgendaColor"><option value="green">🟢 Verde</option><option value="blue">🔵 Azul</option><option value="yellow">🟡 Amarelo</option><option value="purple">🟣 Roxo</option><option value="red">🔴 Vermelho</option></select></label></div>
+ <div class="cal-editor-card"><label>Notas ou URL<textarea id="macAgendaNotes" rows="3" maxlength="2000" placeholder="Adicionar notas ou URL"></textarea></label></div>
+ <p class="smalltext muted">Guardado neste navegador. Convidados e alertas são apenas informações; não são enviados automaticamente.</p>
+ <p id="macAgendaEditorStatus" role="status" class="smalltext"></p>
+ <div class="cal-editor-actions"><button type="button" class="btn small" id="macAgendaDelete" hidden>🗑️ Eliminar</button><button type="button" class="btn small" id="macAgendaCancel">Cancelar</button><button type="submit" class="btn primary small">Guardar</button></div>
+</form>
 </aside></section>
 </div></section>
 <section id="page-dashboard" class="page active">
@@ -15875,6 +15893,24 @@ window.addEventListener('focus',()=>{if(active())void refresh();void refreshUnre
 #macAgendaDialog .mac-calendar-side-top,#macAgendaDialog .mac-agenda-nav{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:10px}
 #macAgendaMonth{font-size:13px;text-transform:capitalize}
 #macAgendaDialog .mac-agenda-nav .btn{border-radius:18px;min-height:28px;padding:4px 10px}
+#macAgendaDialog .mac-calendar-toolbar{position:relative;align-items:center}
+#macAgendaNew{position:absolute;left:12px;border-radius:50%;width:32px;height:32px;min-height:32px;padding:0;display:grid;place-items:center;font-size:19px}
+#macAgendaEditor[hidden],#macAgendaDetail[hidden],#macAgendaDelete[hidden],#macAgendaEditor input[hidden]{display:none!important}
+#macAgendaEditor{display:grid;gap:8px;margin-top:22px;min-width:0}
+#macAgendaEditor .mac-calendar-switch{display:flex;width:100%;box-sizing:border-box}
+#macAgendaEditor .mac-calendar-switch button{flex:1}
+#macAgendaEditor .cal-editor-card{display:grid;gap:8px;padding:10px;border-radius:11px;background:color-mix(in srgb,var(--text) 5%,var(--surface2));min-width:0}
+#macAgendaEditor .cal-editor-main{border-left:3px solid var(--editor-color,var(--accent))}
+#macAgendaEditor label{display:grid;gap:4px;font-size:11px;color:var(--muted);min-width:0}
+#macAgendaEditor input:not([type=checkbox]),#macAgendaEditor select,#macAgendaEditor textarea{width:100%;box-sizing:border-box;min-width:0;max-width:100%;font-size:12px;padding:7px;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:7px}
+#macAgendaEditor #macAgendaEventTitle{font-size:14px;font-weight:650}
+#macAgendaEditor .cal-editor-check{display:flex;align-items:center;gap:6px}
+#macAgendaEditor .cal-editor-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:6px}
+#macAgendaEditor .cal-editor-actions .btn{font-size:11px;padding:6px 9px}
+#macAgendaDialog .cal-event.personal-event{border-left-color:var(--event-color);background:color-mix(in srgb,var(--event-color) 25%,var(--surface))}
+#macAgendaDialog .cal-all-cell .cal-event+.cal-event{margin-top:3px}
+#macAgendaDialog .cal-month-day .cal-event{display:block}
+@media(max-width:480px){#macAgendaDialog .mac-calendar-toolbar{justify-content:flex-end;padding-left:44px}}
 #macAgendaMini{display:block;width:100%;min-width:0;max-width:320px;margin:6px auto 0;box-sizing:border-box}
 #macAgendaDialog .mac-cal-month-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;width:100%;min-width:0;box-sizing:border-box;align-items:center}
 #macAgendaDialog .mac-cal-month-grid>*{min-width:0;box-sizing:border-box}
@@ -15922,7 +15958,8 @@ window.addEventListener('focus',()=>{if(active())void refresh();void refreshUnre
 <script id="mac-agenda-code">
 (function(){
  const E=id=>document.getElementById(id),dialog=E('macAgendaDialog'),grid=E('macAgendaGrid');if(!dialog||!grid)return;
- let selected='',view='day';
+ let selected='',view='day',events=[],editing=null,kind='event',eventOwner='';
+ const colors={green:'#77c94b',blue:'#3299e8',yellow:'#e9b900',purple:'#a678dc',red:'#e65c60'};
  const pad=n=>String(n).padStart(2,'0'),key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),date=k=>new Date(k+'T12:00:00'),todayKey=()=>localTodayIso();
  const make=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e;};
  const fmt=(d,opts)=>d.toLocaleDateString('pt-PT',opts);
@@ -15933,17 +15970,28 @@ window.addEventListener('focus',()=>{if(active())void refresh();void refreshUnre
  function personalRows(){if(!allowed())return [];const name=norm(session.employee||session.name||'');return name?(state?.schedules||[]).filter(s=>norm(s.employee)===name):[];}
  function personalShift(k){return personalRows().find(s=>s.date===k)||null;}
  function eventInfo(k){const s=personalShift(k);if(!s||!s.code)return null;const t=state?.codeTimes?.[s.code]||{};const start=s.start||t.start,end=s.end||t.end;const off=offCodes[s.code];return {code:s.code,title:off||'Horário '+s.code,start:off?'':start,end:off?'':end,breakStart:s.breakStart||t.breakStart,breakEnd:s.breakEnd||t.breakEnd};}
+ function storageKey(){const id=window.macCloud?.profile?.user_id;if(!session||!id)return '';return 'mac-vision-calendar-v1:'+String(id);}
+ function loadEvents(){eventOwner=storageKey();events=[];if(!eventOwner)return;try{const arr=JSON.parse(localStorage.getItem(eventOwner)||'[]');if(Array.isArray(arr))events=arr.filter(x=>x&&typeof x.id==='string'&&typeof x.title==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x.startDate)&&/^\d{4}-\d{2}-\d{2}$/.test(x.endDate));}catch(e){console.warn('Calendário local indisponível',e);}}
+ function persist(next){if(!eventOwner||eventOwner!==storageKey())throw Error('A sessão mudou ou não está disponível.');localStorage.setItem(eventOwner,JSON.stringify(next));events=next;}
+ function occurrence(ev,k){const base=date(ev.startDate),target=date(k),duration=Math.round((Date.UTC(...[date(ev.endDate).getFullYear(),date(ev.endDate).getMonth(),date(ev.endDate).getDate()])-Date.UTC(base.getFullYear(),base.getMonth(),base.getDate()))/86400000);for(let n=0;n<=Math.min(duration,366);n++){const candidate=add(target,-n),ck=key(candidate);if(ck<ev.startDate)continue;let ok=ck===ev.startDate;if(!ok&&ev.repeat==='daily')ok=true;if(!ok&&ev.repeat==='weekly')ok=candidate.getDay()===base.getDay();if(!ok&&ev.repeat==='monthly')ok=candidate.getDate()===base.getDate();if(!ok&&ev.repeat==='yearly')ok=candidate.getDate()===base.getDate()&&candidate.getMonth()===base.getMonth();if(ok)return { ...ev,start:ev.allDay?'':n===0?ev.startTime:'00:00',end:ev.allDay?'':n===duration?ev.endTime:'24:00',personal:true};}return null;}
+ function dayEvents(k){const shift=eventInfo(k);return [...(shift?[shift]:[]),...events.map(ev=>occurrence(ev,k)).filter(Boolean)];}
+ function styleEvent(el,ev){if(ev.personal){el.classList.add('personal-event');el.style.setProperty('--event-color',colors[ev.color]||colors.green);}return el;}
+ function closeEditor(){editing=null;E('macAgendaEditor').hidden=true;E('macAgendaDetail').hidden=false;E('macAgendaEditorStatus').textContent='';}
+ function setKind(k){kind=k;for(const b of E('macAgendaEditor').querySelectorAll('[data-cal-kind]'))b.setAttribute('aria-pressed',String(b.dataset.calKind===kind));E('macAgendaEventTitle').placeholder=kind==='event'?'Título ou descrição do evento':'Título do lembrete';}
+ function syncAllDay(){const all=E('macAgendaAllDay').checked;for(const id of ['macAgendaStartTime','macAgendaEndTime']){E(id).hidden=all;E(id).required=!all;}}
+ function openEditor(ev=null){if(!storageKey())return;editing=ev?.id||null;const f=E('macAgendaEditor');f.reset();setKind(ev?.kind||'event');E('macAgendaEventTitle').value=ev?.title||'';E('macAgendaAllDay').checked=!!ev?.allDay;E('macAgendaStartDate').value=ev?.startDate||selected;E('macAgendaEndDate').value=ev?.endDate||selected;E('macAgendaStartTime').value=ev?.startTime||'09:00';E('macAgendaEndTime').value=ev?.endTime||'10:00';for(const [id,val] of [['Repeat',ev?.repeat||'none'],['Alert',ev?.alert||'none'],['Location',ev?.location||''],['Guests',ev?.guests||''],['Color',ev?.color||'green'],['Notes',ev?.notes||'']])E('macAgenda'+id).value=val;syncAllDay();f.style.setProperty('--editor-color',colors[E('macAgendaColor').value]||colors.green);E('macAgendaDelete').hidden=!editing;E('macAgendaDetail').hidden=true;f.hidden=false;E('macAgendaEditorStatus').textContent='';E('macAgendaEventTitle').focus();}
+ function saveEvent(e){e.preventDefault();const get=n=>E('macAgenda'+n).value;const ev={id:editing||crypto.randomUUID(),kind,title:get('EventTitle').trim(),allDay:E('macAgendaAllDay').checked,startDate:get('StartDate'),endDate:get('EndDate'),startTime:get('StartTime'),endTime:get('EndTime'),repeat:get('Repeat'),alert:get('Alert'),location:get('Location').trim(),guests:get('Guests').trim(),color:get('Color'),notes:get('Notes').trim()};const status=E('macAgendaEditorStatus');if(!ev.title){status.textContent='Introduz um título.';return;}if(ev.endDate<ev.startDate||(!ev.allDay&&ev.endDate===ev.startDate&&ev.endTime<=ev.startTime)){status.textContent='O fim tem de ser posterior ao início.';return;}if((date(ev.endDate)-date(ev.startDate))/86400000>366){status.textContent='A duração máxima é de um ano.';return;}try{persist([...events.filter(x=>x.id!==ev.id),ev]);selected=ev.startDate;closeEditor();render();}catch(err){status.textContent='Não foi possível guardar: '+err.message;}}
  function mins(t){const m=String(t||'').match(/^(\d{1,2}):(\d{2})/);return m?Number(m[1])*60+Number(m[2]):NaN;}
- function select(k,newView){selected=k;if(newView)view=newView;render();}
- function dayButton(d,cls,full=false){const k=key(d),b=make('button',String(d.getDate()),cls);b.type='button';b.dataset.today=String(k===todayKey());b.setAttribute('aria-pressed',String(k===selected));b.setAttribute('aria-label',fmt(d,{dateStyle:'full'}));if(eventInfo(k))b.classList.add('has-shift');b.addEventListener('click',()=>select(k,full?'day':undefined));return b;}
- function monthGrid(y,m,large=false){const box=make('div',null,'mac-cal-month-grid');for(const w of weekdays)box.append(make('span',large?w:w.slice(0,2),'agenda-weekday'));const first=new Date(y,m,1,12),last=new Date(y,m+1,0,12).getDate();for(let i=0;i<(first.getDay()+6)%7;i++)box.append(make('span'));for(let i=1;i<=last;i++){const d=new Date(y,m,i,12),b=dayButton(d,large?'cal-month-day':'cal-mini-day',large);if(large){const ev=eventInfo(key(d));if(ev)b.append(make('span',ev.title,'cal-event'));}box.append(b);}return box;}
- function detail(){const el=E('macAgendaDetail');el.replaceChildren();const ev=eventInfo(selected),d=date(selected);const card=make('div',null,'cal-detail-card'+(ev?' event':''));card.append(make('strong',ev?.title||'Sem horário registado'),make('p',fmt(d,{dateStyle:'full'})));if(ev?.start&&ev?.end)card.append(make('p',ev.start+' – '+ev.end));if(ev?.breakStart&&ev?.breakEnd&&ev.start)card.append(make('p','Pausa: '+ev.breakStart+' – '+ev.breakEnd));if(!allowed())card.replaceChildren(make('strong','Calendário'),make('p',fmt(d,{dateStyle:'full'})),make('p','Não tens acesso à escala pessoal neste perfil.'));el.append(card);if(ev&&allowed()){const store=make('div',null,'cal-detail-card');store.append(make('strong',currentStore()?.name||'Loja'),make('p',session?.name||''));el.append(store);}}
+ function select(k,newView){if(!E('macAgendaEditor').hidden)closeEditor();selected=k;if(newView)view=newView;render();}
+ function dayButton(d,cls,full=false){const k=key(d),b=make('button',String(d.getDate()),cls);b.type='button';b.dataset.today=String(k===todayKey());b.setAttribute('aria-pressed',String(k===selected));b.setAttribute('aria-label',fmt(d,{dateStyle:'full'}));if(dayEvents(k).length)b.classList.add('has-shift');b.addEventListener('click',()=>select(k,full?'day':undefined));return b;}
+ function monthGrid(y,m,large=false){const box=make('div',null,'mac-cal-month-grid');for(const w of weekdays)box.append(make('span',large?w:w.slice(0,2),'agenda-weekday'));const first=new Date(y,m,1,12),last=new Date(y,m+1,0,12).getDate();for(let i=0;i<(first.getDay()+6)%7;i++)box.append(make('span'));for(let i=1;i<=last;i++){const d=new Date(y,m,i,12),b=dayButton(d,large?'cal-month-day':'cal-mini-day',large);if(large){const items=dayEvents(key(d));for(const ev of items.slice(0,3))b.append(styleEvent(make('span',ev.title,'cal-event'),ev));if(items.length>3)b.append(make('small','+'+(items.length-3)));}box.append(b);}return box;}
+ function detail(){const el=E('macAgendaDetail');el.replaceChildren();const ev=eventInfo(selected),d=date(selected);const card=make('div',null,'cal-detail-card'+(ev?' event':''));card.append(make('strong',ev?.title||'Sem horário registado'),make('p',fmt(d,{dateStyle:'full'})));if(ev?.start&&ev?.end)card.append(make('p',ev.start+' – '+ev.end));if(ev?.breakStart&&ev?.breakEnd&&ev.start)card.append(make('p','Pausa: '+ev.breakStart+' – '+ev.breakEnd));if(!allowed())card.replaceChildren(make('strong','Calendário'),make('p',fmt(d,{dateStyle:'full'})),make('p','Não tens acesso à escala pessoal neste perfil.'));el.append(card);if(ev&&allowed()){const store=make('div',null,'cal-detail-card');store.append(make('strong',currentStore()?.name||'Loja'),make('p',session?.name||''));el.append(store);}for(const item of dayEvents(selected).filter(x=>x.personal)){const c=styleEvent(make('div',null,'cal-detail-card event'),item);c.style.borderLeftColor=colors[item.color]||colors.green;c.append(make('strong',item.title),make('p',item.kind==='reminder'?'Lembrete':'Evento'),make('p',item.allDay?'Todo o dia':(item.start||'')+' – '+(item.end||'')));if(item.location)c.append(make('p',item.location));if(item.notes)c.append(make('p',item.notes));const edit=make('button','Editar','btn small');edit.type='button';edit.addEventListener('click',()=>openEditor(events.find(x=>x.id===item.id)));c.append(edit);el.append(c);}}
  function timeline(days){
   const outer=make('div',null,'cal-timeline'),head=make('div',null,'cal-time-layout'),all=make('div',null,'cal-time-layout'),scroll=make('div',null,'cal-hours-scroll'),body=make('div',null,'cal-time-layout');
   for(const x of [head,all,body]){x.style.setProperty('--cal-days',days.length);x.style.setProperty('--cal-min-width',days.length===7?'520px':'0px');}
   head.append(make('span','','cal-time-head'));all.append(make('span','Todo o dia','cal-all-label'));const labels=make('div');for(let h=0;h<24;h++)labels.append(make('div',pad(h)+':00','cal-hour-label'));body.append(labels);
-  for(const d of days){const k=key(d),ev=eventInfo(k),h=make('button',fmt(d,{weekday:'short',day:'numeric'}),'cal-time-head');h.type='button';h.setAttribute('aria-pressed',String(k===selected));h.addEventListener('click',()=>select(k));head.append(h);const a=make('div',null,'cal-all-cell'),col=make('div',null,'cal-time-column');
-   if(ev){let st=mins(ev.start),en=mins(ev.end);const timed=Number.isFinite(st)&&Number.isFinite(en)&&st>=0&&st<1440&&en>st;const b=make('button',ev.title+(timed?' · '+ev.start+'–'+ev.end:''),'cal-event');b.type='button';b.addEventListener('click',()=>select(k));if(timed){b.style.setProperty('--cal-start',st/60);b.style.setProperty('--cal-duration',(Math.min(en,1440)-st)/60);col.append(b);}else a.append(b);}
+  for(const d of days){const k=key(d),items=dayEvents(k),h=make('button',fmt(d,{weekday:'short',day:'numeric'}),'cal-time-head');h.type='button';h.setAttribute('aria-pressed',String(k===selected));h.addEventListener('click',()=>select(k));head.append(h);const a=make('div',null,'cal-all-cell'),col=make('div',null,'cal-time-column');
+   const timedItems=items.filter(ev=>Number.isFinite(mins(ev.start))&&Number.isFinite(mins(ev.end))&&mins(ev.end)>mins(ev.start));let slot=0;for(const ev of items){let st=mins(ev.start),en=mins(ev.end);const timed=Number.isFinite(st)&&Number.isFinite(en)&&st>=0&&st<1440&&en>st;const b=make('button',ev.title+(timed?' · '+ev.start+'–'+ev.end:''),'cal-event');b.type='button';styleEvent(b,ev);b.addEventListener('click',()=>{select(k);if(ev.personal)openEditor(events.find(x=>x.id===ev.id));});if(timed){if(timedItems.length>1){b.style.left='calc('+((slot/timedItems.length)*100)+'% + 3px)';b.style.right='calc('+((1-(slot+1)/timedItems.length)*100)+'% + 3px)';slot++;}b.style.setProperty('--cal-start',st/60);b.style.setProperty('--cal-duration',(Math.min(en,1440)-st)/60);col.append(b);}else a.append(b);}
    all.append(a);body.append(col);
   }
   scroll.append(body);outer.append(head,all,scroll);grid.append(outer);scroll.scrollTop=6*46;
@@ -15958,10 +16006,15 @@ window.addEventListener('focus',()=>{if(active())void refresh();void refreshUnre
  function today(){selected=todayKey();render();}
  function change(delta){const d=date(selected);if(view==='day')selected=key(add(d,delta));else if(view==='week')selected=key(add(d,7*delta));else if(view==='month')selected=key(new Date(d.getFullYear(),d.getMonth()+delta,1,12));else selected=key(new Date(d.getFullYear()+delta,d.getMonth(),1,12));render();}
  const mail=E('macMailbox'),mailButton=E('macMailOpen'),calendarButton=E('macAgendaOpen');
- function showPanel(which){mail.hidden=which!=='mail';dialog.hidden=which!=='calendar';mailButton.setAttribute('aria-expanded',String(which==='mail'));calendarButton.setAttribute('aria-expanded',String(which==='calendar'));if(which==='calendar'){view='day';today();}if(which==='mail')E('macMailRefresh').click();if(!which){E('macAgendaSearch').value='';E('macAgendaSearchPanel').hidden=true;E('macAgendaSearchToggle').setAttribute('aria-expanded','false');}}
+ function showPanel(which){mail.hidden=which!=='mail';dialog.hidden=which!=='calendar';mailButton.setAttribute('aria-expanded',String(which==='mail'));calendarButton.setAttribute('aria-expanded',String(which==='calendar'));if(which==='calendar'){loadEvents();closeEditor();view='day';today();}if(which==='mail')E('macMailRefresh').click();if(which!=='calendar'){closeEditor();events=[];eventOwner='';}if(!which){E('macAgendaSearch').value='';E('macAgendaSearchPanel').hidden=true;E('macAgendaSearchToggle').setAttribute('aria-expanded','false');}}
  mailButton.addEventListener('click',()=>{if(session&&page==='collaborator-view')showPanel('mail');});
  calendarButton.addEventListener('click',()=>{if(session&&page==='collaborator-view')showPanel('calendar');});
  dialog.querySelectorAll('[data-cal-view]').forEach(b=>b.addEventListener('click',()=>{view=b.dataset.calView;render();}));
+ E('macAgendaNew').addEventListener('click',()=>openEditor());E('macAgendaEditor').addEventListener('submit',saveEvent);E('macAgendaCancel').addEventListener('click',closeEditor);E('macAgendaAllDay').addEventListener('change',syncAllDay);
+ E('macAgendaEditor').querySelectorAll('[data-cal-kind]').forEach(b=>b.addEventListener('click',()=>setKind(b.dataset.calKind)));
+ E('macAgendaColor').addEventListener('change',()=>E('macAgendaEditor').style.setProperty('--editor-color',colors[E('macAgendaColor').value]||colors.green));
+ E('macAgendaStartDate').addEventListener('change',()=>{if(E('macAgendaEndDate').value<E('macAgendaStartDate').value)E('macAgendaEndDate').value=E('macAgendaStartDate').value;});
+ E('macAgendaDelete').addEventListener('click',()=>{if(!editing||!confirm('Eliminar este evento e todas as suas repetições?'))return;try{persist(events.filter(ev=>ev.id!==editing));closeEditor();render();}catch(e){E('macAgendaEditorStatus').textContent=e.message;}});
  E('macAgendaPrev').addEventListener('click',()=>change(-1));E('macAgendaNext').addEventListener('click',()=>change(1));E('macAgendaToday').addEventListener('click',today);
  E('macAgendaSearchToggle').addEventListener('click',()=>{const p=E('macAgendaSearchPanel');p.hidden=!p.hidden;E('macAgendaSearchToggle').setAttribute('aria-expanded',String(!p.hidden));if(!p.hidden)E('macAgendaSearch').focus();});E('macAgendaSearch').addEventListener('input',search);
  const priorGo=go;go=function(...args){const previous=page,result=priorGo.apply(this,args);if(previous!==page&&(previous==='collaborator-view'||page==='collaborator-view'))showPanel('');return result;};
