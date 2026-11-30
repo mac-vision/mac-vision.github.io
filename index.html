@@ -5902,7 +5902,7 @@ async function macRPC(action,args={}){
 }
 </script>
 <script src="./legacy-github-upload/cloud-config.js"></script>
-<script src="./legacy-github-upload/cloud-bridge.js?v=20261130-schedule-refresh3"></script>
+<script src="./legacy-github-upload/cloud-bridge.js?v=20261130-mail-contacts1"></script>
 <script>
 window.macCloud.loadGate()
  .then(()=>start())
@@ -16023,6 +16023,7 @@ html[data-theme] body #productivityTable .tbl td.traffic-bad{color:#ff667e!impor
 const E=id=>document.getElementById(id),root=E('macMailbox'),compose=E('macMailCompose');if(!root||!compose)return;
 const folders={inbox:['Caixa de entrada','<path d="M4 4h16l3 9v7H1v-7z"/><path d="M1 13h7l2 3h4l2-3h7"/>'],drafts:['Rascunhos','<path d="M5 2h10l5 5v15H5z"/><path d="M15 2v6h5"/>'],sent:['Enviadas','<path d="M22 2 2 10l8 3 3 9zM22 2 10 13"/>'],junk:['Indesejadas','<path d="M3 5h18l-2 16H5zM2 5V2h20v3M9 10l6 6m0-6-6 6"/>'],trash:['Lixo','<path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>']};
 let owner='',folder='inbox',rows=[],contacts=[],selected=null,draftId=null,loading=false,sending=false,epoch=0,unreadCount=0,countSequence=0;
+let contactsLoading=false,contactsError='',contactSequence=0;
 const identity=()=>String(window.macCloud?.profile?.user_id||'')+'|'+String(session?.id||'');
 const connected=()=>!!session&&!!window.macCloud?.session&&!!window.macCloud?.profile?.user_id;
 const mailAllowed=()=>!!session&&window.macCollaboratorAccessAllowed('collaborator-mail');
@@ -16030,7 +16031,7 @@ const active=()=>connected()&&page==='collaborator-view'&&mailAllowed();
 const node=(tag,text,cls)=>{const el=document.createElement(tag);if(text!=null)el.textContent=text;if(cls)el.className=cls;return el;};
 const status=t=>E('macMailStatus').textContent=t;
 const api=(action,args={})=>{if(!mailAllowed())throw Error('O MAC Mail está desativado para o teu perfil.');if(!window.macCloud?.mail)throw Error('Caixa de mensagens Cloud indisponível.');return window.macCloud.mail(action,args);};
-function reset(){epoch++;countSequence++;unreadCount=0;drawProfileBadge();rows=[];contacts=[];selected=null;draftId=null;loading=false;sending=false;folder='inbox';E('macMailSearch').value='';E('macMailForm').reset();recipientWanted='';closeRecipientList();renderRecipients();if(compose.open)compose.close();status('');}
+function reset(){epoch++;countSequence++;unreadCount=0;drawProfileBadge();rows=[];contacts=[];contactsLoading=false;contactsError='';contactSequence++;selected=null;draftId=null;loading=false;sending=false;folder='inbox';E('macMailSearch').value='';E('macMailForm').reset();recipientWanted='';closeRecipientList();renderRecipients();if(compose.open)compose.close();status('');}
 function sync(){const id=identity();if(id!==owner){owner=id;reset();}return active();}
 function drawProfileBadge(){
  const photo=E('activeUserPhoto');if(!photo)return;
@@ -16122,19 +16123,31 @@ function draw(){
  if(!visible.length)list.append(node('p',q?'Nenhuma mensagem encontrada.':'Não existem mensagens nesta pasta.','mail-empty'));
  drawReading();
 }
-async function refresh(){if(!sync()||loading)return;const version=epoch;loading=true;try{const result=await api('list');if(version!==epoch||!active()||identity()!==owner)return;rows=Array.isArray(result?.messages)?result.messages:[];contacts=Array.isArray(result?.contacts)?result.contacts:[];if(compose.open&&!sending)renderRecipients();status('');draw();}catch(e){if(version===epoch)status(e.message||'Não foi possível carregar mensagens.');}finally{if(version===epoch)loading=false;}}
+async function refresh(){if(!sync()||loading)return;const version=epoch,seq=contactSequence;loading=true;try{const result=await api('list');if(version!==epoch||!active()||identity()!==owner)return;rows=Array.isArray(result?.messages)?result.messages:[];if(seq===contactSequence&&!contactsLoading)contacts=Array.isArray(result?.contacts)?result.contacts:[];status('');draw();}catch(e){if(version===epoch)status(e.message||'Não foi possível carregar mensagens.');}finally{if(version===epoch){loading=false;if(compose.open&&!sending)renderRecipients();}}}
+async function loadRecipients(){
+ if(!sync()||contactsLoading)return;
+ const version=epoch;contactSequence++;contactsLoading=true;contactsError='';renderRecipients();
+ E('macMailComposeStatus').textContent='A carregar destinatários…';
+ try{
+  const result=await api('contacts');if(version!==epoch||identity()!==owner||!active())return;
+  if(!Array.isArray(result?.contacts))throw Error('A lista de destinatários não foi devolvida.');
+  contacts=result.contacts;contactsError=Number(result.pending)>0?'Alguns destinatários não foram carregados. Volta a abrir a lista para tentar novamente.':'';
+  E('macMailComposeStatus').textContent=contactsError;
+ }catch(e){if(version===epoch){contactsError=e.message||'Não foi possível carregar destinatários. Tenta novamente.';E('macMailComposeStatus').textContent=contactsError;}}
+ finally{if(version===epoch){contactSequence++;contactsLoading=false;if(compose.open)renderRecipients();}}
+}
 async function move(action,id){const version=epoch;try{await api(action,{id});if(version!==epoch||identity()!==owner)return;if(action!=='read')selected=null;else {const r=rows.find(x=>x.id===id);if(r)r.is_read=true;draw();}await Promise.all([refresh(),refreshUnread()]);}catch(e){if(version===epoch)status(e.message);}}
 // O servidor continua a determinar os destinatários autorizados e os respetivos IDs.
 let recipientWanted='';
 function closeRecipientList(){E('macMailToList').hidden=true;E('macMailToButton').setAttribute('aria-expanded','false');}
-function renderRecipients(){const to=E('macMailTo'),list=E('macMailToList'),value=E('macMailToValue');const current=String(recipientWanted||'');const unique=new Map();for(const c of contacts){if(c?.id&&c.name&&!unique.has(String(c.id)))unique.set(String(c.id),c);}const sorted=[...unique.values()].sort((a,b)=>a.name.localeCompare(b.name,'pt-PT',{sensitivity:'base'}));to.replaceChildren(new Option('Selecionar destinatário',''));for(const c of sorted)to.add(new Option(c.name,String(c.id)));to.value=unique.has(current)?current:'';const picked=unique.get(to.value);value.replaceChildren(picked?mailPerson(picked.id,picked.name):document.createTextNode('Selecionar destinatário'));list.replaceChildren();if(!sorted.length){list.append(node('p',loading?'A carregar destinatários…':'Não existem destinatários disponíveis.','mail-empty'));return;}for(const c of sorted){const option=node('button');option.type='button';option.setAttribute('role','option');option.dataset.recipient=String(c.id);option.setAttribute('aria-selected',String(String(c.id)===to.value));option.disabled=sending;option.append(mailPerson(c.id,c.name));list.append(option);}}
-function openRecipientList(){if(sending)return;renderRecipients();E('macMailToList').hidden=false;E('macMailToButton').setAttribute('aria-expanded','true');}
+function renderRecipients(){const to=E('macMailTo'),list=E('macMailToList'),value=E('macMailToValue');const current=String(recipientWanted||'');const unique=new Map();for(const c of contacts){if(c?.id&&c.name&&!unique.has(String(c.id)))unique.set(String(c.id),c);}const sorted=[...unique.values()].sort((a,b)=>a.name.localeCompare(b.name,'pt-PT',{sensitivity:'base'}));to.replaceChildren(new Option('Selecionar destinatário',''));for(const c of sorted)to.add(new Option(c.name,String(c.id)));to.value=unique.has(current)?current:'';const picked=unique.get(to.value);value.replaceChildren(picked?mailPerson(picked.id,picked.name):document.createTextNode('Selecionar destinatário'));list.replaceChildren();if(!sorted.length){list.append(node('p',contactsLoading||loading?'A carregar destinatários…':contactsError||'Não existem destinatários disponíveis.','mail-empty'));return;}for(const c of sorted){const option=node('button');option.type='button';option.setAttribute('role','option');option.dataset.recipient=String(c.id);option.setAttribute('aria-selected',String(String(c.id)===to.value));option.disabled=sending;option.append(mailPerson(c.id,c.name));list.append(option);}}
+function openRecipientList(){if(sending)return;renderRecipients();E('macMailToList').hidden=false;E('macMailToButton').setAttribute('aria-expanded','true');if(!contactsLoading&&(!contacts.length||contactsError))void loadRecipients();}
 E('macMailToButton').addEventListener('click',()=>{if(E('macMailToList').hidden){openRecipientList();E('macMailToList').querySelector('[aria-selected=true],button')?.focus();}else closeRecipientList();});
 E('macMailToList').addEventListener('click',e=>{const b=e.target.closest('[data-recipient]');if(!b||sending)return;recipientWanted=b.dataset.recipient;renderRecipients();closeRecipientList();E('macMailToButton').focus();});
 E('macMailToList').addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeRecipientList();E('macMailToButton').focus();return;}const choices=[...E('macMailToList').querySelectorAll('button:not(:disabled)')];if(!choices.length)return;const idx=choices.indexOf(document.activeElement);let next;if(e.key==='ArrowDown')next=(idx+1)%choices.length;else if(e.key==='ArrowUp')next=(idx<=0?choices.length-1:idx-1);else if(e.key==='Home')next=0;else if(e.key==='End')next=choices.length-1;else return;e.preventDefault();choices[next].focus();});
 compose.addEventListener('click',e=>{if(!e.target.closest('.mail-recipient-picker'))closeRecipientList();});
 compose.addEventListener('close',closeRecipientList);
-function openCompose(draft=null,reply=null){if(!active()||sending)return;draftId=draft?.id||null;recipientWanted=String(draft?.recipient_id||reply?.sender_id||'');closeRecipientList();renderRecipients();E('macMailSubject').value=draft?.subject||(reply?'RE: '+reply.subject:'');E('macMailBody').value=draft?.body||'';E('macMailComposeStatus').textContent='';if(!compose.open)compose.showModal();void refresh();}
+function openCompose(draft=null,reply=null){if(!active()||sending)return;draftId=draft?.id||null;recipientWanted=String(draft?.recipient_id||reply?.sender_id||'');closeRecipientList();renderRecipients();E('macMailSubject').value=draft?.subject||(reply?'RE: '+reply.subject:'');E('macMailBody').value=draft?.body||'';E('macMailComposeStatus').textContent='';if(!compose.open)compose.showModal();void refresh();void loadRecipients();}
 async function submit(action){if(sending||!active())return;const args={id:draftId,to:E('macMailTo').value,subject:E('macMailSubject').value,body:E('macMailBody').value},version=epoch;
 if(action==='send'&&(!args.to||!args.subject.trim()||!args.body.trim())){E('macMailComposeStatus').textContent='Preenche destinatário, assunto e mensagem.';return;}
 sending=true;for(const b of compose.querySelectorAll('button'))b.disabled=true;try{await api(action,args);if(version!==epoch||identity()!==owner)return;compose.close();draftId=null;folder=action==='send'?'sent':'drafts';selected=null;await refresh();status(action==='send'?'Mensagem enviada.':'Rascunho guardado.');}catch(e){if(version===epoch)E('macMailComposeStatus').textContent=e.message;}finally{if(version===epoch){sending=false;for(const b of compose.querySelectorAll('button'))b.disabled=false;}}}
