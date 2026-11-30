@@ -2201,7 +2201,7 @@ body.mac-starting:not(.mac-cloud-transition) #macStartupLoading{position:fixed;i
    
    <div class="surface card"><div class="section-head"><div><div class="mac-settings-title-row"><button type="button" class="btn ghost mac-settings-back-arrow" data-config-back aria-label="Voltar a Lojas e Utilizadores" title="Voltar a Lojas e Utilizadores">←</button><h2>👥 Utilizadores</h2></div><p class="smalltext muted">Contas, funções e dados de identificação. O acesso é criado para a loja selecionada.</p></div><div class="mac-user-header-actions" hidden><span class="tag" id="accessCurrentStore"></span></div><button id="openNewUserDialog" type="button" class="tag ok"><span>+ COLABORADOR</span></button></div>
     <div class="access-users-grid">
-     <div class="access-section"><div class="hours-bar" style="justify-content:flex-end;margin-bottom:12px"><button class="btn small" type="button" data-config-target="employees">👥 Colaboradores e Mapeamento MOVIIK</button></div><h3>Contas dos Utilizadores</h3><div class="section-head"><h3>👥 Utilizadores</h3></div><div class="access-store-choice"><label for="accessUsersView">Ver utilizadores da loja</label><select id="accessUsersView" aria-label="Ver utilizadores de uma loja"></select></div><div id="macManagerSalesAdder" class="mac-manager-sales-adder" hidden>
+     <div class="access-section"><div class="hours-bar" style="justify-content:flex-end;margin-bottom:12px"><button class="btn small" type="button" data-config-target="employees">👥 Colaboradores e Mapeamento MOVIIK</button></div><h3>Contas dos Utilizadores</h3><div class="section-head"><h3>👥 Utilizadores</h3><button type="button" class="btn small mac-daily-target-trigger" id="macBulkEmployeeTargetsBtn" title="Editar objetivos dos colaboradores" aria-label="Editar objetivos dos colaboradores" aria-haspopup="dialog">🏪</button></div><div class="access-store-choice"><label for="accessUsersView">Ver utilizadores da loja</label><select id="accessUsersView" aria-label="Ver utilizadores de uma loja"></select></div><div id="macManagerSalesAdder" class="mac-manager-sales-adder" hidden>
     <label for="macSaleManagerSelect">Adicionar gestor existente à lista de vendas</label>
     <div class="mac-manager-sales-controls">
      <select id="macSaleManagerSelect" aria-label="Selecionar Gestor de Loja para vender"></select>
@@ -14587,6 +14587,11 @@ html body #mainApp #page-schedule #shiftLegend .mac-shift-legend-group>.tag .mac
 #macDailyTargetsDialog .mac-target-header{font-weight:750;margin:15px 0 8px;padding:0 10px}
 #macDailyTargetsDialog .mac-target-line{background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:8px 10px;margin-bottom:5px}
 #macDailyTargetsDialog .mac-target-line input{box-sizing:border-box;width:100%;min-width:0;min-height:36px;margin:0}
+#macBulkEmployeeTargetOptions[hidden]{display:none!important}
+#macBulkEmployeeTargetOptions{display:grid;gap:7px;margin:12px 0}
+#macBulkTargetsShops{display:grid;gap:5px;max-height:150px;overflow:auto}
+#macDailyTargetsDialog .mac-bulk-target-shop{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:400}
+#macDailyTargetsDialog .mac-bulk-target-shop input{width:16px!important;height:16px!important;min-height:0!important;margin:0!important;flex:0 0 16px}
 #macDailyTargetsDialog .mac-target-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
 html body #mainApp #page-ios .mac-ios-row .mac-ios-goal-met{background:#e3f1c3!important;color:#386b00!important;border-color:#a9ce71!important;font-weight:800}
 html body #mainApp #page-ios .mac-ios-row .mac-ios-goal-missed{background:#fde3e6!important;color:#a91f32!important;border-color:#e6a3ac!important;font-weight:800}
@@ -14598,6 +14603,7 @@ html.mac-dark body #mainApp #page-ios .mac-ios-row .mac-ios-goal-missed{backgrou
  <form id="macDailyTargetsForm" autocomplete="off">
  <h2 id="macDailyTargetsTitle">Editar Objetivos</h2>
  <p class="smalltext muted" id="macDailyTargetsName"></p>
+ <div id="macBulkEmployeeTargetOptions" hidden><label class="smalltext" for="macBulkTargetsAll">Lojas</label><label class="mac-bulk-target-shop"><input type="checkbox" id="macBulkTargetsAll"> Todas as lojas</label><div id="macBulkTargetsShops"></div><label class="smalltext" for="macBulkTargetsMode">Aplicar objetivos</label><select id="macBulkTargetsMode"><option value="add">Somar aos objetivos existentes</option><option value="set">Substituir os valores preenchidos</option></select></div>
  <div class="mac-target-header"><span>Indicador</span><span>Objetivo diário</span></div>
  <div id="macDailyTargetsRows"></div>
  <p class="smalltext muted" id="macDailyTargetsHelp">Deixa em branco os indicadores sem objetivo. Grava depois a ficha do colaborador para aplicar as alterações.</p>
@@ -14627,6 +14633,21 @@ function macUpdateDailyTargetButtons(){
  const E=id=>document.getElementById(id),dlg=E('macDailyTargetsDialog'),form=E('macDailyTargetsForm');
  const defs=[['points','⚖️ PONDERADOS'],['fixed','🏠 FIXO'],['mobile','📱 MÓVEL'],['marks','🎯 MARCAÇÕES'],['business','💼 + NEGÓCIOS'],['nc','📺 NC'],['alarms','🚨 ALARMES'],['energyTv','⚡ TV'],['attended','👨🏻‍💻 ATD'],['te','📈 TE (%)'],['td','🚨 TD (%)'],['tma','📈 TMA (min:ss)']];
  let editing='',storeContext=null,busy=false;
+  const bulkOptions=E('macBulkEmployeeTargetOptions'),bulkShops=E('macBulkTargetsShops'),bulkAll=E('macBulkTargetsAll');
+  const allowedBulkShops=()=>accessibleManagerStores().filter(st=>macCanAdministerStore(st.id)&&macCan('employees.manage',st.id));
+  const bulkChecks=()=>[...bulkShops.querySelectorAll('input[type=checkbox]')];
+  const syncBulkAll=()=>{const checks=bulkChecks();bulkAll.checked=checks.length>0&&checks.every(x=>x.checked);bulkAll.indeterminate=checks.some(x=>x.checked)&&!bulkAll.checked;};
+  bulkAll.addEventListener('change',()=>{for(const x of bulkChecks())x.checked=bulkAll.checked;syncBulkAll();});
+  bulkShops.addEventListener('change',syncBulkAll);
+  function openBulk(){
+   if(busy||session?.role!=='gestor')return;
+   const shops=allowedBulkShops();if(!shops.length)return toast('Não existem lojas autorizadas.',true);
+   const selected=E('accessUsersView').value;editing='bulk';storeContext={owner:session};bulkShops.replaceChildren();
+   for(const shop of shops){const label=document.createElement('label'),input=document.createElement('input');label.className='mac-bulk-target-shop';input.type='checkbox';input.value=shop.id;input.checked=selected==='__all_users__'||shop.id===(selected||viewedAccessShop()?.id);label.append(input,document.createTextNode(shop.name));bulkShops.append(label);}
+   syncBulkAll();E('macBulkTargetsMode').value='add';bulkOptions.hidden=false;E('macDailyTargetsTitle').textContent='🏪 Editar Objetivos dos Colaboradores';E('macDailyTargetsName').textContent='Aplicar a todos os colaboradores ativos das lojas selecionadas.';E('macDailyTargetsHelp').textContent='Campos vazios mantêm os objetivos individuais. TE, TD e TMA são sempre atualizados, não somados.';
+   for(const [key] of defs)E(fieldId(key)).value='';dlg.showModal();
+  }
+  E('macBulkEmployeeTargetsBtn').addEventListener('click',openBulk);
  const fieldId=k=>'macDailyTarget_'+k;
  for(const [key,label] of defs){
   const row=document.createElement('div');row.className='mac-target-line';
@@ -14680,7 +14701,38 @@ function macUpdateDailyTargetButtons(){
    const n=key==='tma'?Number(raw.split(':')[0])*60+Number(raw.split(':')[1]):Number(raw);
    if(!Number.isFinite(n)||n<0)return toast('Introduz um objetivo válido.',true);out[key]=n;
   }
-  if(editing==='store'){
+  if(editing==='bulk'){
+    const ctx=storeContext,selected=bulkChecks().filter(x=>x.checked),mode=E('macBulkTargetsMode').value;
+    if(!ctx||ctx.owner!==session||!selected.length||!Object.keys(out).length)return toast('Seleciona pelo menos uma loja e preenche um objetivo.',true);
+    if(selected.some(x=>!allowedBulkShops().some(st=>st.id===x.value)))return toast('Sem permissão para uma das lojas.',true);
+    busy=true;for(const node of form.querySelectorAll('button,input,select'))node.disabled=true;
+    let total=0,saved=0;const failures=[];
+    try{
+     if(!await macFlushChangesForExit())throw Error('Existem alterações pendentes. Sincroniza antes de continuar.');
+     for(const check of selected){
+      const id=check.value,shop=allowedBulkShops().find(st=>st.id===id);
+      if(ctx.owner!==session||!shop)throw Error('A sessão ou as permissões mudaram.');
+      try{
+       const data=clone(await dataForStore(id));if(ctx.owner!==session||!macCanAdministerStore(id)||!macCan('employees.manage',id))throw Error('Sem permissão para a loja.');
+       const seen=new Set();let count=0;
+       for(const u of shop.users||[]){
+        if(u.role!=='colaborador'||u.active===false||u.adminOnly)continue;
+        const name=u.employee||u.name,key=norm(name);if(!key||seen.has(key))continue;seen.add(key);
+        let staff=data.employees.find(x=>norm(x.name)===key);
+        if(!staff){staff={name,alias:'',target:9,targets:{},photo:u.photo||'',...profileFields(u)};data.employees.push(staff);}
+        const next={...(staff.dailyTargets||{})};for(const [k,v] of Object.entries(out)){const old=next[k];next[k]=mode==='add'&&!['te','td','tma'].includes(k)?(typeof old==='number'&&Number.isFinite(old)?old:0)+v:v;}
+        staff.dailyTargets=next;count++;
+       }
+       if(count){if(id===currentShopId){state=data;macMarkUnsaved();if(!await persist())throw Error('Sincronização não confirmada. Verifica os objetivos antes de repetir.');}else await writeKey('store:'+id,data);signalMacLocalChange('store',id);}
+       check.checked=false;saved++;total+=count;
+      }catch(err){failures.push(shop.name+': '+(err.message||'Erro ao guardar'));break;}
+     }
+     if(ctx.owner===session){renderAccess();renderOptions();render();syncBulkAll();if(failures.length){toast('Confirmados '+total+' colaboradores em '+saved+' lojas. '+failures.join(' · ')+' Verifica antes de repetir.',true);dlg.close();}else{toast('Objetivos guardados: '+total+' colaboradores em '+saved+' lojas.');dlg.close();}}
+    }catch(err){toast(err.message||'Não foi possível guardar os objetivos.',true);dlg.close();}
+    finally{busy=false;for(const node of form.querySelectorAll('button,input,select'))node.disabled=false;}
+    return;
+   }
+   if(editing==='store'){
    const ctx=storeContext;
    if(!ctx||ctx.owner!==session||!macCanAdministerStore(ctx.shopId)||!macCan('employees.manage',ctx.shopId))return toast('Sem permissão para alterar esta loja.',true);
    busy=true;for(const node of form.querySelectorAll('button,input'))node.disabled=true;
@@ -14698,7 +14750,7 @@ function macUpdateDailyTargetButtons(){
   macUpdateDailyTargetButtons();dlg.close();
  });
  dlg.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
- dlg.addEventListener('close',()=>{editing='';storeContext=null;});
+ dlg.addEventListener('close',()=>{editing='';storeContext=null;bulkOptions.hidden=true;E('macDailyTargetsTitle').textContent='Editar Objetivos';});
 })();
 </script>
 <style id="mac-settings-inline-back-20261129">
