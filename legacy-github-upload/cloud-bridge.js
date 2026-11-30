@@ -449,7 +449,7 @@ async function peekSales(storeId){
  if(row)salesReadCache.set(key,{owner,revision:Number(row.revision),sales});else salesReadCache.delete(key);
  return sales;
 }
-async function get(key){
+async function get(key,fresh=false){
  if(!shared(key))throw Error('Esta chave não pertence à base de dados partilhada.');
  if(key===registryKey){
   const shops=await authRequest('/rest/v1/mac_vision_directory?select=data&order=shop_id.asc');
@@ -459,7 +459,7 @@ async function get(key){
   bases.set(key,clone(reg));return reg;
  }
  const owner=profile?.user_id;
- if(owner&&(versions.has(key)||cacheScope(owner))){
+ if(!fresh&&owner&&(versions.has(key)||cacheScope(owner))){
   const meta=await authRequest('/rest/v1/mac_vision_docs?key=eq.'+encode(key)+'&select=revision&limit=1');
   if(profile?.user_id!==owner)throw Error('A sessão mudou.');
   if(!meta[0])return setBase(key,undefined);
@@ -469,7 +469,7 @@ async function get(key){
   if(profile?.user_id!==owner)throw Error('A sessão mudou.');
   if(cached!==undefined){versions.set(key,revision);bases.set(key,clone(cached));return cached;}
  }
- const rows=await authRequest('/rest/v1/mac_vision_docs?key=eq.'+encode(key)+'&select=data,revision&limit=1');
+ const rows=await authRequest('/rest/v1/mac_vision_docs?key=eq.'+encode(key)+'&select=data,revision&limit=1',fresh?{cache:'no-store'}:{});
  if(profile?.user_id!==owner)throw Error('A sessão mudou.');
  return setBase(key,rows[0]);
 }
