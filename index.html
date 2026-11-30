@@ -13414,11 +13414,13 @@ html[data-theme="uni"].mac-dark #configPanelWeights #weightsUploadBtn {
  const dateField=document.getElementById('macWeightsDateSelect');
  if(!storeField||!dateField)return;
  const ALL='__mac_weights_all__';let allSelected=false,owner=null;
+ let lastImport=null;
+ window.macWeightsReportImport=function(result){lastImport={...result,owner:session};sync();};
  function sync(){
   if(typeof session==='undefined'||!session)return;
   const list=typeof accessibleManagerStores==='function'&&session.role==='gestor'
    ?accessibleManagerStores() :[currentStore()].filter(Boolean);
-  if(owner!==session){owner=session;allSelected=macGlobalSettingsScope();}
+  if(owner!==session){owner=session;allSelected=macGlobalSettingsScope();lastImport=null;}
   const selected=typeof currentShopId==='string'?currentShopId:'';
   const canAll=session.role==='gestor'&&list.some(st=>macCan('weights.manage',st.id));
   if(!canAll)allSelected=false;
@@ -13436,7 +13438,7 @@ html[data-theme="uni"].mac-dark #configPanelWeights #weightsUploadBtn {
   if(del)del.disabled=allSelected||storeField.dataset.importBusy==='true'||!macCan('weights.manage');
   const edit=document.getElementById('macWeightsEditBtn');
   if(edit){edit.hidden=!(session.role==='gestor'&&list.some(st=>macCanAdministerStore(st.id)&&macCan('weights.manage',st.id)));edit.disabled=storeField.dataset.importBusy==='true'||!window.macCloud?.session;}
-  if(allSelected){const status=document.getElementById('macSharedCommissionStatus');if(status)status.textContent='Todos · Importar catálogo para '+list.filter(st=>macCan('weights.manage',st.id)).length+' loja(s) autorizada(s). Seleciona uma loja para consultar ou editar os seus valores.';}
+  if(allSelected){const status=document.getElementById('macSharedCommissionStatus');if(status)status.textContent=storeField.dataset.importBusy==='true'?'A importar e confirmar o catálogo na Cloud…':lastImport?.owner===session?'Última importação: '+lastImport.file+' · '+lastImport.completed+'/'+lastImport.total+' lojas confirmadas'+(lastImport.failures?' · '+lastImport.failures+' falha(s)':'')+'. Seleciona uma loja para consultar os valores.':'Todos · Importar catálogo para '+list.filter(st=>macCan('weights.manage',st.id)).length+' loja(s) autorizada(s). Seleciona uma loja para consultar ou editar os seus valores.';}
   else if(typeof macCommissionShowStatus==='function')macCommissionShowStatus();
   const chosenDate=(typeof state!=='undefined'&&state?.selectedDate)||'';
   if(chosenDate&&dateField.value!==chosenDate)dateField.value=chosenDate;
@@ -13820,6 +13822,10 @@ html[data-theme="uni"].mac-dark #accessStoresPanel #macOpenNewStorePopup {
    if(typeof window.macVisionParseWeights!=='function')throw Error('Leitor de ficheiros não encontrado.');
    const parsed=await window.macVisionParseWeights(file);
    if(session!==owner)throw Error('A sessão mudou durante a importação.');
+   if(!parsed.products?.length&&!parsed.mobiles?.length)throw Error('O ficheiro não contém produtos ou tarifários válidos.');
+   if(!await macFlushChangesForExit())throw Error('Existem alterações por guardar. Tenta novamente após a sincronização.');
+   if(session!==owner)throw Error('A sessão mudou durante a importação.');
+   const canonical=value=>JSON.stringify(value,(_key,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
    // Validar completamente antes de realizar quaisquer gravações.
    const prepared=[];
    for(const shop of shops){const data=await dataForStore(shop.id);const current=data.weights?.importedCatalog||{};
@@ -13842,12 +13848,22 @@ html[data-theme="uni"].mac-dark #accessStoresPanel #macOpenNewStorePopup {
        await writeKey('store:'+shop.id,data);
        if(typeof signalMacLocalChange==='function')signalMacLocalChange('store',shop.id);
      }
+     // Confirmar os valores realmente guardados, sem usar o catálogo em cache.
+     const key='store:'+shop.id,revision=macStateRevision;
+     const saved=window.macCloud.shared(key)?await window.macCloud.get(key,true):await readKey(key);
+     if(session!==owner)throw Error('A sessão mudou durante a confirmação.');
+     if(!saved||canonical(saved.weights?.importedCatalog)!==canonical(next)||saved.weights?.macCommissionSourceName!==file.name||canonical(saved.weights?.excelCatalogValues)!==canonical({products:{},mobiles:{}}))throw Error('A Cloud não confirmou os novos valores. Volta a importar o ficheiro.');
+     if(shop.id===currentShopId&&!macStateDirty&&macStateRevision===revision){const date=state.selectedDate;state=shape(saved);state.selectedDate=date;}
      completed.push(shop.name);
      }catch(err){failures.push(shop.name+': '+err.message);}
     }
-    document.dispatchEvent(new Event('mac-catalog-updated'));
-    if(typeof renderConfig==='function'&&session===owner)renderConfig();
-    if(failures.length){toast('Catálogo guardado em '+completed.length+'/'+shops.length+' lojas. Falhas: '+failures.join('; '),true);}
+    if(session===owner){
+     window.macInvalidateRenderCache?.();
+     document.dispatchEvent(new Event('mac-catalog-updated'));
+     if(typeof renderConfig==='function')renderConfig();
+     window.macWeightsReportImport?.({file:file.name,completed:completed.length,total:shops.length,failures:failures.length});
+    }
+    if(failures.length){toast('Catálogo confirmado em '+completed.length+'/'+shops.length+' lojas. Falhas: '+failures.join('; '),true);}
     else toast('Catálogo «'+file.name+'» aplicado a '+completed.length+(completed.length===1?' loja':' lojas')+' autorizadas. Vendas anteriores preservadas.');
     return {completed,failures,total:shops.length};
    }finally{if(picker)delete picker.dataset.importBusy;if(btn)btn.disabled=false;window.macWeightsSyncStore?.();}
@@ -13904,7 +13920,7 @@ html[data-theme="uni"].mac-dark #accessStoresPanel #macOpenNewStorePopup {
    try{
     const result=await importWeightsToStores(file,ids);
     fileInput.value='';
-    if(result.failures.length){status.textContent='Atualizadas '+result.completed.length+'/'+result.total+' lojas. Falhas: '+result.failures.join('; ');}
+    if(result.failures.length){status.textContent='Confirmadas '+result.completed.length+'/'+result.total+' lojas. Falhas: '+result.failures.join('; ');}
     else{popupBusy=false;dialog.close();}
    }catch(error){status.textContent='Erro: '+(error?.message||error);}
    finally{popupBusy=false;refreshPopup();}
