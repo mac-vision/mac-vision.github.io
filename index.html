@@ -4626,6 +4626,7 @@ async function importSchedules(file){
  $('scheduleMonth').value=target;$('importMonth').value=target;
  window.macInvalidateRenderCache?.();render();
  toast('Escala '+target+' carregada: '+result.added+' turnos novos, '+result.updated+' atualizados.');
+ return {month:target,shopId,owner};
 }
 async function importTicketsFile(file){if(!session||!['gestor','colaborador'].includes(session.role))throw Error('Inicia sessão para carregar senhas.');let sheets=await loadSheets(file),grid=pickGrid(sheets,'MOVIIK')||Object.values(sheets).find(rows=>rows.slice(0,12).some(hasMoviikHeader));if(!grid)throw Error('Não encontrei a tabela MOVIIK. Usa o export original ou CSV com cabeçalhos.');let rows=parseMoviik(grid);if(!rows.length)throw Error('A tabela MOVIIK não contém senhas com data válida.');
  const storesInColumnC=macMoviikStoresFromColumnC(grid);
@@ -5901,7 +5902,7 @@ async function macRPC(action,args={}){
 }
 </script>
 <script src="./legacy-github-upload/cloud-config.js"></script>
-<script src="./legacy-github-upload/cloud-bridge.js?v=20261129-mailbox2"></script>
+<script src="./legacy-github-upload/cloud-bridge.js?v=20261130-schedule-refresh3"></script>
 <script>
 window.macCloud.loadGate()
  .then(()=>start())
@@ -14010,16 +14011,34 @@ html[data-theme="uni"].mac-dark #accessStoresPanel #macOpenNewStorePopup {
  // Escalas: o Excel original fica guardado localmente, associado à loja e ao mês; o histórico guarda «cloud:ID».
  if(typeof importSchedules==='function'){
   const oldS=importSchedules;importSchedules=async function(file){
-   const before=(state.imports||[]).length;const shopId=currentShopId;
+   const before=(state.imports||[]).length,shopId=currentShopId,owner=session;
    const result=await oldS.apply(this,arguments);
+   if(!result||session!==owner||currentShopId!==shopId)return result;
+   const month=result.month;
    const item=(state.imports||[]).slice(before).reverse().find(x=>x.type==='Escala'&&x.name===file?.name&&!x.macAttachmentKey);
-   if(!item||!(file instanceof Blob)||!shopId)return result;
-   const id=newId(),month=$('scheduleMonth')?.value||'';item.macAttachmentKey='local:'+id;item.macFileStatus='pending_file';item.month=month;
-   try{await saveStoreDoc(shopId,state);
-    await macRPC('import-file-save',{id,storeId:shopId,file,name:file.name,count:Number(item.count)||0,kind:'schedule',month});
-    item.macFileStatus='stored';await saveStoreDoc(shopId,state);toast('Escala importada e ficheiro original guardado localmente.');}
-   catch(error){console.warn('Escala importada; original por guardar:',error);toast('Escala importada, mas o ficheiro original ficou por guardar: '+(error.message||error)+' Usa ▼ no Histórico de Importações para enviar apenas o ficheiro.',true);}
-   if(typeof renderImports==='function'&&page==='imports')renderImports();
+   if(item&&file instanceof Blob&&shopId){
+    const id=newId();item.macAttachmentKey='local:'+id;item.macFileStatus='pending_file';item.month=month;
+    try{await saveStoreDoc(shopId,state);
+     if(session!==owner||currentShopId!==shopId)return result;
+     await macRPC('import-file-save',{id,storeId:shopId,file,name:file.name,count:Number(item.count)||0,kind:'schedule',month});
+     if(session!==owner||currentShopId!==shopId)return result;
+     const current=(state.imports||[]).find(x=>x.macAttachmentKey==='local:'+id);if(current)current.macFileStatus='stored';
+     await saveStoreDoc(shopId,state);toast('Escala importada e ficheiro original guardado.');}
+    catch(error){console.warn('Escala importada; original por guardar:',error);toast('Escala importada, mas o ficheiro original ficou por guardar: '+(error.message||error),true);}
+   }
+   if(session===owner&&currentShopId===shopId){
+    try{
+     if(await macFlushChangesForExit()&&session===owner&&currentShopId===shopId&&!macStateDirty){
+      const rev=macStateRevision,key='store:'+shopId;
+      const saved=window.macCloud?.shared(key)?await window.macCloud.get(key,true):await readKey(key);
+      if(saved&&session===owner&&currentShopId===shopId&&!macStateDirty&&macStateRevision===rev){const date=state.selectedDate;state=shape(saved);state.selectedDate=date;}
+     }
+    }catch(error){console.warn('Escala guardada; releitura da Cloud:',error);}
+    if(session===owner&&currentShopId===shopId){
+     const refresh=()=>{if(session!==owner||currentShopId!==shopId)return;$('scheduleMonth').value=month;$('importMonth').value=month;window.macInvalidateRenderCache?.();renderSchedule();renderIOS();renderDashboard();if(page==='imports')renderImports();};
+     refresh();requestAnimationFrame(()=>{if($('scheduleMonth').value===month)refresh();});
+    }
+   }
    return result;
   };
  }
