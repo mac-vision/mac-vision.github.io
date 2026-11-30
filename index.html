@@ -7797,6 +7797,8 @@ html[data-theme="uni"] #macCollapseSidebar{background:#34353e!important;color:#f
  const el=id=>document.getElementById(id);
  const esc=x=>h(String(x??''));
  const macPages=[['dashboard','◈','Painel / Visão Geral'],['sales','＋','Registo de Vendas'],['history','≡','Histórico de Vendas'],['imports','⇪','Importações MOVIIK'],['tickets','☷','Tráfego'],['ios','▤','Quadro IOS'],['schedule','▦','Escala Mensal'],['config','⚙','Definições']];
+ const collaboratorPages=[['collaborator-view','👤','Visão Colaborador'],['collaborator-mail','📫','MAC Mail'],['collaborator-calendar','📅','Calendário']];
+ const permissionPages=[...collaboratorPages,...macPages];
  const oldNavigation=refreshNavigation;
  const oldGo=go;
  const oldShowConfig=showConfigView;
@@ -7811,9 +7813,13 @@ html[data-theme="uni"] #macCollapseSidebar{background:#34353e!important;color:#f
  const editableRoles=()=>{const profile=permissionProfile();return profile==='mac'?['administrador','gestor','colaborador']:profile==='administrador'?['gestor','colaborador']:profile==='gestor'?['colaborador']:[];};
  const canShow=(key,role=session?.role,preview=false)=>{
   if(!session)return false;
-  if(key==='collaborator-view')return !preview&&['gestor','colaborador'].includes(session.role);
   const profile=preview?role:role==='gestor'?permissionProfile():role;
   if(profile==='mac')return true;
+  if(collaboratorPages.some(([id])=>id===key)){
+   if(!['administrador','gestor','colaborador'].includes(profile))return false;
+   if(!preview&&key!=='collaborator-view'&&!canShow('collaborator-view',role))return false;
+   return perms()[key]?.[profile]!==false;
+  }
   const rule=perms()[key]?.[profile];
   if(key==='schedule'){
    if(profile==='administrador'||profile==='gestor')return typeof rule==='boolean'?rule:profile==='administrador';
@@ -7831,10 +7837,12 @@ html[data-theme="uni"] #macCollapseSidebar{background:#34353e!important;color:#f
   return ['dashboard','sales','history','daily','ios','config','schedule'].includes(key);
  };
  const isAdmin=()=>session?.role==='gestor';
- const labelFor=key=>macPages.find(x=>x[0]===key)?.[2]||key;
+ window.macCollaboratorAccessAllowed=key=>canShow(key);
+ const labelFor=key=>permissionPages.find(x=>x[0]===key)?.[2]||key;
  function renderPermissions(){const root=el('macVisionPermissions');if(!root)return;
   const roles=editableRoles();root.dataset.permissionColumns=String(roles.length);
-  root.innerHTML=macPages.map(([key,icon,title])=>`<div class="mac-permission-row"><div><div class="mac-permission-title">${esc(icon)} ${esc(title)}</div><div class="mac-permission-note">Visibilidade configurável por perfil</div></div>${roles.map(role=>`<label class="mac-permission-toggle"><input type="checkbox" data-mac-permission="${key}" data-mac-role="${role}" ${canShow(key,role,true)?'checked':''}><span class="mac-toggle-track" aria-hidden="true"></span><span>${({administrador:'Administrador',gestor:'Gestor',colaborador:'Colaborador'})[role]}</span></label>`).join('')}</div>`).join('')+`<div class="mac-permission-row mac-schedule-access-row"><div><div class="mac-permission-title">🔒 Segurança de acesso pela escala</div><div class="mac-permission-note">Por defeito, colaboradores têm acesso desde 15 minutos antes do turno até 15 minutos após a hora de saída. Folga, férias, faltas e dias sem escala bloqueiam. Administradores e Gestores de Loja têm acesso sem escala e podem gerir esta opção.</div></div><label class="mac-permission-toggle"><input type="checkbox" id="macRequireScheduledShift" ${state.macRequireScheduledShift!==false?'checked':''}><span class="mac-toggle-track" aria-hidden="true"></span><span>${state.macRequireScheduledShift!==false?'Ativa':'Desativada'}</span></label></div>`;
+  const permissionRow=([key,icon,title])=>`<div class="mac-permission-row"><div><div class="mac-permission-title">${esc(icon)} ${esc(title)}</div><div class="mac-permission-note">Visibilidade configurável por perfil</div></div>${roles.map(role=>`<label class="mac-permission-toggle"><input type="checkbox" data-mac-permission="${key}" data-mac-role="${role}" ${canShow(key,role,true)?'checked':''}><span class="mac-toggle-track" aria-hidden="true"></span><span>${({administrador:'Administrador',gestor:'Gestor',colaborador:'Colaborador'})[role]}</span></label>`).join('')}</div>`;
+  root.innerHTML=`<section class="mac-collaborator-permission-card" aria-label="Acessos da Visão Colaborador">${collaboratorPages.map(permissionRow).join('')}</section>`+macPages.map(permissionRow).join('')+`<div class="mac-permission-row mac-schedule-access-row"><div><div class="mac-permission-title">🔒 Segurança de acesso pela escala</div><div class="mac-permission-note">Por defeito, colaboradores têm acesso desde 15 minutos antes do turno até 15 minutos após a hora de saída. Folga, férias, faltas e dias sem escala bloqueiam. Administradores e Gestores de Loja têm acesso sem escala e podem gerir esta opção.</div></div><label class="mac-permission-toggle"><input type="checkbox" id="macRequireScheduledShift" ${state.macRequireScheduledShift!==false?'checked':''}><span class="mac-toggle-track" aria-hidden="true"></span><span>${state.macRequireScheduledShift!==false?'Ativa':'Desativada'}</span></label></div>`;
   const gate=root.querySelector('.mac-schedule-access-row');
   const shiftRow=root.querySelector('input[data-mac-permission="schedule"]')?.closest('.mac-permission-row');
   if(gate&&shiftRow)shiftRow.appendChild(gate);
@@ -7848,6 +7856,8 @@ html[data-theme="uni"] #macCollapseSidebar{background:#34353e!important;color:#f
    el('mainApp')?.classList.toggle('mac-collaborator-commission',macTargetCollaborator());
   document.querySelectorAll('#nav button[data-go]').forEach(b=>{b.hidden=!canShow(b.dataset.go)});
   const panel=el('configHome')?.querySelector('[data-config-target="vision"]');if(panel)panel.hidden=!isAdmin();
+  window.macSyncCollaboratorViewAccess?.();
+  window.macSyncCollaboratorPanelAccess?.();
   if(!canShow(page)){
    const fallback=macPages.find(([key])=>canShow(key))?.[0];
    if(fallback&&page!==fallback)setTimeout(()=>go(fallback),0);
@@ -7858,7 +7868,7 @@ html[data-theme="uni"] #macCollapseSidebar{background:#34353e!important;color:#f
   const box=e.target.closest('input[data-mac-permission]');if(!box)return;
   if(!isAdmin()){box.checked=!box.checked;return;}
   const name=box.dataset.macPermission,role=box.dataset.macRole;
-  if(!editableRoles().includes(role)||!macPages.some(([key])=>key===name)||!macCan('settings.manage')){renderPermissions();return;} // Apenas perfis inferiores e lojas autorizadas.
+  if(!editableRoles().includes(role)||!permissionPages.some(([key])=>key===name)||!macCan('settings.manage')){renderPermissions();return;} // Apenas perfis inferiores e lojas autorizadas.
   if(macGlobalSettingsScope()){
    const value=box.checked;
    if(macGlobalSettingBusy){renderPermissions();return;}
@@ -15697,7 +15707,7 @@ html[data-theme] body #productivityTable .tbl td.traffic-bad{color:#ff667e!impor
  const photo=document.getElementById('activeUserPhoto'),back=document.getElementById('macCollaboratorViewBack'),target='collaborator-view';
  if(!photo||!back)return;
  const managerView=()=>!!session&&session.role==='gestor'&&macIsAreaSession()&&macSessionProfileLabel()==='Gestor MAC Vision';
- const allowed=()=>!!session&&['gestor','colaborador'].includes(session.role);
+ const allowed=()=>!!session&&window.macCollaboratorAccessAllowed('collaborator-view');
  let previousPage='dashboard',owner=null;
  function sync(){
   if(owner!==session){owner=session;previousPage='dashboard';}
@@ -15711,12 +15721,13 @@ html[data-theme] body #productivityTable .tbl td.traffic-bad{color:#ff667e!impor
   go(target);
   const mobile=document.getElementById('mobileMenuToggle');if(mobile?.getAttribute('aria-expanded')==='true')mobile.click();
   // Apenas uma ação explícita no perfil abre a caixa de entrada; não marcar mensagens como lidas.
-  if(hasUnread&&session===openingSession&&page===target){
+  if(hasUnread&&session===openingSession&&page===target&&window.macCollaboratorAccessAllowed('collaborator-mail')){
    document.getElementById('macMailOpen')?.click();
    const search=document.getElementById('macMailSearch');if(search)search.value='';
    document.querySelector('#macMailFolders button[data-folder="inbox"]')?.click();
   }
  }
+ window.macSyncCollaboratorViewAccess=sync;
  photo.addEventListener('click',open);
  photo.addEventListener('keydown',event=>{if(allowed()&&(event.key==='Enter'||event.key===' ')){event.preventDefault();open();}});
  back.addEventListener('click',()=>{if(allowed())go(previousPage===target?'dashboard':previousPage);});
@@ -15785,25 +15796,26 @@ const folders={inbox:['Caixa de entrada','<path d="M4 4h16l3 9v7H1v-7z"/><path d
 let owner='',folder='inbox',rows=[],contacts=[],selected=null,draftId=null,loading=false,sending=false,epoch=0,unreadCount=0,countSequence=0;
 const identity=()=>String(window.macCloud?.profile?.user_id||'')+'|'+String(session?.id||'');
 const connected=()=>!!session&&!!window.macCloud?.session&&!!window.macCloud?.profile?.user_id;
-const active=()=>connected()&&page==='collaborator-view';
+const mailAllowed=()=>!!session&&window.macCollaboratorAccessAllowed('collaborator-mail');
+const active=()=>connected()&&page==='collaborator-view'&&mailAllowed();
 const node=(tag,text,cls)=>{const el=document.createElement(tag);if(text!=null)el.textContent=text;if(cls)el.className=cls;return el;};
 const status=t=>E('macMailStatus').textContent=t;
-const api=(action,args={})=>{if(!window.macCloud?.mail)throw Error('Caixa de mensagens Cloud indisponível.');return window.macCloud.mail(action,args);};
+const api=(action,args={})=>{if(!mailAllowed())throw Error('O MAC Mail está desativado para o teu perfil.');if(!window.macCloud?.mail)throw Error('Caixa de mensagens Cloud indisponível.');return window.macCloud.mail(action,args);};
 function reset(){epoch++;countSequence++;unreadCount=0;drawProfileBadge();rows=[];contacts=[];selected=null;draftId=null;loading=false;sending=false;folder='inbox';E('macMailSearch').value='';E('macMailForm').reset();recipientWanted='';closeRecipientList();renderRecipients();if(compose.open)compose.close();status('');}
 function sync(){const id=identity();if(id!==owner){owner=id;reset();}return active();}
 function drawProfileBadge(){
  const photo=E('activeUserPhoto');if(!photo)return;
- if(unreadCount>0&&connected()){
+ if(unreadCount>0&&connected()&&mailAllowed()){
   photo.dataset.mailUnread=unreadCount>99?'99+':String(unreadCount);
   photo.setAttribute('aria-description',unreadCount+' '+(unreadCount===1?'mensagem por ler':'mensagens por ler'));
  }else{delete photo.dataset.mailUnread;photo.removeAttribute('aria-description');}
 }
 async function refreshUnread(){
- sync();if(!connected()){unreadCount=0;drawProfileBadge();return;}
+ sync();if(!connected()||!mailAllowed()){unreadCount=0;countSequence++;drawProfileBadge();return;}
  if(typeof window.macCloud.mailUnread!=='function')return;
  const version=epoch,request=++countSequence;
  try{const count=await window.macCloud.mailUnread();
-  if(version!==epoch||request!==countSequence||identity()!==owner||!connected())return;
+  if(version!==epoch||request!==countSequence||identity()!==owner||!connected()||!mailAllowed())return;
   if(!Number.isInteger(count)||count<0)return;
   unreadCount=count;drawProfileBadge();if(active()){drawFolders();if(folder==='inbox'){const total=rows.filter(r=>r.folder==='inbox').length;E('macMailFolderSummary').textContent=total+' '+(total===1?'mensagem':'mensagens')+', '+count+' por ler';}}
  }catch(error){console.debug('Contador de mensagens indisponível:',error.message);}
@@ -16088,9 +16100,19 @@ window.addEventListener('focus',()=>{if(active())void refresh();void refreshUnre
  function today(){selected=todayKey();render();}
  function change(delta){const d=date(selected);if(view==='day')selected=key(add(d,delta));else if(view==='week')selected=key(add(d,7*delta));else if(view==='month')selected=key(civil(d.getUTCFullYear(),d.getUTCMonth()+delta,1));else selected=key(civil(d.getUTCFullYear()+delta,d.getUTCMonth(),1));render();}
  const mail=E('macMailbox'),mailButton=E('macMailOpen'),calendarButton=E('macAgendaOpen');
- function showPanel(which){mail.hidden=which!=='mail';dialog.hidden=which!=='calendar';mailButton.setAttribute('aria-expanded',String(which==='mail'));calendarButton.setAttribute('aria-expanded',String(which==='calendar'));if(which==='calendar'){loadEvents();closeEditor();view='day';today();startAgendaClock();}else stopAgendaClock();if(which==='mail')E('macMailRefresh').click();if(which!=='calendar'){closeEditor();events=[];eventOwner='';saleDays=new Map();}if(!which){E('macAgendaSearch').value='';E('macAgendaSearchPanel').hidden=true;E('macAgendaSearchToggle').setAttribute('aria-expanded','false');}}
- mailButton.addEventListener('click',()=>{if(session&&page==='collaborator-view')showPanel('mail');});
- calendarButton.addEventListener('click',()=>{if(session&&page==='collaborator-view')showPanel('calendar');});
+ const panelAllowed=which=>!which||!!session&&window.macCollaboratorAccessAllowed(which==='mail'?'collaborator-mail':'collaborator-calendar');
+ function showPanel(which){if(!panelAllowed(which))which='';mail.hidden=which!=='mail';dialog.hidden=which!=='calendar';mailButton.setAttribute('aria-expanded',String(which==='mail'));calendarButton.setAttribute('aria-expanded',String(which==='calendar'));if(which==='calendar'){loadEvents();closeEditor();view='day';today();startAgendaClock();}else stopAgendaClock();if(which==='mail')E('macMailRefresh').click();if(which!=='calendar'){closeEditor();events=[];eventOwner='';saleDays=new Map();}if(!which){E('macAgendaSearch').value='';E('macAgendaSearchPanel').hidden=true;E('macAgendaSearchToggle').setAttribute('aria-expanded','false');}}
+ function syncPanelAccess(){
+  const mailEnabled=panelAllowed('mail'),calendarEnabled=panelAllowed('calendar');
+  mailButton.hidden=!mailEnabled;calendarButton.hidden=!calendarEnabled;
+  mailButton.disabled=!mailEnabled;calendarButton.disabled=!calendarEnabled;
+  mailButton.parentElement.classList.toggle('mac-single-collaborator-action',mailEnabled!==calendarEnabled);
+  if(!mailEnabled){const photo=E('activeUserPhoto');if(photo){delete photo.dataset.mailUnread;photo.removeAttribute('aria-description');}const compose=E('macMailCompose');if(compose?.open)compose.close();}
+  if((!mailEnabled&&!mail.hidden)||(!calendarEnabled&&!dialog.hidden))showPanel('');
+ }
+ window.macSyncCollaboratorPanelAccess=syncPanelAccess;
+ mailButton.addEventListener('click',()=>{if(session&&page==='collaborator-view'&&panelAllowed('mail'))showPanel('mail');});
+ calendarButton.addEventListener('click',()=>{if(session&&page==='collaborator-view'&&panelAllowed('calendar'))showPanel('calendar');});
  dialog.querySelectorAll('[data-cal-view]').forEach(b=>b.addEventListener('click',()=>{view=b.dataset.calView;render();}));
  E('macAgendaNew').addEventListener('click',()=>openEditor());E('macAgendaEditor').addEventListener('submit',saveEvent);E('macAgendaCancel').addEventListener('click',closeEditor);E('macAgendaAllDay').addEventListener('change',syncAllDay);
  E('macAgendaEditor').querySelectorAll('[data-cal-kind]').forEach(b=>b.addEventListener('click',()=>setKind(b.dataset.calKind)));
@@ -16100,9 +16122,9 @@ window.addEventListener('focus',()=>{if(active())void refresh();void refreshUnre
  E('macAgendaDelete').addEventListener('click',()=>{if(!editing||!confirm('Eliminar este evento e todas as suas repetições?'))return;try{persist(events.filter(ev=>ev.id!==editing));closeEditor();render();}catch(e){E('macAgendaEditorStatus').textContent=e.message;}});
  E('macAgendaPrev').addEventListener('click',()=>change(-1));E('macAgendaNext').addEventListener('click',()=>change(1));E('macAgendaToday').addEventListener('click',today);
  E('macAgendaSearchToggle').addEventListener('click',()=>{const p=E('macAgendaSearchPanel');p.hidden=!p.hidden;E('macAgendaSearchToggle').setAttribute('aria-expanded',String(!p.hidden));if(!p.hidden)E('macAgendaSearch').focus();});E('macAgendaSearch').addEventListener('input',search);
- const priorGo=go;go=function(...args){const previous=page,result=priorGo.apply(this,args);if(previous!==page&&(previous==='collaborator-view'||page==='collaborator-view'))showPanel('');return result;};
+ const priorGo=go;go=function(...args){const previous=page,result=priorGo.apply(this,args);if(previous!==page&&(previous==='collaborator-view'||page==='collaborator-view'))showPanel('');syncPanelAccess();return result;};
  const priorLogout=logout;logout=async function(...args){showPanel('');return priorLogout.apply(this,args);};
- showPanel('');
+ showPanel('');syncPanelAccess();
 })();
 </script>
 <style id="mac-mail-person-photos">
@@ -16153,6 +16175,19 @@ window.addEventListener('focus',()=>{if(active())void refresh();void refreshUnre
 #macMailReading .mail-body{flex:1;padding:20px;min-height:180px;font-size:14px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--surface);color:var(--text)}
 @media(min-width:1200px){#macMailReading .mail-reading-header{grid-template-columns:46px minmax(0,1fr) auto}#macMailReading .mail-reading-meta{grid-column:3;grid-row:1;flex-direction:column;align-items:flex-end}}
 @media(max-width:850px){#macMailbox .mac-mail-columns{grid-template-columns:1fr}#macMailList{max-height:40vh}#macMailReading{max-height:none;min-height:160px;padding:0}#macMailReading .mail-body{padding:16px}#macMailReading .mail-reading-header{padding:12px 10px 22px}}
+</style>
+<style id="mac-collaborator-permission-card-style">
+#macVisionPermissions .mac-collaborator-permission-card{display:grid;gap:0;min-width:0;border:1px solid var(--border);border-radius:14px;background:var(--surface2);overflow:hidden}
+#macVisionPermissions .mac-collaborator-permission-card>.mac-permission-row{border:0;border-radius:0;background:transparent;margin:0}
+#macVisionPermissions .mac-collaborator-permission-card>.mac-permission-row+.mac-permission-row{border-top:1px solid var(--border)}
+#macVisionPermissions .mac-collaborator-permission-card>.mac-permission-row:first-child .mac-permission-title{font-size:15px}
+#macMailOpen[hidden],#macAgendaOpen[hidden]{display:none!important}
+#page-collaborator-view .mac-collaborator-actions.mac-single-collaborator-action{grid-template-columns:minmax(0,1fr)}
+@media(min-width:901px){
+#macVisionPermissions[data-permission-columns="3"] .mac-collaborator-permission-card>.mac-permission-row{grid-template-columns:minmax(0,1fr) repeat(3,minmax(120px,145px))!important}
+#macVisionPermissions[data-permission-columns="2"] .mac-collaborator-permission-card>.mac-permission-row{grid-template-columns:minmax(0,1fr) 125px 145px!important}
+#macVisionPermissions[data-permission-columns="1"] .mac-collaborator-permission-card>.mac-permission-row{grid-template-columns:minmax(0,1fr) 145px!important}}
+@media(max-width:900px){#macVisionPermissions .mac-collaborator-permission-card>.mac-permission-row{display:flex!important;flex-wrap:wrap;align-items:center!important;gap:12px!important}#macVisionPermissions .mac-collaborator-permission-card>.mac-permission-row>div:first-child{flex:1 1 100%;min-width:0}#macVisionPermissions .mac-collaborator-permission-card>.mac-permission-row>.mac-permission-toggle{flex:0 1 auto}}
 </style>
 </body>
 </html>
