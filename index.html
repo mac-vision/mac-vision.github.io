@@ -2036,7 +2036,7 @@ body.mac-starting:not(.mac-cloud-transition) #macStartupLoading{position:fixed;i
  <form id="saleForm"><input type="hidden" id="saleEditId"><div class="form-grid"><div class="field"><label for="saleEmployee">Colaborador</label><select required id="saleEmployee"></select></div><div class="field"><label for="saleDate">Data da venda</label><input required type="date" id="saleDate"></div><div class="field"><label for="saleKind">Família</label><select id="saleKind" required><option value="" selected disabled>Selecionar Família</option><option value="fixed">🏠 Fixo</option><option value="mobile">📱 Móvel</option><option value="mark">🎯 Marcações</option><option value="business">💼 Mais negócios</option><option value="var">👨‍💻 VAR</option><option value="tlmk">☎️ TLMK</option></select></div>
  <div class="field mac-sale-product"><label for="saleLabel">Produto / tipo de venda</label><select id="saleLabel" required></select></div><div class="field mac-sale-quantity"><label for="saleQuantity">Quantidade</label><input type="number" required id="saleQuantity" min="0.01" step="any" value="1"></div><div class="field mac-sale-points"><label for="saleUnitPoints">Pontos por unidade (editável pelo gestor)</label><input type="number" required id="saleUnitPoints" step="0.01" value="0"></div>
  <input type="hidden" id="saleRGUOffer" value="base"><div id="rguOfferWrap" hidden></div>
- <div class="field" id="markCategoryWrap" style="display:none"><label for="saleMarkCategory">Categoria da marcação</label><select id="saleMarkCategory"><option value="TV">TV</option><option value="Móvel">Móvel</option><option value="Dados">Dados</option><option value="Desporto">Desporto</option><option value="Outras Ofertas">Outras Ofertas</option><option value="⭐">⭐</option></select></div><div class="field" id="markFirstWrap" style="display:none"><label for="saleMarkFirst">Tipo de marcação</label><select id="saleMarkFirst"><option value="primeira">1.ª oferta</option><option value="segunda">2.ª oferta</option><option value="retencao">Retenção</option></select></div><div class="field wide"><label for="saleNote">Observações (opcional)</label><textarea id="saleNote" rows="2" placeholder="Ex.: referência interna (evita dados pessoais desnecessários)"></textarea><div class="smalltext muted" id="ncPromoHint" hidden>Escreve Campanha para identificar uma campanha no pacote e PORT para sinalizar uma portabilidade (PORT IN).</div></div></div>
+ <div class="field" id="markCategoryWrap" style="display:none"><label for="saleMarkCategory">Categoria da marcação</label><select id="saleMarkCategory"><option value="TV">TV</option><option value="Móvel">Móvel</option><option value="Dados">Dados</option><option value="Desporto">Desporto</option><option value="Outras Ofertas">Outras Ofertas</option><option value="⭐">⭐</option></select></div><div class="field" id="markFirstWrap" style="display:none"><label for="saleMarkFirst">Tipo de marcação</label><select id="saleMarkFirst"><option value="primeira">1.ª oferta</option><option value="segunda">2.ª oferta</option><option value="retencao">Retenção</option></select></div><div class="field wide"><label for="saleNote">Observações (opcional)</label><textarea id="saleNote" rows="2" placeholder="Ex.: referência interna (evita dados pessoais desnecessários)"></textarea><div class="smalltext muted" id="ncPromoHint" hidden></div></div></div>
  <div class="mac-sale-preview-grid"><div class="form-preview"><div><strong>TOTAL PONDERADO</strong><span id="salePreviewFormula" hidden></span></div><div class="points" id="salePreview">0,00</div></div></div>
  <div class="form-footer"><button class="btn ghost" type="button" id="clearSale">Limpar</button><button class="btn primary" type="submit" id="saveSale">Guardar venda</button><button type="button" id="backSaleHistory" class="btn mac-back-sale-history" title="Voltar ao Histórico de Vendas" aria-label="Voltar ao Histórico de Vendas" hidden>❮</button></div></form></div>
  <div class="surface card"><div class="section-head"><div><h2>Resumo de vendas</h2><p class="smalltext muted">O mesmo colaborador pode registar várias vendas no dia.</p></div></div><div id="saleSummary"></div><hr class="divider"><div class="section-head"><h2>Últimos registos</h2><button class="btn small" data-go="history">Ver todos</button></div><div id="recentSales"></div></div></div>
@@ -3921,8 +3921,16 @@ const SOMA_MARK_NAMES = new Set(['+ Pacotes','Up @ Pacotes','Up @ Pme','Lm @ Pac
 const GANHA_MARK_NAMES = new Set(['Espaço - R - Lojas'].map(norm));
 const ACTION_MARK_NAMES = new Set(['C2C Proativa Pagamento','C2C Resolve','C2C Contencioso','Delight','Insistência'].map(norm));
 function macIsConvergentSale(kind,label){return ['mobile','mobile_products','mobile_sheet'].includes(kind)&&/^(?:movel\s+)?convergente(?:\s|$)/.test(String(label||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/^[^a-z]+/,'').replace(/[_-]+/g,' ').replace(/\s+/g,' '));}
-async function macAskMobilePortability(history=false){
- const dialog=document.getElementById('macMobilePortabilityDialog');
+function macIsPromoFlashProduct(kind,label){
+ if(kind!=='fixed')return false;
+ const product=String(label||'').replace(/[\uFE0E\uFE0F\s]/gu,'');
+ return product==='📺+🌐·3P'||product==='📺+🌐+📱·4P';
+}
+function macIsPromoFlashSale(sale){return macIsPromoFlashProduct(sale?.kind,sale?.meta?.catalogProduct||sale?.label);}
+function macAskMobilePortability(history=false){return macAskSaleOption('macMobilePortabilityDialog',history);}
+function macAskPromoFlash(history=false){return macAskSaleOption('macPromoFlashDialog',history);}
+async function macAskSaleOption(dialogId,history=false){
+ const dialog=document.getElementById(dialogId);
  if(!dialog||dialog.open)return null;
  const owner=session,shop=currentShopId,form=document.getElementById('saleForm');
  const signature=()=>JSON.stringify([...form.querySelectorAll('input,select,textarea')].map(e=>[e.id,e.value]));
@@ -3944,12 +3952,15 @@ function salesKpis(sales){
    const pacote=/(?:^|\W)[1-4]P(?:$|\W)/i.test(String(sale.meta?.catalogProduct||sale.label||''));
    const notes=String(sale.note||'');
    if(pacote&&/\bPORT(?:\s*IN)?\b/i.test(notes))result.portIn+=qty;
-   if(pacote&&/\bCAMPANHA\b/i.test(notes))result.campanha+=qty;
+   const explicitPromo=macIsPromoFlashSale(sale)&&typeof sale.meta?.promoFlash==='boolean';
+   if(explicitPromo&&sale.meta.promoFlash)result.campanha+=qty;
+   else if(!explicitPromo&&pacote&&/\bCAMPANHA\b/i.test(notes))result.campanha+=qty;
    // Importações PDS antigas podem ter várias unidades numa mesma linha.
    const legacy=sale.meta||{};
    const hasImportedNC=legacy.novoCliente!==undefined&&legacy.novoCliente!==null&&legacy.novoCliente!=='';
    if(hasImportedNC){result.novosCliente+=Math.max(0,num(legacy.novoCliente));}
-   else if((name==='NC'||name==='NCPME'||name.includes('NOVOCLIENTE'))&&(/\bPROMO\b/i.test(clean(sale.note))||/[⭐★]/u.test(clean(sale.note))))result.campanha+=qty;
+   else if(explicitPromo&&sale.meta.promoFlash){/* A campanha já conta no total de Novos Clientes. */}
+   else if(!explicitPromo&&(name==='NC'||name==='NCPME'||name.includes('NOVOCLIENTE'))&&(/\bPROMO\b/i.test(clean(sale.note))||/[⭐★]/u.test(clean(sale.note))))result.campanha+=qty;
    else if(name.includes('NOVOCLIENTEPME')||name==='NCPME'||name==='NCSF')result.novosPME+=qty;
    else if(name.includes('NOVOCLIENTE')||name==='NC'||name.startsWith('FIXONC'))result.novosCliente+=qty;
    if(name.includes('MIGRACAODTH')||name.includes('DTHFTTH')||(/DTH/.test(norm(legacy.migracao))))result.migDth+=qty;
@@ -4046,7 +4057,7 @@ function saleCreationTime(s){
  if(!Number.isFinite(d.getTime())||d.getFullYear()<2000||d.getFullYear()>2100)return '';
  return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
 }
-function isPromoNc(s){return s?.kind==='fixed' && ['NC','NCPME','NOVOCLIENTE','NOVOCLIENTEPME'].includes(norm(s.label)) && (/\bPROMO\b/i.test(clean(s.note))||/[⭐★]/u.test(clean(s.note)))}
+function isPromoNc(s){if(macIsPromoFlashSale(s)&&typeof s.meta?.promoFlash==='boolean')return s.meta.promoFlash;return s?.kind==='fixed' && ['NC','NCPME','NOVOCLIENTE','NOVOCLIENTEPME'].includes(norm(s.label)) && (/\bPROMO\b/i.test(clean(s.note))||/[⭐★]/u.test(clean(s.note)))}
 function renderSaleSummary(){
  const saleDate=$('saleDate').value;
  const sales=state.sales.filter(x=>x.date===saleDate&&(session.role==='gestor'||norm(x.employee)===norm(session.employee)));
@@ -4070,8 +4081,9 @@ function calcSale(){const multiplier=starMultiplier(),rgu=rguOfferFactor();$('sa
 function clearForm(){const selected=$('saleEmployee').value,chosenDate=$('saleDate').value;$('saleForm').reset();$('saleEditId').value='';$('saleDate').value=validDateISO(chosenDate)?chosenDate:(isCollaborator()?localTodayIso():state.selectedDate);$('saleEmployee').value=selected||session?.employee||'';$('saleFormHeading').textContent='Registar nova venda';$('saveSale').textContent='Guardar venda';syncSaleFields();applySalesRoleUI()}
 async function saveSale(ev){ev.preventDefault();if(!session||!['gestor','colaborador'].includes(session.role))return;const isCollab=isCollaborator(),editingRow=state.sales.find(s=>s.id===$('saleEditId').value);if(isCollab&&editingRow&&norm(editingRow.employee)!==norm(session.employee)&&!macCan('sales.edit')){toast('Só podes editar as tuas próprias vendas.',true);return}if(!isCollab&&session.role!=='gestor'&&norm($('saleEmployee').value)!==norm(session.employee)){toast('Só podes registar vendas no teu utilizador.',true);return}let date=$('saleDate').value,employee=$('saleEmployee').value,kind=$('saleKind').value,label=$('saleLabel').value,qty=num($('saleQuantity').value),unit=isCollab?num(currentLabels()[label]??0):num($('saleUnitPoints').value);if(isCollab&&norm(employee)!==norm(session.employee)&&!window.macSaleMonthEmployee(employee,date)){toast('Seleciona um utilizador válido desta loja.',true);return;}if(!saleAssignable(employee)){toast('Seleciona um colaborador ou gestor habilitado para vendas.',true);return}if(!employee||!date||!label||qty<=0){toast(isCollab?'Preenche o produto e a quantidade.':'Preenche a data, colaborador, produto e quantidade.',true);return}
  const convergent=macIsConvergentSale(kind,label);const portability=convergent?await macAskMobilePortability():null;if(convergent&&portability===null)return;
+ const promoProduct=macIsPromoFlashProduct(kind,label);const promoFlash=promoProduct?await macAskPromoFlash():null;if(promoProduct&&promoFlash===null)return;
  const id=$('saleEditId').value||'manual-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);
- let star=kind==='mark'&&$('saleMarkCategory').value==='⭐';let i=state.sales.findIndex(s=>s.id===id);const original=i>=0?state.sales[i]:null;let record={id,date,employee,kind,label,qty,points:Math.round(qty*unit*(star?2:1)*rguOfferFactor()*10000)/10000,meta:kind==='mark'?{categoria:$('saleMarkCategory').value,primeira:currentMarkType()==='primeira'?'SIM':currentMarkType()==='segunda'?'NÃO':'RETENÇÃO',tipoMarcacao:currentMarkType(),estrela:star,pontosBase:unit,starMultiplierApplied:star}:(['fixed','mobile'].includes(kind)?{ofertaRGU:$('saleRGUOffer').value,pontosBase:unit}:{}),note:$('saleNote').value,source:'Registo manual',createdAt:original?.createdAt||(original?undefined:new Date().toISOString())};if(convergent)record.meta.mobilePortability=portability;if(i>=0)state.sales[i]=record;else state.sales.push(record);state.selectedDate=date;$('globalDate').value=date;changed();$('saleEditId').value='';$('saleNote').value='';$('saleFormHeading').textContent='Registar nova venda';$('saveSale').textContent='Guardar venda';syncPromoHint();renderSaleSummary();if(i<0){macPlaySaleNotification();window.macSaleBroadcast?.(record);}toast(i>=0?'Venda atualizada.':'Venda registada com sucesso.')}
+ let star=kind==='mark'&&$('saleMarkCategory').value==='⭐';let i=state.sales.findIndex(s=>s.id===id);const original=i>=0?state.sales[i]:null;let record={id,date,employee,kind,label,qty,points:Math.round(qty*unit*(star?2:1)*rguOfferFactor()*10000)/10000,meta:kind==='mark'?{categoria:$('saleMarkCategory').value,primeira:currentMarkType()==='primeira'?'SIM':currentMarkType()==='segunda'?'NÃO':'RETENÇÃO',tipoMarcacao:currentMarkType(),estrela:star,pontosBase:unit,starMultiplierApplied:star}:(['fixed','mobile'].includes(kind)?{ofertaRGU:$('saleRGUOffer').value,pontosBase:unit}:{}),note:$('saleNote').value,source:'Registo manual',createdAt:original?.createdAt||(original?undefined:new Date().toISOString())};if(convergent)record.meta.mobilePortability=portability;if(promoProduct)record.meta.promoFlash=promoFlash;if(i>=0)state.sales[i]=record;else state.sales.push(record);state.selectedDate=date;$('globalDate').value=date;changed();$('saleEditId').value='';$('saleNote').value='';$('saleFormHeading').textContent='Registar nova venda';$('saveSale').textContent='Guardar venda';syncPromoHint();renderSaleSummary();if(i<0){macPlaySaleNotification();window.macSaleBroadcast?.(record);}toast(i>=0?'Venda atualizada.':'Venda registada com sucesso.')}
 function macHistoryMatchesFamily(sale,kind){
  if(!kind)return true;
  const chosen=document.getElementById('historyKind')?.selectedOptions[0],name=chosen?.dataset.family;
@@ -4089,7 +4101,7 @@ function renderHistory(){
  const total=$('historyTotalPoints');if(total)total.textContent=nf(sales.reduce((a,x)=>a+num(x.points),0));
  const header=`<table class="tbl history-grid"><thead><tr><th>Data</th><th>Hora</th>${collab?'':'<th class="mac-collab-center">Colaborador</th>'}<th>Família</th><th>Produto / Ação</th><th>Qtd.</th><th>Pond.</th><th>Gerir</th></tr></thead><tbody>`;
  $('historyTable').innerHTML=sales.length?header+(collab?sales:sales.slice(0,350)).map(x=>{
-  return `<tr><td>${h(datePT(x.date))}</td><td>${h(saleCreationTime(x)||'—')}</td>${collab?'':`<td class="emph mac-collab-center">${h(x.employee)}</td>`}<td>${h(family[x.kind]||x.kind)}</td><td>${h(macProductName(x.kind==='mark'?'markOffer:'+(x.meta?.tipoMarcacao||'primeira'):x.kind,x.label))}${isPromoNc(x)?' ⭐':''}</td><td>${nf(x.qty,0)}</td><td class="pos">${nf(x.points)}</td><td><div class="mac-sale-actions">${(macIsConvergentSale(x.kind,x.meta?.catalogProduct)||macIsConvergentSale(x.kind,x.label))?`<button type="button" class="btn small mac-sale-action mac-history-portability" data-port-sale="${h(x.id)}" title="Editar portabilidade" aria-label="Editar portabilidade">📲</button>`:''}<button type="button" class="btn small mac-sale-action mac-sale-action-edit" data-edit-sale="${h(x.id)}" title="Editar venda" aria-label="Editar venda de ${h(x.employee)}">✏️</button><button type="button" class="btn small danger mac-sale-action mac-sale-action-delete" data-delete-sale="${h(x.id)}" title="Eliminar venda" aria-label="Eliminar venda de ${h(x.employee)}">🗑️</button></div></td></tr>`;
+  return `<tr><td>${h(datePT(x.date))}</td><td>${h(saleCreationTime(x)||'—')}</td>${collab?'':`<td class="emph mac-collab-center">${h(x.employee)}</td>`}<td>${h(family[x.kind]||x.kind)}</td><td>${h(macProductName(x.kind==='mark'?'markOffer:'+(x.meta?.tipoMarcacao||'primeira'):x.kind,x.label))}${isPromoNc(x)?' ⭐':''}</td><td>${nf(x.qty,0)}</td><td class="pos">${nf(x.points)}</td><td><div class="mac-sale-actions">${(macIsConvergentSale(x.kind,x.meta?.catalogProduct)||macIsConvergentSale(x.kind,x.label))?`<button type="button" class="btn small mac-sale-action mac-history-portability" data-port-sale="${h(x.id)}" title="Editar portabilidade" aria-label="Editar portabilidade">📲</button>`:''}${macIsPromoFlashSale(x)?`<button type="button" class="btn small mac-sale-action mac-history-portability" data-promo-sale="${h(x.id)}" title="Editar oferta Promo/Flash" aria-label="Editar oferta Promo/Flash">🏘️</button>`:''}<button type="button" class="btn small mac-sale-action mac-sale-action-edit" data-edit-sale="${h(x.id)}" title="Editar venda" aria-label="Editar venda de ${h(x.employee)}">✏️</button><button type="button" class="btn small danger mac-sale-action mac-sale-action-delete" data-delete-sale="${h(x.id)}" title="Eliminar venda" aria-label="Eliminar venda de ${h(x.employee)}">🗑️</button></div></td></tr>`;
  }).join('')+'</tbody></table>'+(!collab&&sales.length>350?'<p class="smalltext muted">A mostrar os 350 registos mais recentes.</p>':''):'<div class="empty">Ainda não há vendas para apresentar.</div>';
 }
 
@@ -4288,9 +4300,8 @@ const SETTINGS_VIEWS={vision:['⚙️ Configurações do MAC Vision','configPane
 function showConfigView(view='home'){if(!session)return;if(view==='faq'&&!isCollaborator())return;if(isCollaborator()&&!['home','appearance','language','faq'].includes(view)&&!(view==='weights'&&macCan('weights.manage'))&&!(view==='data'&&macCan('data.export'))&&!(view==='employees'&&macCan('employees.manage')))return;configView=Object.hasOwn(SETTINGS_VIEWS,view)?view:'home';if(configView==='data')showDataSubmenu('home');if(configView==='access')showAccessSubmenu('home');if(configView==='language')refreshLanguageChoices();$('configHome').hidden=configView!=='home';for(const [key,info] of Object.entries(SETTINGS_VIEWS))$(info[1]).hidden=key!==configView;$('page-title').textContent=configView==='home'?'Definições':SETTINGS_VIEWS[configView][0];$('page-description').textContent=configView==='home'?'Seleciona o menu que pretendes configurar.':'Definições · '+SETTINGS_VIEWS[configView][0];window.scrollTo({top:0,behavior:'instant'});}
 
 function syncPromoHint(){
- const eligible=$('saleKind').value==='fixed'&&['NC','NCPME','NOVOCLIENTE','NOVOCLIENTEPME'].includes(norm($('saleLabel').value));
- const help=$('ncPromoHint');if(help)help.hidden=!eligible;
- $('saleNote').placeholder=eligible?'Escreve PROMO para identificar ⭐ campanha.':'Escreve Campanha para campanha comercial e PORT para portabilidade (PORT IN), em pacotes 1P a 4P.';
+ const help=$('ncPromoHint');if(help)help.hidden=true;
+ $('saleNote').placeholder='Adicionar observações (opcional)';
 }
 function renderIOS(){
  const el=$('iosTable');if(!el||!session)return;
@@ -7604,11 +7615,13 @@ html[data-theme="uni"] #page-history .mac-history-commission-total{background:#f
    if(isCollab&&norm(employee)!==norm(session.employee)&&!window.macSaleMonthEmployee(employee,date)){toast('Seleciona um utilizador válido desta loja.',true);return;}if(!saleAssignable(employee)){toast('Seleciona um colaborador de vendas válido.',true);return;}
    if(!employee||!date||!x.row||x.qty<=0){toast('Seleciona Família, Produto, Valor e uma quantidade válida.',true);return;}
    const convergent=macIsConvergentSale(familyKind[x.row.familia],x.row.produto);const portability=convergent?await macAskMobilePortability():null;if(convergent&&portability===null)return;
+   const promoProduct=macIsPromoFlashProduct(familyKind[x.row.familia],x.row.produto);const promoFlash=promoProduct?await macAskPromoFlash():null;if(promoProduct&&promoFlash===null)return;
     const id=byId('saleEditId').value||'manual-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);
    const i=state.sales.findIndex(r=>r.id===id),previous=i>=0?state.sales[i]:null;
    const pack=mobile?byId('salePackage').value.trim():'',tariff=mobile?byId('saleTariff').value.trim():'';
    const meta={...(previous?.meta||{}),catalogSheet:'PRODUTOS',catalogCommissionSheet:mobile?'MOVEIS':'PRODUTOS',catalogId:x.row.id,catalogFamily:x.row.familia,catalogProduct:x.row.produto,catalogValue:x.row.valor,catalogPonderacaoUnit:x.unitPoints,catalogCommissionUnit:x.unitCommission,catalogCommissionTotal:x.totalCommission,pontosBase:x.unitPoints,estrela:/[★⭐]/u.test(x.row.valor),catalogPackage:pack,catalogTariff:tariff,catalogMobileId:x.mobileRow?.id||null,catalogScale:x.mobileRow?.escalao||null};
    if(convergent)meta.mobilePortability=portability;else delete meta.mobilePortability;
+   if(promoProduct)meta.promoFlash=promoFlash;else delete meta.promoFlash;
     // Estes valores ficam congelados na venda: alterações futuras na tabela não alteram o histórico.
    const kind=familyKind[x.row.familia],label=internalLabel(x.row);
    const record={id,date,employee,kind,label,qty:x.qty,points:x.totalPoints,meta,note:byId('saleNote').value,source:mobile?'Registo manual · MOVEIS':'Registo manual · PRODUTOS',createdAt:previous?.createdAt||new Date().toISOString()};
@@ -12234,7 +12247,7 @@ html[data-theme="uni"].mac-dark #accessStoresPanel #macOpenNewStorePopup{color:#
      const sid=escapeHTML(r.shop.id),id=escapeHTML(r.id);
      const eligible=macIsConvergentSale(r.kind,r.meta?.catalogProduct)||macIsConvergentSale(r.kind,r.label);
      const portTitle='Portabilidade: '+(r.meta?.mobilePortability===true?'SIM':r.meta?.mobilePortability===false?'NÃO':'Não definida')+' — Editar';
-     const actions=`<div class="mac-sale-actions">${eligible?`<button type="button" class="btn small mac-sale-action mac-history-portability" data-port-sale="${id}" data-history-store="${sid}" title="${escapeHTML(portTitle)}" aria-label="${escapeHTML(portTitle)}">📲</button>`:''}<button type="button" class="btn small mac-sale-action mac-sale-action-edit" data-all-history-edit="${id}" data-history-store="${sid}" title="Editar venda">✏️</button><button type="button" class="btn small danger mac-sale-action mac-sale-action-delete" data-all-history-delete="${id}" data-history-store="${sid}" title="Eliminar venda">🗑️</button></div>`;
+     const actions=`<div class="mac-sale-actions">${eligible?`<button type="button" class="btn small mac-sale-action mac-history-portability" data-port-sale="${id}" data-history-store="${sid}" title="${escapeHTML(portTitle)}" aria-label="${escapeHTML(portTitle)}">📲</button>`:''}${macIsPromoFlashSale(r)?`<button type="button" class="btn small mac-sale-action mac-history-portability" data-promo-sale="${id}" data-history-store="${sid}" title="Editar oferta Promo/Flash" aria-label="Editar oferta Promo/Flash">🏘️</button>`:''}<button type="button" class="btn small mac-sale-action mac-sale-action-edit" data-all-history-edit="${id}" data-history-store="${sid}" title="Editar venda">✏️</button><button type="button" class="btn small danger mac-sale-action mac-sale-action-delete" data-all-history-delete="${id}" data-history-store="${sid}" title="Eliminar venda">🗑️</button></div>`;
      return `<tr><td class="emph mac-collab-center"><span class="mac-cell-user">${avatarFor(r.employee,r.historyPhoto,'small')}<span>${escapeHTML(r.employee)}</span></span></td><td>${escapeHTML(r.shop.name)}</td><td>${escapeHTML(datePT(r.date))}</td><td>${escapeHTML(saleCreationTime(r)||'—')}</td><td>${escapeHTML(fam[r.kind]||r.kind)}</td><td>${escapeHTML(r.meta?.catalogProduct||r.label)}${isPromoNc(r)?' ⭐':''}</td><td>${nf(r.qty,0)}</td><td class="pos">${nf(r.points)}</td>${showCommission?`<td class="mac-sale-hist-money">${macCanViewCommission(r.shop.id)?money(r.meta?.catalogCommissionTotal):'—'}</td>`:''}<td>${actions}</td></tr>`;
    }).join('')}</tbody></table>${results.length>350?'<p class="smalltext muted">A mostrar os 350 registos mais recentes.</p>':''}`:'<div class="empty">Sem vendas nas lojas selecionadas.</div>';
  }
@@ -14845,30 +14858,31 @@ html[data-theme="uni"]:not(.mac-dark) #macPersonalizationBadge{
 #page-sales #recentSales .sale-latest-row .mac-name-avatar>span:last-child{min-width:0;overflow-wrap:anywhere}
 </style>
 <dialog id="macMobilePortabilityDialog" class="mac-sale-confirm-dialog" aria-labelledby="macMobilePortabilityTitle"><form method="dialog"><h2 id="macMobilePortabilityTitle">📲 MÓVEL COM PORTABILIDADE ?</h2><div class="mac-sale-confirm-actions"><button type="submit" class="btn" value="yes" aria-label="Sim, com portabilidade">✅</button><button type="submit" class="btn" value="no" aria-label="Não, sem portabilidade">❌</button></div></form></dialog>
+<dialog id="macPromoFlashDialog" class="mac-sale-confirm-dialog" aria-labelledby="macPromoFlashTitle"><form method="dialog"><h2 id="macPromoFlashTitle">🏠 OFERTA PROMO/FLASH ?</h2><div class="mac-sale-confirm-actions"><button type="submit" class="btn" value="yes" aria-label="Sim, com oferta Promo/Flash">✅</button><button type="submit" class="btn" value="no" aria-label="Não, sem oferta Promo/Flash">❌</button></div></form></dialog>
 <style id="mac-mobile-portability-dialog-20261129">
-#macMobilePortabilityDialog{text-align:center;width:min(400px,calc(100vw - 32px))}
-#macMobilePortabilityDialog h2{margin:0 0 22px;line-height:1.35;font-size:19px}
-#macMobilePortabilityDialog .mac-sale-confirm-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-#macMobilePortabilityDialog .btn{min-width:0;min-height:48px;font-size:24px}
-html body #macMobilePortabilityDialog .btn{background:transparent!important;border-color:var(--border)!important;transition:background-color .15s ease,border-color .15s ease}
-html body #macMobilePortabilityDialog .btn[value="yes"]:is(:hover,:active,:focus-visible){background:#16a34a!important;border-color:#16a34a!important}
-html body #macMobilePortabilityDialog .btn[value="no"]:is(:hover,:active,:focus-visible){background:#dc2626!important;border-color:#dc2626!important}
+:is(#macMobilePortabilityDialog,#macPromoFlashDialog){text-align:center;width:min(400px,calc(100vw - 32px))}
+:is(#macMobilePortabilityDialog,#macPromoFlashDialog) h2{margin:0 0 22px;line-height:1.35;font-size:19px}
+:is(#macMobilePortabilityDialog,#macPromoFlashDialog) .mac-sale-confirm-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+:is(#macMobilePortabilityDialog,#macPromoFlashDialog) .btn{min-width:0;min-height:48px;font-size:24px}
+html body :is(#macMobilePortabilityDialog,#macPromoFlashDialog) .btn{background:transparent!important;border-color:var(--border)!important;transition:background-color .15s ease,border-color .15s ease}
+html body :is(#macMobilePortabilityDialog,#macPromoFlashDialog) .btn[value="yes"]:is(:hover,:active,:focus-visible){background:#16a34a!important;border-color:#16a34a!important}
+html body :is(#macMobilePortabilityDialog,#macPromoFlashDialog) .btn[value="no"]:is(:hover,:active,:focus-visible){background:#dc2626!important;border-color:#dc2626!important}
 #historyTable .mac-sale-actions{min-width:max-content;flex-wrap:nowrap}
 #historyTable .mac-history-portability{background:var(--surface2);border-color:var(--border)}
 </style>
 <style id="mac-sales-form-font-size-20261129">
 /* Match the 12px smalltext store-selection notice without resizing controls. */
-html body #mainApp #page-sales #saleForm :is(#saleEmployee,#saleDate,#saleKind,#saleLabel,#saleQuantity,.mac-date-proxy-text){font-size:12px!important}
+html body #mainApp #page-sales #saleForm :is(#saleEmployee,#saleDate,#saleKind,#saleLabel,#saleCatalogValue,#saleQuantity,.mac-date-proxy-text){font-size:12px!important}
 </style>
 <script id="mac-history-portability-actions-20261129">
 (function(){
  const table=document.getElementById('historyTable');if(!table)return;
  let busy=false;
  table.addEventListener('click',async event=>{
-  const button=event.target.closest('[data-port-sale],[data-all-history-edit],[data-all-history-delete]');if(!button)return;
+  const button=event.target.closest('[data-port-sale],[data-promo-sale],[data-all-history-edit],[data-all-history-delete]');if(!button)return;
   event.preventDefault();event.stopImmediatePropagation();
   if(busy||!session)return;
-  const owner=session,shop=button.dataset.historyStore||currentShopId,id=button.dataset.portSale||button.dataset.allHistoryEdit||button.dataset.allHistoryDelete;
+  const owner=session,shop=button.dataset.historyStore||currentShopId,id=button.dataset.portSale||button.dataset.promoSale||button.dataset.allHistoryEdit||button.dataset.allHistoryDelete;
   const authorized=()=>session===owner&&(session.role==='gestor'?(shop===currentShopId||accessibleManagerStores().some(st=>st.id===shop)&&macCanAdministerStore(shop)):shop===currentShopId);
   if(!authorized())return toast('Não tens acesso a esta loja.',true);
   busy=true;button.disabled=true;
@@ -14887,6 +14901,9 @@ html body #mainApp #page-sales #saleForm :is(#saleEmployee,#saleDate,#saleKind,#
    if(button.dataset.portSale){
     if(!macIsConvergentSale(sale.kind,sale.meta?.catalogProduct)&&!macIsConvergentSale(sale.kind,sale.label))return;
     answer=await macAskMobilePortability(true);if(answer===null)return;
+   }else if(button.dataset.promoSale){
+    if(!macIsPromoFlashSale(sale))return;
+    answer=await macAskPromoFlash(true);if(answer===null)return;
    }else if(!await macConfirmDeleteSale(sale))return;
    if(!authorized())throw Error('Não tens acesso a esta loja.');
    if(!await macFlushChangesForExit())throw Error('Existem alterações por guardar.');
@@ -14895,10 +14912,13 @@ html body #mainApp #page-sales #saleForm :is(#saleEmployee,#saleDate,#saleKind,#
    if(button.dataset.portSale){
     if(!macIsConvergentSale(entry.kind,entry.meta?.catalogProduct)&&!macIsConvergentSale(entry.kind,entry.label))throw Error('O produto foi alterado.');
     entry.meta={...entry.meta,mobilePortability:answer};
+   }else if(button.dataset.promoSale){
+    if(!macIsPromoFlashSale(entry))throw Error('O produto foi alterado.');
+    entry.meta={...entry.meta,promoFlash:answer};
    }else latest.sales=latest.sales.filter(x=>x.id!==id);
    if(shop===currentShopId){macMarkUnsaved();if(!await macFlushChangesForExit())throw Error('Alteração não confirmada. Tenta novamente.');}
    else await writeKey('store:'+shop,latest);
-   render();toast(button.dataset.portSale?'Portabilidade atualizada.':'Venda eliminada com sucesso.');
+   render();toast(button.dataset.portSale?'Portabilidade atualizada.':button.dataset.promoSale?'Oferta Promo/Flash atualizada.':'Venda eliminada com sucesso.');
   }catch(err){toast(err.message,true);}
   finally{busy=false;button.disabled=false;}
  },true);
