@@ -13413,14 +13413,14 @@ html[data-theme="uni"].mac-dark #configPanelWeights #weightsUploadBtn {
  const storeField=document.getElementById('macWeightsStoreSelect');
  const dateField=document.getElementById('macWeightsDateSelect');
  if(!storeField||!dateField)return;
- const ALL='__mac_weights_all__';let allSelected=false,owner=null;
+ const ALL='__mac_weights_all__';let allSelected=false,owner=null,pendingStore=null;
  let lastImport=null;
  window.macWeightsReportImport=function(result){lastImport={...result,owner:session};sync();};
  function sync(){
   if(typeof session==='undefined'||!session)return;
   const list=typeof accessibleManagerStores==='function'&&session.role==='gestor'
    ?accessibleManagerStores() :[currentStore()].filter(Boolean);
-  if(owner!==session){owner=session;allSelected=macGlobalSettingsScope();lastImport=null;}
+  if(owner!==session){owner=session;allSelected=macGlobalSettingsScope();lastImport=null;pendingStore=null;}
   const selected=typeof currentShopId==='string'?currentShopId:'';
   const canAll=session.role==='gestor'&&list.some(st=>macCan('weights.manage',st.id));
   if(!canAll)allSelected=false;
@@ -13431,30 +13431,39 @@ html[data-theme="uni"].mac-dark #configPanelWeights #weightsUploadBtn {
    }));
    storeField.dataset.storeOptionsSignature=signature;
   }
-  storeField.value=allSelected&&canAll?ALL:list.some(st=>st.id===selected)?selected:(list[0]?.id||'');
-  storeField.disabled=storeField.dataset.importBusy==='true'||session.role!=='gestor'||(!canAll&&list.length<=1);
+  const displayed=pendingStore||selected;
+  storeField.value=allSelected&&canAll?ALL:list.some(st=>st.id===displayed)?displayed:(list[0]?.id||'');
+  storeField.disabled=!!pendingStore||storeField.dataset.importBusy==='true'||session.role!=='gestor'||(!canAll&&list.length<=1);
   const grid=document.getElementById('weightsGrid'),del=document.getElementById('weightsDeleteBtn');
-  if(grid)grid.hidden=allSelected;
-  if(del)del.disabled=allSelected||storeField.dataset.importBusy==='true'||!macCan('weights.manage');
+  if(grid)grid.hidden=allSelected||!!pendingStore;
+  if(del)del.disabled=!!pendingStore||allSelected||storeField.dataset.importBusy==='true'||!macCan('weights.manage');
   const edit=document.getElementById('macWeightsEditBtn');
-  if(edit){edit.hidden=!(session.role==='gestor'&&list.some(st=>macCanAdministerStore(st.id)&&macCan('weights.manage',st.id)));edit.disabled=storeField.dataset.importBusy==='true'||!window.macCloud?.session;}
-  if(allSelected){const status=document.getElementById('macSharedCommissionStatus');if(status)status.textContent=storeField.dataset.importBusy==='true'?'A importar e confirmar o catálogo na Cloud…':lastImport?.owner===session?'Última importação: '+lastImport.file+' · '+lastImport.completed+'/'+lastImport.total+' lojas confirmadas'+(lastImport.failures?' · '+lastImport.failures+' falha(s)':'')+'. Seleciona uma loja para consultar os valores.':'Todos · Importar catálogo para '+list.filter(st=>macCan('weights.manage',st.id)).length+' loja(s) autorizada(s). Seleciona uma loja para consultar ou editar os seus valores.';}
+  if(edit){edit.hidden=!(session.role==='gestor'&&list.some(st=>macCanAdministerStore(st.id)&&macCan('weights.manage',st.id)));edit.disabled=!!pendingStore||storeField.dataset.importBusy==='true'||!window.macCloud?.session;}
+  if(pendingStore){const status=document.getElementById('macSharedCommissionStatus');if(status)status.textContent='A carregar '+(list.find(st=>st.id===pendingStore)?.name||'a loja selecionada')+'…';}
+  else if(allSelected){const status=document.getElementById('macSharedCommissionStatus');if(status)status.textContent=storeField.dataset.importBusy==='true'?'A importar e confirmar o catálogo na Cloud…':lastImport?.owner===session?'Última importação: '+lastImport.file+' · '+lastImport.completed+'/'+lastImport.total+' lojas confirmadas'+(lastImport.failures?' · '+lastImport.failures+' falha(s)':'')+'. Seleciona uma loja para consultar os valores.':'Todos · Importar catálogo para '+list.filter(st=>macCan('weights.manage',st.id)).length+' loja(s) autorizada(s). Seleciona uma loja para consultar ou editar os seus valores.';}
   else if(typeof macCommissionShowStatus==='function')macCommissionShowStatus();
   const chosenDate=(typeof state!=='undefined'&&state?.selectedDate)||'';
   if(chosenDate&&dateField.value!==chosenDate)dateField.value=chosenDate;
   dateField.disabled=typeof isCollaborator==='function'&&isCollaborator();
  }
  storeField.addEventListener('change',async()=>{
+  if(pendingStore||storeField.dataset.importBusy==='true')return sync();
   const id=storeField.value;
   if(id===ALL){allSelected=true;sync();return;}
   allSelected=false;
   if(!id||id===currentShopId){sync();return;}
+  const switchingOwner=session,upload=document.getElementById('weightsUploadBtn');
+  pendingStore=id;if(upload)upload.disabled=true;sync();
   try{
    if(!accessibleManagerStores().some(st=>st.id===id))throw Error('Não tens acesso a esta loja.');
    await switchManagerStore(id); // Guarda o estado atual e carrega os pesos da loja escolhida.
   }catch(err){
    if(typeof toast==='function')toast(err?.message||'Não foi possível alterar a loja.',true);
-  }finally{sync()}
+  }finally{
+   if(session===switchingOwner){pendingStore=null;allSelected=false;}
+   if(upload)upload.disabled=storeField.dataset.importBusy==='true';
+   sync();
+  }
  });
  dateField.addEventListener('change',()=>{
   const next=dateField.value;
@@ -13468,7 +13477,7 @@ html[data-theme="uni"].mac-dark #configPanelWeights #weightsUploadBtn {
  }
  if(typeof showConfigView==='function'){
   const previous=showConfigView;
-  showConfigView=function(...args){if(args[0]==='weights'&&macGlobalSettingsScope()){owner=session;allSelected=true;}const result=previous.apply(this,args);sync();return result};
+  showConfigView=function(...args){if(args[0]==='weights'&&!pendingStore&&macGlobalSettingsScope()){owner=session;allSelected=true;}const result=previous.apply(this,args);sync();return result};
  }
  const priorConfig=renderConfig;renderConfig=function(...args){const result=priorConfig.apply(this,args);sync();return result;};
  window.macWeightsSyncStore=sync;
