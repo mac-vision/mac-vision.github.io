@@ -2732,7 +2732,7 @@ let macRefreshPromise=null;
 async function macRefreshLocalState(){
  if(macRefreshPromise)return macRefreshPromise;
  if(!session||!currentShopId||saveTimer!==null||macStateDirty)return;
- const normalPages=['dashboard','history','ios','tickets','daily'];
+ const normalPages=['dashboard','history','ios','tickets','daily','schedule'];
  const administrator=session.role==='gestor'&&macIsAreaSession()&&macSessionProfileLabel()==='Administrador';
  if(!administrator&&!normalPages.includes(page))return;
  const shopId=currentShopId,owner=session,revision=macStateRevision;
@@ -2741,13 +2741,13 @@ async function macRefreshLocalState(){
   if(!saved||session!==owner||currentShopId!==shopId||saveTimer!==null||macStateDirty||macStateRevision!==revision)return;
   const fields=['sales','tickets','schedules','employees','imports','weights','storeDailyTargets','macScheduleRowsByMonth','macScheduleAliasesByMonth'];
   const permissionChanged=JSON.stringify(saved.macPagePermissions||{})!==JSON.stringify(state.macPagePermissions||{})||saved.macRequireScheduledShift!==state.macRequireScheduledShift;
-  if(!permissionChanged&&saved.__macWriteRevision&&saved.__macWriteRevision===state.__macWriteRevision)return;
+  if(!permissionChanged&&saved.__macWriteRevision&&saved.__macWriteRevision===state.__macWriteRevision&&page!=='schedule')return;
   const hasVersions=Boolean(saved.__macWriteRevision&&state.__macWriteRevision);
-  if(permissionChanged||(hasVersions&&saved.__macWriteRevision!==state.__macWriteRevision)||(!hasVersions&&fields.some(field=>JSON.stringify(saved[field]||[])!==JSON.stringify(state[field]||[])))){
+  if(permissionChanged||(hasVersions&&saved.__macWriteRevision!==state.__macWriteRevision)||((!hasVersions||page==='schedule')&&fields.some(field=>JSON.stringify(saved[field]||[])!==JSON.stringify(state[field]||[])))){
     const selectedDate=state.selectedDate;
     state=shape(saved);
     state.selectedDate=isCollaborator()?localTodayIso():selectedDate;
-    if(normalPages.includes(page)){updateDateView();render();}
+    if(normalPages.includes(page)){window.macInvalidateRenderCache?.();updateDateView();render();}
     if(permissionChanged)refreshNavigation();
   }
  })().catch(error=>console.warn('Releitura local não concluída',error))
@@ -4619,8 +4619,12 @@ async function importSchedules(file){
  const result=upsert(parsed,'schedules');addImport(file,'Escala',result.added+result.updated);
  $('scheduleMonth').value=target;$('importMonth').value=target;
  macMarkUnsaved();
+ // In-place updates can keep the number of shifts unchanged; invalidate the render cache explicitly.
+ window.macInvalidateRenderCache?.();renderSchedule();renderIOS();
  if(!await persist())throw Error('Escala lida, mas a gravação na Cloud ainda não foi confirmada. Não feches a aplicação antes de sincronizar.');
- if(owner!==session||shopId!==currentShopId)return;render();
+ if(owner!==session||shopId!==currentShopId)return;
+ $('scheduleMonth').value=target;$('importMonth').value=target;
+ window.macInvalidateRenderCache?.();render();
  toast('Escala '+target+' carregada: '+result.added+' turnos novos, '+result.updated+' atualizados.');
 }
 async function importTicketsFile(file){if(!session||!['gestor','colaborador'].includes(session.role))throw Error('Inicia sessão para carregar senhas.');let sheets=await loadSheets(file),grid=pickGrid(sheets,'MOVIIK')||Object.values(sheets).find(rows=>rows.slice(0,12).some(hasMoviikHeader));if(!grid)throw Error('Não encontrei a tabela MOVIIK. Usa o export original ou CSV com cabeçalhos.');let rows=parseMoviik(grid);if(!rows.length)throw Error('A tabela MOVIIK não contém senhas com data válida.');
@@ -10783,6 +10787,7 @@ const importLog=$('importLog');if(importLog){
  const baseChanged=changed;
  let dataVersion=0, statsKey=null, statsValue=null, peopleKey=null, peopleMap=null;
  const invalidate=()=>{dataVersion++;statsKey=null;statsValue=null;peopleKey=null;peopleMap=null;};
+ window.macInvalidateRenderCache=invalidate;
  changed=function(...args){invalidate();return baseChanged.apply(this,args);};
  function getPeople(){
   const employees=state?.employees||[];
