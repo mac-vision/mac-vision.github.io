@@ -2088,7 +2088,7 @@ body.mac-starting:not(.mac-cloud-transition) #macStartupLoading{position:fixed;i
    <div class="section-head"><div><div class="mac-settings-title-row"><button type="button" class="btn ghost mac-settings-back-arrow" data-config-back aria-label="Voltar às Definições" title="Voltar às Definições">←</button><h2>💬 FAQ</h2></div><p class="smalltext muted">Aprende a utilizar o MAC Vision ao teu ritmo.</p></div><span class="tag ok">GUIA INTERATIVO</span></div>
    <div id="macFaqHome"><div class="mac-faq-intro"><div><h3>Bem-vindo ao centro de ajuda!</h3><p class="smalltext muted">Escolhe um tutorial ou começa pela primeira lição. Os exercícios são simulações e não alteram os dados da loja.</p></div><button type="button" id="macFaqStart" class="btn primary">Começar tutorial →</button></div>
     <div class="mac-faq-progress"><div><strong id="macFaqProgressLabel">0 tutoriais concluídos</strong><span id="macFaqProgressPercent" class="muted smalltext"></span></div><progress id="macFaqProgress" value="0" max="1" aria-label="Progresso dos tutoriais"></progress></div>
-    <label class="mac-faq-search-label" for="macFaqSearch">Procurar ajuda</label><input id="macFaqSearch" type="search" placeholder="🔎 Ex.: vendas, portabilidade, escala, chat…" autocomplete="off">
+    <label class="mac-faq-search-label" for="macFaqSearch">Procurar ajuda</label><input id="macFaqSearch" type="search" placeholder="🔎 Ex.: vendas, escala, chat, MAC Mail, calendário…" autocomplete="off">
     <div id="macFaqTopics" class="config-menu-grid" aria-live="polite"></div>
     <div class="mac-faq-questions"><h3>Perguntas frequentes</h3><div id="macFaqQuestions"></div></div>
     <button type="button" id="macFaqReset" class="btn ghost small">Reiniciar progresso dos tutoriais</button>
@@ -15316,6 +15316,10 @@ html[data-theme] body #productivityTable .tbl td.traffic-bad{color:#ff667e!impor
  ['Horário de acesso','Quando a segurança pela escala está ativa, o acesso é permitido desde 15 minutos antes do turno até 15 minutos após a saída.','🔒 ACESSO RESTRITO','Se não tens turno ou aparece acesso restrito, contacta o Gestor de Loja.'],
  ['Navegar e sair','Usa o menu principal para alternar entre as áreas autorizadas. No fim do turno, seleciona Terminar Sessão.','Menu principal → Terminar Sessão','Não partilhes a tua palavra-passe.']],['O que fazer se o acesso estiver restrito?',['Contactar o Gestor de Loja','Usar a conta de outro colaborador','Registar uma venda novamente'],0]),
  {"id":"motivation","icon":"🚀","title":"Motivação diária","desc":"Mensagem personalizada no primeiro acesso de cada dia de trabalho","menu":null,"steps":[["Começar o dia","No primeiro acesso de um dia com turno válido na escala, aparece um popup com a tua fotografia, saudação, título e três frases motivacionais separadas.","Primeiro acesso → 🚀 Motivação diária","Lê a mensagem e seleciona Começar a vender → para continuar."],["Uma mensagem exclusiva","As mensagens são atribuídas individualmente e não se repetem entre colaboradores durante o mesmo mês. Existem mensagens suficientes para 22 dias de trabalho por pessoa e para dias adicionais.","Mensagem do dia → Começar a vender →","O registo na Cloud evita que uma mensagem volte a surgir ao entrar noutro dispositivo."],["Quando não aparece","Se não existir turno válido na escala, estiveres de folga, férias ou falta, não aparece o popup motivacional. Também não volta a abrir nos acessos seguintes do mesmo dia.","Escala válida → Primeiro acesso do dia","A primeira configuração de segurança da password é independente. Se houver divergências na escala, fala com o gestor."]],"quiz":["Quando aparece a motivação diária?",["No primeiro acesso de um dia com turno válido","Em todos os refreshes","Em dias de folga"],0]},
+ lesson("collaborator-view","👤","Visão Colaborador","Abrir a área pessoal através da fotografia","collaborator-view",[["Abrir a área pessoal","Clica na tua fotografia de perfil para abrir a Visão Colaborador, quando o teu perfil tem acesso.","Fotografia de perfil → Visão Colaborador","No telemóvel, abre o menu para encontrares a fotografia."],["Escolher uma opção","Seleciona 📫 MAC Mail ou 📅 Calendário. Só aparecem os botões autorizados para o teu perfil.","Visão Colaborador → MAC Mail / Calendário","Usa ← para voltar ao menu anterior. Se um acesso estiver desativado, contacta o Gestor de Loja."]],["Como abres a Visão Colaborador?",["Na fotografia de perfil","No botão de exportação","Na legenda da escala"],0]),
+ lesson("mail","📫","MAC Mail","Enviar, ler, organizar e recuperar mensagens","collaborator-mail",[["Abrir a caixa de mensagens","Na Visão Colaborador, seleciona 📫 MAC Mail. Escolhe Caixa de entrada, Rascunhos, Enviadas, Indesejadas ou Lixo.","Fotografia → 📫 MAC Mail → Caixa de entrada","O MAC Mail utiliza a ligação Cloud e é diferente do Chat Vision."],["Escrever uma nova mensagem","Seleciona ✉️ Nova mensagem, escolhe um destinatário autorizado na lista com fotografias, preenche o assunto e a mensagem. Envia ou guarda como rascunho.","✉️ Nova mensagem → Para → Assunto → Mensagem","Confirma o destinatário antes de enviar. Não incluas dados pessoais de clientes desnecessários."],["Ler e responder","Seleciona uma mensagem na lista para ler o conteúdo. Usa os botões de resposta ou outras ações disponíveis.","Caixa de entrada → Selecionar mensagem","A mensagem recebida é assinalada como lida ao ser aberta."],["Notificações por ler","Quando tens mensagens por ler, a fotografia apresenta uma indicação vermelha com a contagem. Ao abrires a Visão Colaborador pela fotografia, a caixa de entrada abre automaticamente.","🔴 Fotografia → MAC Mail → Caixa de entrada","Abrir a caixa de entrada não marca todas as mensagens como lidas."],["Organizar e restaurar","Usa as ações de organização de mensagens. Em Indesejadas ou Lixo, o botão ♻️ restaura a mensagem; 🗑️ permite eliminar definitivamente quando disponível.","Lixo / Indesejadas → ♻️ / 🗑️","Confirma antes de eliminar definitivamente uma mensagem."]],["Qual é o botão para restaurar uma mensagem?",["♻️","🗑️","▲"],0]),
+ lesson("calendar","📅","Calendário","Consultar agenda, criar eventos, lembretes e ver a escala","collaborator-calendar",[["Abrir e navegar","Seleciona 📅 Calendário na Visão Colaborador. Alterna entre Dia, Semana, Mês e Ano. Usa ‹, Hoje e › para navegar.","Visão Colaborador → 📅 Calendário → Dia / Semana / Mês / Ano","O botão Hoje volta à data atual."],["Consultar horas e escala","Consulta os turnos pessoais na agenda e usa ⌕ para procurar horários, datas ou códigos. Nas vistas Dia e Semana, a linha indica a hora atual; a agenda acompanha a passagem dos blocos de 30 minutos quando o dia atual está visível.","⌕ Pesquisar horários → Hoje","A linha da hora mantém a hora real, não arredonda para os 30 minutos."],["Criar evento ou lembrete","Carrega em ＋, escolhe Evento ou Lembrete, escreve o título e define início e fim. Podes selecionar Todo o dia, repetição, alerta, local, convidados como nota, cor e notas.","＋ → Evento / Lembrete → Guardar","Confirma datas e horas. O campo de convidados é uma nota, não envia convites."],["Editar e eliminar","Seleciona um evento pessoal para consultar os detalhes e usa as ações disponíveis para editar ou eliminar. Os eventos pessoais são guardados no navegador e não são sincronizados entre dispositivos.","Evento → Editar / 🗑️ Eliminar","Não confundas um evento pessoal com um turno ou venda já registada."],["Fuso horário","A agenda usa o fuso horário definido na tua conta. Para o alterar, abre Definições → Língua e Região e seleciona o fuso horário pretendido.","Definições → Língua e Região → Fuso horário","Confirma o fuso horário apresentado no calendário."]],["Onde crias um evento?",["No botão ＋ do Calendário","Na caixa de entrada","No botão ▲ do Quadro IOS"],0]),
+ lesson("calendar-sales","🛒","Vendas na agenda","Consultar as tuas vendas no calendário","calendar-sales",[["Consultar vendas registadas","As tuas vendas guardadas podem aparecer automaticamente no calendário, quando tens acesso ao Histórico de Vendas. São identificadas com 🛒 e apresentadas na data da venda.","Calendário → Data da venda → 🛒 Produto","Quando a hora do registo não está disponível, a venda aparece como evento de dia inteiro."],["Ver detalhes e corrigir","Seleciona a venda para consultar produto, quantidade, pontos e outros detalhes disponíveis. Se tiveres autorização, usa a ação de edição para abrir o Registo de Vendas.","🛒 Venda → Detalhes → Editar","Uma venda apresentada na agenda é um registo real. Alterar ou eliminar uma venda afeta os resultados, pelo que deves confirmar sempre os dados."]],["As vendas aparecem no calendário sem criar um evento manual?",["Sim, quando disponíveis e autorizadas","Não, é sempre necessário duplicá-las","Só quando altero o tema"],0]),
  lesson('dashboard','◈','Visão Geral','Consultar vendas, objetivos, tráfego e ranking','dashboard',[
  ['Escolher o período','Consulta os resultados da tua loja. Quando disponível, seleciona a data e alterna entre Diário e Mensal. Ao atualizar a página, a aplicação procura recuperar o menu anterior.','Visão Geral → Diário / Mensal','A exportação pelo botão ▲ usa os resultados do dia selecionado.'],
  ['Ler os resultados','Analisa as caixas de vendas, pontos, novos clientes, alarmes e os indicadores de tráfego.','Vendas → Tráfego','Os resultados dependem das vendas guardadas e das senhas MOVIIK importadas.'],
@@ -15358,11 +15362,11 @@ html[data-theme] body #productivityTable .tbl td.traffic-bad{color:#ff667e!impor
  ['Tipos de letra','Abre Fonts e escolhe Arial, Aptos, Azo Sans ou uma fonte adicionada quando disponível.','🖋️ Fonts','Se uma fonte não estiver instalada, pode ser usada Arial.']],['Mudar o tema altera as vendas?',['Não','Sim','Só em modo escuro'],0]),
  lesson('audio','🔊','Áudio e notificações','Configurar sons, volume e avisos','appearance',[
  ['Abrir Áudio','Seleciona Definições → Aparência e Temas → Áudio.','🔊 Áudio','Cada opção controla um tipo de aviso.'],
- ['Personalizar avisos','Ativa ou desativa sons das vendas, mensagens, Nudge e notificações visuais, conforme as opções. No perfil Gestor MAC Vision, cada nova venda recebida gera um único som, quando ativado.','Som das mensagens · Nudge · Notificações visuais','A disponibilidade pode depender das permissões do navegador.'],
+ ['Personalizar avisos','Ativa ou desativa sons das vendas, mensagens, Nudge e notificações visuais, conforme as opções. Confirma as opções disponíveis para o teu perfil.','Som das mensagens · Nudge · Notificações visuais','A disponibilidade pode depender das permissões do navegador.'],
  ['Ajustar e testar','Ajusta o volume e usa Testar Nudge ou os testes de som disponíveis.','Volume do áudio → Testar','Se não ouvires som, verifica o volume e permissões do dispositivo.']],['Onde podes testar o Nudge?',['Áudio','Escala Mensal','Língua e Região'],0]),
- lesson('language','🌐','Língua e Região','Alterar o idioma da aplicação','language',[
+ lesson('language','🌐','Língua e Região','Alterar idioma, fuso horário e formato regional','language',[
  ['Selecionar idioma','Nas Definições, abre Língua e Região e escolhe o idioma pretendido.','Definições → Língua e Região','A escolha é guardada para a tua conta neste navegador.'],
- ['Confirmar apresentação','Confirma se os textos e formatos aparecem como desejas. Podes voltar ao português quando quiseres.','Idioma → Português','A mudança não altera as vendas guardadas.']],['Alterar idioma elimina dados?',['Não','Sim','Apenas o histórico'],0]),
+ ['Confirmar apresentação','Confirma se os textos e formatos aparecem como desejas. Podes voltar ao português quando quiseres.','Idioma → Português','A mudança não altera as vendas guardadas.'],['Fuso horário e formato regional','Escolhe o fuso horário e formato regional da tua conta. O relógio e a agenda usam o fuso horário selecionado.','Língua e Região → Fuso horário / Formato regional','Confirma a hora local apresentada.']],['Alterar idioma elimina dados?',['Não','Sim','Apenas o histórico'],0]),
  lesson('install','📲','Instalar no telemóvel','Adicionar o MAC Vision ao ecrã principal','install',[
  ['Abrir atalho','Nas Definições, escolhe Instalar no telemóvel. Segue as instruções mostradas pelo navegador.','Definições → Instalar no telemóvel','A opção depende do dispositivo e navegador.'],
  ['iPhone e Android','No iPhone, usa Safari → Partilhar → Adicionar ao ecrã principal. No Android, procura Instalar aplicação ou Adicionar ao ecrã principal no menu do navegador.','📲 Adicionar ao ecrã principal','Se o botão não aparecer, abre a aplicação num navegador compatível.']],['No iPhone, onde procuras Adicionar ao ecrã principal?',['No menu Partilhar do Safari','No Quadro IOS','Na Escala Mensal'],0]),
@@ -15371,6 +15375,17 @@ html[data-theme] body #productivityTable .tbl td.traffic-bad{color:#ff667e!impor
  ['Confirmar diferenças','Confere produto, quantidade e valor apresentados. Se houver divergência, fala com o gestor.','Produto → Quantidade → Ponderação','Não alteres regras de comissionamento sem autorização.']],['Quem pode esclarecer uma divergência na comissão?',['O Gestor de Loja','Outro cliente','O botão Night Shift'],0])
  ];
  const faqs=[
+ ["Como abro a Visão Colaborador?","Clica na tua fotografia de perfil. Se não estiver disponível, confirma as permissões com o Gestor de Loja.","collaborator-view"],
+ ["Porque não vejo o MAC Mail ou o Calendário?","Os acessos podem ser ativados ou desativados separadamente para o teu perfil. Contacta o Gestor de Loja se precisares de acesso.","collaborator-view"],
+ ["O que significa a indicação vermelha na fotografia?","Existem mensagens do MAC Mail por ler. Clica na fotografia para abrir a caixa de entrada.","mail"],
+ ["Como guardo uma mensagem sem a enviar?","Na nova mensagem, escolhe guardar como rascunho. Podes continuar a escrever na pasta Rascunhos.","mail"],
+ ["Como recupero uma mensagem do Lixo?","Abre a mensagem em Lixo ou Indesejadas e usa ♻️ Restaurar, quando disponível.","mail"],
+ ["O MAC Mail é igual ao Chat Vision?","Não. O MAC Mail organiza mensagens por assunto e pastas; o Chat Vision serve para conversas rápidas.","mail"],
+ ["Como adiciono um evento ou lembrete?","No Calendário, carrega em ＋, escolhe o tipo, preenche o título e as datas e seleciona Guardar.","calendar"],
+ ["Porque não vejo os eventos pessoais noutro dispositivo?","Os eventos pessoais são guardados neste navegador, por conta e loja. Não estão sincronizados entre dispositivos.","calendar"],
+ ["Como funciona a hora atual na agenda?","A linha acompanha a hora real no fuso horário da tua conta e a vista avança a cada bloco de 30 minutos quando estás a consultar o dia atual.","calendar"],
+ ["Como altero o fuso horário?","Abre Definições → Língua e Região e escolhe o fuso horário da tua conta.","calendar"],
+ ["Tenho de registar uma venda duas vezes para aparecer no calendário?","Não. As vendas registadas aparecem automaticamente na agenda quando o acesso ao histórico está disponível.","calendar-sales"],
  ['Porque não consigo entrar na aplicação?','Confirma a palavra-passe, loja e horário de trabalho. Se aparecer acesso restrito, contacta o Gestor de Loja.','start'],
  ['Porque não vejo determinado menu?','Os menus dependem das permissões do teu perfil e loja. Contacta o gestor se precisares de acesso.','start'],
  ['Registei uma venda errada. O que faço?','Consulta o Histórico de Vendas e edita apenas se tiveres autorização. Caso contrário, contacta o gestor.','history'],
@@ -15391,6 +15406,12 @@ html[data-theme] body #productivityTable .tbl td.traffic-bad{color:#ff667e!impor
  const allowed=x=>{
   if(!session||!isCollaborator())return false;
   const k=x.menu;if(!k)return true;
+  if(['collaborator-view','collaborator-mail','collaborator-calendar','calendar-sales'].includes(k)){
+   const access=window.macCollaboratorAccessAllowed;
+   if(typeof access!=='function')return false;
+   if(k==='calendar-sales')return access('collaborator-calendar')&&!!nav('history')&&!nav('history').hidden;
+   return access(k);
+  }
   if(k==='chat')return !!E('macChatBubble')&&!E('macChatBubble').hidden;
   if(k==='commission')return typeof macCanViewCommission==='function'&&macCanViewCommission()&&!!nav('sales')&&!nav('sales').hidden;
   if(k==='install')return !E('macInstallEmployeeShortcut')?.hidden;
@@ -15407,6 +15428,10 @@ html[data-theme] body #productivityTable .tbl td.traffic-bad{color:#ff667e!impor
 
  // Local illustrative images use the actual menu names and controls, without customer or employee data.
  const visualSteps={
+"collaborator-view":[["PERFIL","👤 A tua fotografia","Visão Colaborador",0],["VISÃO COLABORADOR","📫 MAC Mail","📅 Calendário","← Voltar",0,1]],
+"mail":[["MAC MAIL","Caixa de entrada","Rascunhos · Enviadas","Indesejadas · Lixo",0],["NOVA MENSAGEM","Para: 👤 Selecionar destinatário","Assunto: Exemplo","Mensagem: Escrever mensagem","Guardar rascunho | Enviar",0,3],["CAIXA DE ENTRADA","👤 Colega exemplo · 09:30","Assunto: Informação de equipa","Responder",0,2],["MENSAGENS POR LER","🔴 2 · Fotografia de perfil","📫 MAC Mail","Caixa de entrada",0],["ORGANIZAR MENSAGENS","Lixo · Mensagem de exemplo","♻️ Restaurar","🗑️ Eliminar definitivamente",1,2]],
+"calendar":[["CALENDÁRIO","Dia | Semana | Mês | Ano","‹   Hoje   ›","Agenda pessoal",0,1],["AGENDA DO DIA","09:00 · Turno A","09:30 · Hora atual","⌕ Pesquisar horários",1,2],["NOVO EVENTO","Evento | Lembrete","Título: Exemplo","Início: 09:00 · Fim: 10:00","Repetir · Alerta · Cor","Guardar",0,4],["EVENTO PESSOAL","Evento: Exemplo","Editar","🗑️ Eliminar",1,2],["LÍNGUA E REGIÃO","Fuso horário: Europe/Lisbon","Formato regional: Português","Hora local: 09:30",0]],
+"calendar-sales":[["VENDAS NO CALENDÁRIO","09:45 · 🛒 Produto de exemplo","10:30 · 🛒 Outra venda","Dia inteiro · Venda sem hora",0,2],["DETALHES DA VENDA","Produto: Exemplo","Quantidade: 1 · Pontos: 5","✏️ Editar (se autorizado)",2]],
   start:[['ACESSO','Acesso: Colaborador','Loja: Selecionar loja','Colaborador: Selecionar nome','Password: ••••••••','Entrar',3],['ACESSO RESTRITO','🔒 ACESSO RESTRITO','Contacta o teu Gestor de Loja','Verificar horário de trabalho',0],['MENU PRINCIPAL','Visão Geral','Registo de Vendas','Definições','Terminar Sessão',3]],
   motivation:[["MOTIVAÇÃO DIÁRIA","Bem-vinda, Colaboradora!","🚀 Hoje é dia de superar limites!","Cada atendimento é uma oportunidade.","Trabalha com confiança e foco.","Constrói o teu sucesso todos os dias.","Começar a vender →",5],["MENSAGEM EXCLUSIVA","Colaborador A · Mensagem A","Colaborador B · Mensagem B","Próximo dia · Nova mensagem","Registo Cloud · 1 por dia",3],["VALIDAÇÃO PELA ESCALA","Turno A · Primeiro acesso: ✓","Folga / Férias / Falta: —","Sem escala: —","Novo acesso do mesmo dia: —",0]],
   dashboard:[['VISÃO GERAL','Resultados do dia','Diário     |     Mensal','Vendas · Tráfego',1],['VENDAS E TRÁFEGO','Ponderação: 12,00','Novos Clientes: 2','Atendidos: 18','TMA: 05:00',0],['RANKING DE VENDAS','Ranking de Vendas','Distribuição de Vendas','Escala Mensal','▲ Partilhar resultados',3]],
@@ -15421,7 +15446,7 @@ html[data-theme] body #productivityTable .tbl td.traffic-bad{color:#ff667e!impor
   display:[['APARÊNCIA E TEMAS','Display','Temas','Fonts','Áudio',0],['DISPLAY','Tamanho da página: 100%','Tamanho do Menu Principal: 100%','Night Shift: Desativado',0,1],['DISPLAY','🌙 Night Shift','Intensidade: 15%','Ativar / Desativar',2]],
   themes:[['TEMAS','UNI','Modo escuro','Selecionar tema',0],['MODO ESCURO','Automático','Manual','Desativado','Ativar Dark Mode',1,3],['FONTS','Arial · Aa','Aptos · Aa','Azo Sans · Aa','▲ Carregar fonte',0,1]],
   audio:[['APARÊNCIA E TEMAS','Display','Temas','Fonts','🔊 Áudio',3],['ÁUDIO','Som ao registar venda: ✓','Notificações do Chat: ✓','Som das mensagens: ✓','Nudge · som e movimento: ✓',1,2],['ÁUDIO','Volume do áudio: 70%','👋 Testar Nudge','▶ Testar som',0,1]],
-  language:[['LÍNGUA E REGIÃO','Português','English','Español','Selecionar idioma',0],['LÍNGUA E REGIÃO','Português ✓','Idioma selecionado','Voltar às Definições',0]],
+  language:[['LÍNGUA E REGIÃO','Português','English','Español','Selecionar idioma',0],['LÍNGUA E REGIÃO','Português ✓','Idioma selecionado','Voltar às Definições',0],['LÍNGUA E REGIÃO','Fuso horário: Europe/Lisbon','Formato regional: Português','Hora local: 09:30',0,1]],
   install:[['DEFINIÇÕES','Aparência e Temas','Língua e Região','📲 Instalar no telemóvel','FAQ',2],['INSTALAR NO TELEMÓVEL','iPhone: Safari → Partilhar','Adicionar ao ecrã principal','Android: Menu do navegador','Instalar aplicação',1,3]],
   commission:[['REGISTO DE VENDAS','Produto: Exemplo','TOTAL PONDERADO: 5,00','COMISSÃO PREVISTA: —','Histórico de Vendas',2],['PONDERAÇÃO E COMISSÕES','Produto / tipo de venda','Quantidade: 1','Total ponderado','Comissão prevista',2,3]]
  };
@@ -15502,6 +15527,10 @@ html[data-theme] body #productivityTable .tbl td.traffic-bad{color:#ff667e!impor
  const tour=E('macFaqTour'),spot=E('macFaqTourSpot'),tip=E('macFaqTourCard'),preview=E('macFaqTourPreview');
  let tourLesson=null,tourIndex=0,tourOwner=null,tourShop=null,tourTarget=null,tourTimer=0,tourFrame=0,tourVersion=0,watch=0;
  const targets={
+"collaborator-view":[["simulation"],["simulation"]],
+"mail":[["simulation"],["simulation"],["simulation"],["simulation"],["simulation"]],
+"calendar":[["simulation"],["simulation"],["simulation"],["simulation"],["simulation"]],
+"calendar-sales":[["simulation"],["simulation"]],
   start:[['#page-config .mac-faq-intro','simulation'],['#page-config .mac-faq-progress','simulation'],['#nav #logoutBtn','#mobileMenuToggle']],
   motivation:[['simulation'],['simulation'],['simulation']],
   dashboard:[['#periodTabs','#displayPeriod'],['#metrics','.production-heading'],['#ranking','#macShareOverview']],
@@ -15515,7 +15544,7 @@ html[data-theme] body #productivityTable .tbl td.traffic-bad{color:#ff667e!impor
   display:[['#macAppearanceDisplay h3'],['#macZoomSlider','#macMenuZoomSlider'],['#macNightShiftToggle','#macNightShiftIntensity']],
   themes:[['#themeOptions'],['#macDarkOptions','#macDarkButton'],['#macAppearanceFonts .mac-font-options']],
   audio:[['#macAppearanceAudio h3'],['[data-mac-audio="chatNotify"]','[data-mac-audio="nudgeEnabled"]'],['[data-mac-audio-volume]','#macTestNudge']],
-  language:[['#languageChoices'],['#languageChoices']],
+  language:[['#languageChoices'],['#languageChoices'],['#macTimeZone','#macRegionalFormat']],
   install:[['#macInstallEmployeeShortcut'],['#macInstallEmployeeShortcut','simulation']],
   commission:[['#saleCommissionPreview','#salePreview'],['#saleCommissionPreview','#saleLabel']]
  };
@@ -15526,7 +15555,7 @@ html[data-theme] body #productivityTable .tbl td.traffic-bad{color:#ff667e!impor
  function openSettings(view){if(!goSafe('config'))return false;if(configView!==view)showConfigView(view);return configView===view;}
  function navigateTour(){
   const id=tourLesson.id,menu=tourLesson.menu;
-  if(id==='start'||id==='motivation'){openSettings('faq');return;}
+  if(['start','motivation','collaborator-view','mail','calendar','calendar-sales'].includes(id)){openSettings('faq');return;}
   if(id==='chat'){if(tourIndex===5&&openSettings('appearance')&&!visible(E('macAppearanceAudio')))document.querySelector('[data-appearance-target="audio"]')?.click();return;}
   if(id==='install'){openSettings('home');return;}
   if(id==='commission'){goSafe('sales');return;}
@@ -15549,7 +15578,7 @@ html[data-theme] body #productivityTable .tbl td.traffic-bad{color:#ff667e!impor
   if(id==='start'&&i<2)labels=i===0?['Colaborador','Selecionar loja','Selecionar colaborador','Password ••••••']:['🔒 ACESSO RESTRITO','Contacta o teu Gestor de Loja'];
   if(id==='sales'&&i===3)labels=['📲 MÓVEL COM PORTABILIDADE ?','✅ Sim','❌ Não','Guardar venda'];
   if(id==='chat'&&i<5)labels=visualSpec(id,i)?.rows||[];
-  if(id==='motivation')labels=visualSpec(id,i)?.rows||[];
+  if(['motivation','collaborator-view','mail','calendar','calendar-sales'].includes(id))labels=visualSpec(id,i)?.rows||[];
   if(id==='install'&&i===1)labels=['Safari → Partilhar','Adicionar ao ecrã principal','Android → Instalar aplicação'];
   preview.hidden=false;addTourVisual(id,i);
   if(!labels)return;
