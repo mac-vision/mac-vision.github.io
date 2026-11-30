@@ -16301,15 +16301,26 @@ window.addEventListener('focus',()=>{if(active())void refresh();void refreshUnre
 </style>
 <style id="mac-green-profile-photo-ring">
 /* Aro verde nas fotografias reais, sem alterar dimensões nem iniciais. */
-html[data-theme] body .employee-avatar:has(> img),
-html[data-theme] body .mac-inline-photo-preview:has(img),
+html[data-theme] body .employee-avatar.employee-avatar:has(> img),
+html[data-theme] body .mac-inline-photo-preview.mac-inline-photo-preview:has(img),
 html[data-theme] body #setupManagerForm .rc-setup-photo-avatar:has(img:not([hidden])),
 html[data-theme] body img:is(.mac-chat-avatar,.mac-chat-message-avatar){
  border:2px solid #299c21!important;
+ border-color:#299c21!important;
  box-sizing:border-box!important;
  border-radius:50%!important;
 }
-html[data-theme] body .mac-inline-photo-preview .employee-avatar:has(> img){
+/* O formulário possui regras de tema próprias: aplicar o aro ao contentor exterior. */
+html[data-theme] body :is(#editUserDialog,#newUserDialog,#newManagerDialog,#macAdminEditDialog) .mac-inline-photo-preview:has(img),
+html[data-theme] body :is(#editUserAvatarPreview,#newUserPhotoPreview,#macAdminEditPhotoThumb):has(img){
+ border:2px solid #299c21!important;
+ border-color:#299c21!important;
+ box-sizing:border-box!important;
+ border-radius:50%!important;
+ background:transparent!important;
+ overflow:hidden!important;
+}
+html[data-theme] body .mac-inline-photo-preview.mac-inline-photo-preview .employee-avatar:has(> img){
  border:0!important;
 }
 html[data-theme] body #sessionInfo #activeUserPhoto[data-mail-unread] .employee-avatar:has(> img){
