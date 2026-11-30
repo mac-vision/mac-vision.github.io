@@ -15906,6 +15906,7 @@ window.addEventListener('focus',()=>{if(active())void refresh();void refreshUnre
 
 <style id="mac-agenda-style">
 #macAgendaZone{font-size:11px;color:var(--muted);margin:10px 0 0;overflow-wrap:anywhere}
+#macAgendaDialog .cal-now-line[hidden]{display:none!important}
 #macAgendaDialog .cal-now-line{position:absolute;left:0;right:0;height:1px;background:var(--red,#e65c60);z-index:2;pointer-events:none}
 #macAgendaDialog .cal-now-line::before{content:"";position:absolute;left:0;top:-3px;width:7px;height:7px;border-radius:50%;background:var(--red,#e65c60)}
 #page-collaborator-view .mac-collaborator-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
@@ -16050,6 +16051,19 @@ window.addEventListener('focus',()=>{if(active())void refresh();void refreshUnre
  function timedLayout(items){const positions=new Map(),rows=items.map(ev=>({ev,st:mins(ev.start),en:mins(ev.end)})).filter(r=>Number.isFinite(r.st)&&Number.isFinite(r.en)&&r.st>=0&&r.st<1440&&r.en>r.st).sort((a,b)=>a.st-b.st||b.en-a.en);let group=[],lanes=[],end=-1;
  const flush=()=>{for(const r of group)positions.set(r.ev,{st:r.st,en:r.en,lane:r.lane,count:lanes.length});group=[];lanes=[];end=-1;};
  for(const r of rows){if(group.length&&r.st>=end)flush();const visualEnd=Math.max(r.en,r.st+30);let lane=lanes.findIndex(t=>t<=r.st);if(lane<0)lane=lanes.length;lanes[lane]=visualEnd;r.lane=lane;group.push(r);end=Math.max(end,visualEnd);}flush();return positions;}
+ // A linha de referência avança nas meias horas do fuso horário do utilizador.
+ function halfHour(minute){return Math.floor(minute/30)*30;}
+ let agendaClockDay='',agendaClockTimer=null;
+ function updateAgendaClock(){if(!session||page!=='collaborator-view'||dialog.hidden)return;const now=zonedNow();
+  if(agendaClockDay&&agendaClockDay!==now.day&&selected===agendaClockDay&&view==='day'&&E('macAgendaEditor').hidden){agendaClockDay=now.day;selected=now.day;render();return;}
+  agendaClockDay=now.day;
+  const minute=halfHour(now.minute);
+  for(const line of grid.querySelectorAll('.cal-now-line')){line.hidden=line.dataset.clockDay!==now.day;if(!line.hidden){line.style.top='calc('+minute/60+' * var(--cal-hour))';line.title=clock(minute);}}
+ }
+ function startAgendaClock(){stopAgendaClock();agendaClockDay=zonedNow().day;updateAgendaClock();agendaClockTimer=setInterval(updateAgendaClock,1000);}
+ function stopAgendaClock(){if(agendaClockTimer!==null){clearInterval(agendaClockTimer);agendaClockTimer=null;}agendaClockDay='';}
+ window.addEventListener('focus',updateAgendaClock);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateAgendaClock();});
  function timeline(days){
   const outer=make('div',null,'cal-timeline'),head=make('div',null,'cal-time-layout'),all=make('div',null,'cal-time-layout'),scroll=make('div',null,'cal-hours-scroll'),body=make('div',null,'cal-time-layout');
   for(const x of [head,all,body]){x.style.setProperty('--cal-days',days.length);x.style.setProperty('--cal-min-width',days.length===7?'520px':'0px');}
@@ -16057,7 +16071,7 @@ window.addEventListener('focus',()=>{if(active())void refresh();void refreshUnre
   for(const d of days){const k=key(d),items=dayEvents(k),h=make('button',fmt(d,{weekday:'short',day:'numeric'}),'cal-time-head');h.type='button';h.setAttribute('aria-pressed',String(k===selected));h.addEventListener('click',()=>select(k));head.append(h);const a=make('div',null,'cal-all-cell'),col=make('div',null,'cal-time-column');
    const layout=timedLayout(items);
    for(const ev of items){const pos=layout.get(ev),timed=!!pos;const label=ev.sale?(ev.registeredTime?ev.registeredTime+' · ':'')+ev.title:ev.title+(timed?' · '+ev.start+'–'+ev.end:'');const b=make('button',label,'cal-event');b.type='button';b.title=label;styleEvent(b,ev);b.addEventListener('click',()=>{const scrollTop=scroll.scrollTop;select(k);if(ev.sale){const current=grid.querySelector('.cal-hours-scroll');if(current)current.scrollTop=scrollTop;}else if(ev.personal)openEditor(events.find(x=>x.id===ev.id));});if(timed){if(pos.count>1){b.style.left='calc('+((pos.lane/pos.count)*100)+'% + 3px)';b.style.right='calc('+((1-(pos.lane+1)/pos.count)*100)+'% + 3px)';}b.style.setProperty('--cal-start',pos.st/60);b.style.setProperty('--cal-duration',(Math.min(pos.en,1440)-pos.st)/60);col.append(b);}else a.append(b);}
-   if(k===todayKey()){const line=make('div',null,'cal-now-line');line.style.top='calc('+zonedNow().minute/60+' * var(--cal-hour))';line.setAttribute('aria-hidden','true');col.append(line);}all.append(a);body.append(col);
+   const line=make('div',null,'cal-now-line');line.dataset.clockDay=k;line.hidden=k!==todayKey();line.style.top='calc('+halfHour(zonedNow().minute)/60+' * var(--cal-hour))';line.setAttribute('aria-hidden','true');col.append(line);all.append(a);body.append(col);
   }
   scroll.append(body);outer.append(head,all,scroll);grid.append(outer);scroll.scrollTop=days.some(d=>key(d)===todayKey())?Math.max(0,(Math.floor(zonedNow().minute/60)-2)*46):6*46;
  }
@@ -16071,7 +16085,7 @@ window.addEventListener('focus',()=>{if(active())void refresh();void refreshUnre
  function today(){selected=todayKey();render();}
  function change(delta){const d=date(selected);if(view==='day')selected=key(add(d,delta));else if(view==='week')selected=key(add(d,7*delta));else if(view==='month')selected=key(civil(d.getUTCFullYear(),d.getUTCMonth()+delta,1));else selected=key(civil(d.getUTCFullYear()+delta,d.getUTCMonth(),1));render();}
  const mail=E('macMailbox'),mailButton=E('macMailOpen'),calendarButton=E('macAgendaOpen');
- function showPanel(which){mail.hidden=which!=='mail';dialog.hidden=which!=='calendar';mailButton.setAttribute('aria-expanded',String(which==='mail'));calendarButton.setAttribute('aria-expanded',String(which==='calendar'));if(which==='calendar'){loadEvents();closeEditor();view='day';today();}if(which==='mail')E('macMailRefresh').click();if(which!=='calendar'){closeEditor();events=[];eventOwner='';saleDays=new Map();}if(!which){E('macAgendaSearch').value='';E('macAgendaSearchPanel').hidden=true;E('macAgendaSearchToggle').setAttribute('aria-expanded','false');}}
+ function showPanel(which){mail.hidden=which!=='mail';dialog.hidden=which!=='calendar';mailButton.setAttribute('aria-expanded',String(which==='mail'));calendarButton.setAttribute('aria-expanded',String(which==='calendar'));if(which==='calendar'){loadEvents();closeEditor();view='day';today();startAgendaClock();}else stopAgendaClock();if(which==='mail')E('macMailRefresh').click();if(which!=='calendar'){closeEditor();events=[];eventOwner='';saleDays=new Map();}if(!which){E('macAgendaSearch').value='';E('macAgendaSearchPanel').hidden=true;E('macAgendaSearchToggle').setAttribute('aria-expanded','false');}}
  mailButton.addEventListener('click',()=>{if(session&&page==='collaborator-view')showPanel('mail');});
  calendarButton.addEventListener('click',()=>{if(session&&page==='collaborator-view')showPanel('calendar');});
  dialog.querySelectorAll('[data-cal-view]').forEach(b=>b.addEventListener('click',()=>{view=b.dataset.calView;render();}));
