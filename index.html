@@ -11561,7 +11561,7 @@ window.macRefreshWalletLabel=function(){const el=document.getElementById('profil
    });
   }
   macStateDirty=false;
-  for(const key of Object.keys(localStorage))if(key.startsWith('mac-vision-local-')||key.startsWith('rc-clean-install-20261110')||key.startsWith('MAC_VISION'))localStorage.removeItem(key);
+  for(const key of Object.keys(localStorage))if(key.startsWith('mac-vision-local-')||key.startsWith('rc-clean-install-20261110')||key.startsWith('MAC_VISION')||key.startsWith('mac-vision-calendar-v1:')||key.startsWith('mac-faq-progress-v1:'))localStorage.removeItem(key);
   forgetLocalSession();
  }
 
