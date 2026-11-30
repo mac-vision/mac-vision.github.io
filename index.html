@@ -2201,7 +2201,7 @@ body.mac-starting:not(.mac-cloud-transition) #macStartupLoading{position:fixed;i
    
    <div class="surface card"><div class="section-head"><div><div class="mac-settings-title-row"><button type="button" class="btn ghost mac-settings-back-arrow" data-config-back aria-label="Voltar a Lojas e Utilizadores" title="Voltar a Lojas e Utilizadores">←</button><h2>👥 Utilizadores</h2></div><p class="smalltext muted">Contas, funções e dados de identificação. O acesso é criado para a loja selecionada.</p></div><div class="mac-user-header-actions" hidden><span class="tag" id="accessCurrentStore"></span></div><button id="openNewUserDialog" type="button" class="tag ok"><span>+ COLABORADOR</span></button></div>
     <div class="access-users-grid">
-     <div class="access-section"><div class="hours-bar" style="justify-content:flex-end;margin-bottom:12px"><button class="btn small" type="button" data-config-target="employees">👥 Colaboradores e Mapeamento MOVIIK</button></div><h3>Contas dos Utilizadores</h3><div class="section-head"><h3>👥 Utilizadores</h3><button type="button" class="btn small mac-daily-target-trigger" id="macBulkEmployeeTargetsBtn" title="Editar objetivos dos colaboradores" aria-label="Editar objetivos dos colaboradores" aria-haspopup="dialog">🏪</button></div><div class="access-store-choice"><label for="accessUsersView">Ver utilizadores da loja</label><select id="accessUsersView" aria-label="Ver utilizadores de uma loja"></select></div><div id="macManagerSalesAdder" class="mac-manager-sales-adder" hidden>
+     <div class="access-section"><div class="hours-bar" style="justify-content:flex-end;margin-bottom:12px"><button class="btn small" type="button" data-config-target="employees">👥 Colaboradores e Mapeamento MOVIIK</button></div><h3>Contas dos Utilizadores</h3><div class="section-head"><h3>👥 Utilizadores</h3></div><div class="access-store-choice"><label for="accessUsersView">Ver utilizadores da loja</label><select id="accessUsersView" aria-label="Ver utilizadores de uma loja"></select><button type="button" class="btn small mac-daily-target-trigger" id="macBulkEmployeeTargetsBtn" title="Editar objetivos dos colaboradores" aria-label="Editar objetivos dos colaboradores" aria-haspopup="dialog">🏪</button></div><div id="macManagerSalesAdder" class="mac-manager-sales-adder" hidden>
     <label for="macSaleManagerSelect">Adicionar gestor existente à lista de vendas</label>
     <div class="mac-manager-sales-controls">
      <select id="macSaleManagerSelect" aria-label="Selecionar Gestor de Loja para vender"></select>
@@ -16387,6 +16387,10 @@ html[data-theme] body .mac-inline-photo-preview.mac-inline-photo-preview .employ
 html[data-theme] body #sessionInfo #activeUserPhoto[data-mail-unread] .employee-avatar:has(> img){
  border:0!important;
 }
+</style>
+<style id="mac-bulk-target-button-position">
+#accessUsersPanel .access-store-choice #macBulkEmployeeTargetsBtn{flex:0 0 42px;width:42px;min-width:42px;min-height:36px;padding:0!important;display:inline-grid;place-items:center;align-self:center;font-size:19px}
+#accessUsersPanel .access-store-choice #accessUsersView{max-width:calc(100% - 52px)!important}
 </style>
 </body>
 </html>
