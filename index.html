@@ -15220,6 +15220,13 @@ html body #rcSetupPhotoImage{
 html body #macEmployeeWelcome .welcome-mark:has(.employee-avatar){
  border-radius:50%!important;overflow:hidden!important;
 }
+/* Fotografias e iniciais sem aros decorativos; mantém alertas e foco acessível. */
+html[data-theme] body :is(.employee-avatar,.employee-avatar.small,.employee-avatar.login,.mac-inline-photo-preview,.rc-setup-photo-avatar,.mac-chat-avatar,.mac-chat-avatar-fallback,.mac-chat-message-avatar,.mac-chat-message-avatar-fallback),
+html[data-theme] body #setupManagerForm .rc-setup-photo-avatar,
+html[data-theme] body .mac-inline-photo-preview :is(.employee-avatar,.mac-photo-image,img){
+ border:0!important;box-shadow:none!important;
+}
+html[data-theme] body .mac-inline-photo-preview:has(.employee-avatar,img){background:transparent!important;}
 </style>
 <style id="mac-import-header-and-store-targets">
 #page-imports .section-head:has(#macImportMoviikTag){display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;flex-wrap:nowrap!important;width:100%!important}
