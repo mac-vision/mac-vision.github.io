@@ -4374,7 +4374,7 @@ function parseTimeValue(v){if(typeof v==='number'&&v>30000){let sec=Math.floor((
 function htmlTextCSV(text){let s=text.replace(/^\uFEFF/,'').trimStart();let line=s.split(/\r?\n/)[0]||'';let delimiters=[',',';','\t'];let delimiter=delimiters.sort((a,b)=>line.split(b).length-line.split(a).length)[0];let rows=[],row=[],field='',quoted=false;for(let i=0;i<s.length;i++){const c=s[i],next=s[i+1];if(c==='"'){if(quoted&&next==='"'){field+='"';i++}else quoted=!quoted}else if(c===delimiter&&!quoted){row.push(field);field=''}else if((c==='\n'||c==='\r')&&!quoted){if(c==='\r'&&next==='\n')i++;row.push(field);if(row.some(x=>clean(x)))rows.push(row);row=[];field=''}else field+=c}row.push(field);if(row.some(x=>clean(x)))rows.push(row);return rows}
 async function ensureExcel(){if(window.XLSX)return;for(let url of ['https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js','https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js']){try{await new Promise((resolve,reject)=>{const sc=document.createElement('script');sc.src=url;sc.onload=resolve;sc.onerror=reject;document.head.appendChild(sc)});if(window.XLSX)return}catch(e){console.warn('Biblioteca XLSX:',e)}}throw Error('Não foi possível abrir Excel. Liga o computador à internet ou exporta este ficheiro em CSV e volta a importar.')}
 // Ficheiros .xlsx são ZIP/XML: leitura local no navegador, sem carregar bibliotecas externas.
-async function readXlsxNative(file){
+async function readXlsxNative(file,visibleOnly=false){
  if(typeof DecompressionStream==='undefined')throw Error('Para importar Excel .xlsx utiliza Chrome ou Edge atualizado.');
  const bytes=new Uint8Array(await file.arrayBuffer()),dv=new DataView(bytes.buffer);
  const u16=i=>dv.getUint16(i,true),u32=i=>dv.getUint32(i,true);
@@ -4422,6 +4422,7 @@ async function readXlsxNative(file){
  const out={};
  let index=0;
  for(const sheet of workbook.getElementsByTagNameNS('*','sheet')){
+   if(visibleOnly&&['hidden','veryHidden'].includes(sheet.getAttribute('state')))continue;
   const name=sheet.getAttribute('name')||'Sheet'+(++index),rel=sheet.getAttribute('r:id')||sheet.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id');
   const path=relationships.get(rel)||`xl/worksheets/sheet${++index}.xml`;
   const doc=await getXml(path);
@@ -4456,7 +4457,7 @@ async function readXlsxNative(file){
  }
  return out;
 }
-async function loadSheets(file){
+async function loadSheets(file,visibleOnly=false){
  const ext=file.name.toLowerCase().split('.').pop();
  if(ext==='csv'||ext==='txt'){
   const data=new Uint8Array(await file.arrayBuffer());
@@ -4465,13 +4466,13 @@ async function loadSheets(file){
   return {'CSV':htmlTextCSV(text)};
  }
  if(ext==='xlsx'){
-  try{return await readXlsxNative(file)}
+  try{return await readXlsxNative(file,visibleOnly)}
   catch(e){console.warn('Leitor XLSX nativo:',e);try{await ensureExcel()}catch{throw e}}
  }
  else await ensureExcel();
  const buffer=await file.arrayBuffer(),book=XLSX.read(buffer,{type:'array',cellDates:false,raw:true});
  const out={};
- for(const name of book.SheetNames)out[name]=XLSX.utils.sheet_to_json(book.Sheets[name],{header:1,raw:true,defval:''});
+ for(const [i,name] of book.SheetNames.entries()){if(visibleOnly&&Number(book.Workbook?.Sheets?.[i]?.Hidden)>0)continue;out[name]=XLSX.utils.sheet_to_json(book.Sheets[name],{header:1,raw:true,defval:''});}
  return out;
 }
 function pickGrid(sheets,name){return Object.entries(sheets).find(([n])=>norm(n)===norm(name))?.[1]||null}
@@ -4598,7 +4599,7 @@ async function importPds(file){if(!macCan('imports.moviik'))throw Error('Importa
 async function importSchedules(file){
  if(!macCan('schedule.edit'))throw Error('Importação reservada ao gestor.');
  const owner=session,shopId=currentShopId;
- const sheets=await loadSheets(file);
+ const sheets=await loadSheets(file,true);
  if(owner!==session||shopId!==currentShopId||!macCan('schedule.edit',shopId))throw Error('A loja ou sessão mudou durante a leitura da escala.');
  const requested=$('scheduleMonth').value||$('importMonth').value||state.selectedDate.slice(0,7);
  const candidates=Object.entries(sheets).filter(([name,grid])=>Array.isArray(grid)&&grid.length&&(
@@ -4617,8 +4618,9 @@ async function importSchedules(file){
  macRestoreImportedScheduleRows(state,parsed);
  const result=upsert(parsed,'schedules');addImport(file,'Escala',result.added+result.updated);
  $('scheduleMonth').value=target;$('importMonth').value=target;
- macMarkUnsaved();render();
+ macMarkUnsaved();
  if(!await persist())throw Error('Escala lida, mas a gravação na Cloud ainda não foi confirmada. Não feches a aplicação antes de sincronizar.');
+ if(owner!==session||shopId!==currentShopId)return;render();
  toast('Escala '+target+' carregada: '+result.added+' turnos novos, '+result.updated+' atualizados.');
 }
 async function importTicketsFile(file){if(!session||!['gestor','colaborador'].includes(session.role))throw Error('Inicia sessão para carregar senhas.');let sheets=await loadSheets(file),grid=pickGrid(sheets,'MOVIIK')||Object.values(sheets).find(rows=>rows.slice(0,12).some(hasMoviikHeader));if(!grid)throw Error('Não encontrei a tabela MOVIIK. Usa o export original ou CSV com cabeçalhos.');let rows=parseMoviik(grid);if(!rows.length)throw Error('A tabela MOVIIK não contém senhas com data válida.');
