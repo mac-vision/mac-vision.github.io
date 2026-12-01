@@ -996,7 +996,7 @@ function appendDailyMotivationTargets(dialog,person,user){
  const identity=norm(user?.employee||person.employee||user?.name||person.name||'');
  const staff=identity?(state.employees||[]).find(e=>norm(e.name)===identity):null;
  const targets=staff?.dailyTargets||{};
- const defs=[['points','⚖️ PONDERADOS'],['fixed','🏠 FIXO'],['mobile','📱 MÓVEL'],['marks','🎯 MARCAÇÕES'],['business','💼 + NEGÓCIOS'],['nc','📺 NC'],['alarms','🚨 ALARMES'],['energyTv','⚡ TV'],['attended','👨🏻‍💻 ATD'],['te','📈 TE'],['td','🚨 TD'],['tma','📈 TMA']];
+ const defs=[['points','⚖️ PONDERADOS'],['fixed','🏠 FIXO'],['mobile','📱 MÓVEL'],['marks','🎯 MARCAÇÕES'],['business','💼 + NEGÓCIOS'],['nc','📺 NC'],['alarms','🚨 ALARMES'],['energyTv','⚡ TV']];
  const section=document.createElement('section');section.className='daily-targets';section.setAttribute('aria-label','Objetivos diários');
  const title=document.createElement('h3');title.textContent='🎯 Objetivos diários';section.append(title);
  const grid=document.createElement('div');grid.className='daily-targets-grid';
@@ -1006,7 +1006,7 @@ function appendDailyMotivationTargets(dialog,person,user){
   const item=document.createElement('div');item.className='daily-target-item';
   const caption=document.createElement('span');caption.textContent=label;
   const value=document.createElement('strong');
-  value.textContent=key==='tma'?(Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0')):key==='te'||key==='td'?fmt(n)+'%':fmt(n);
+  value.textContent=fmt(n);
   item.append(caption,value);grid.append(item);
  }
  if(grid.childElementCount)section.append(grid);
