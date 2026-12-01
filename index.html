@@ -3997,8 +3997,15 @@ function salesKpis(sales){
    else if(regularNc||(explicitPromo&&campaign)){countedNc=qty;result.novosCliente+=qty;}
    if(campaign)campaignNcOverlap+=Math.min(qty,countedNc);
    if(name.includes('MIGRACAODTH')||name.includes('DTHFTTH')||(/DTH/.test(norm(legacy.migracao))))result.migDth+=qty;
-   if(legacy.net!==undefined&&legacy.net!==null&&legacy.net!=='')result.net1p+=Math.max(0,num(legacy.net));
-   else if(name==='NET1P'||name==='NC1PNET'||name==='1PNET'||name==='NET1P1'||name.includes('1PNET'))result.net1p+=qty;
+   const productName=norm(legacy.catalogProduct||sale.label);
+   const onePName=n=>n==='1P'||n==='NET1P'||n==='NC1PNET'||n==='1PNET'||n==='NET1P1'||n.includes('1PNET')||n.endsWith('1P');
+   const isOneP=onePName(name)||onePName(productName);
+   const hasImportedNet=legacy.net!==undefined&&legacy.net!==null&&legacy.net!=='';
+   const netCount=hasImportedNet?Math.max(0,num(legacy.net)):(isOneP?qty:0);
+   result.net1p+=netCount;
+   // 1P NET também é novo cliente; uma venda não pode aumentar NC duas vezes.
+   // Nas importações PDS agregadas, NC e NET são colunas distintas.
+   result.novosCliente+=Math.max(0,netCount-(isOneP?countedNc:0));
   }
   if(kind==='mark'){
    // As métricas Soma e Ganha sobrepõem-se em Espaço - R - Lojas.
@@ -4032,7 +4039,7 @@ function salesKpis(sales){
   }
  }
  result.nc=result.novosCliente+result.novosPME;
- result.totalNewClients=result.nc+result.migDth+result.net1p+result.campanha-campaignNcOverlap;
+ result.totalNewClients=result.nc+result.migDth+result.campanha-campaignNcOverlap;
  result.alarmTotal=result.alarms+result.alarmsPme;
  result.fiveP=result.smartphones+result.accessories+result.films+result.insurance+result.trades;
  result.homeIns=result.fatura+result.home;
