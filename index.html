@@ -3368,6 +3368,7 @@ async function loginToStore(shop,user,managerAccess=null){
  $('profileEyebrow').textContent=window.macWalletHeader?.()||'CARTEIRA EMR - PDS';
  renderSessionPhoto();$('authScreen').hidden=true;
  const personalCompact=!!macAppearanceRead().sidebarCollapsed;$('mainApp').classList.toggle('mac-sidebar-collapsed',personalCompact);const collapse=$('macCollapseSidebar');if(collapse){collapse.textContent=personalCompact?'❯':'❮';collapse.setAttribute('aria-expanded',String(!personalCompact));}
+ $('mainApp').classList.remove('is-locked');
  refreshNavigation();render();syncSaleFields();
  if(session.role==='colaborador'){$('saleEmployee').value=state.employees.find(x=>norm(x.name)===norm(session.employee))?.name||'';$('saleEmployee').disabled=false}
  else $('saleEmployee').disabled=false;
