@@ -9699,6 +9699,30 @@ function macRenderManagerStores(){
   let cloudSeen = new Set(), cloudInitialLoad = false;
   let chatRecipient = undefined, chatEditMode = false, chatOpen = false, cloudCurrentStore = '', chatPeopleOpen=false;
   let chatTabs=[], chatDrafts=new Map();
+  // Only UI state is saved in this browser tab, separately for each authenticated account and store.
+  let chatMemoryScope='',chatMemoryLast='';
+  function chatMemoryKey(){
+    if(!session||!currentShopId||!cloudUser?.id||!cloudReady||cloudLastSession!==String(session.id)+'|'+chatStoreId())return '';
+    return 'mac-vision-chat-tabs-v1:'+encodeURIComponent(String(session.id))+'|'+encodeURIComponent(chatStoreId())+'|'+encodeURIComponent(cloudUser.id);
+  }
+  function saveChatMemory(){
+    const key=chatMemoryKey();if(!key||key!==chatMemoryScope)return;
+    const value=JSON.stringify({open:chatOpen===true,tabs:chatTabs.slice(),selected:chatRecipient===undefined?null:{id:chatRecipient}});
+    if(value===chatMemoryLast)return;
+    try{sessionStorage.setItem(key,value);chatMemoryLast=value;}catch{}
+  }
+  function restoreChatMemory(){
+    const key=chatMemoryKey();if(!key||key===chatMemoryScope)return;
+    let saved=null;try{saved=JSON.parse(sessionStorage.getItem(key)||'null');}catch{}
+    resetChatTabs();chatOpen=false;chatMemoryScope=key;chatMemoryLast='';
+    if(!saved||!Array.isArray(saved.tabs))return;
+    const allowed=id=>id===null||(typeof id==='string'&&id!==cloudUser.id&&(availableChatMembers().some(m=>m.user_id===id)||cloudMessages.some(m=>!m.deleted_at&&((m.sender_id===id&&m.recipient_id===cloudUser.id)||(m.recipient_id===id&&m.sender_id===cloudUser.id)))));
+    chatTabs=[...new Set(saved.tabs.filter(allowed))];
+    if(saved.selected&&Object.prototype.hasOwnProperty.call(saved.selected,'id')&&chatTabs.includes(saved.selected.id))selectChatTab(saved.selected.id);
+    else if(chatTabs.length)selectChatTab(chatTabs[0]);
+    chatOpen=saved.open===true&&hasChatTab()&&chatPermitted();
+  }
+  window.addEventListener('pagehide',saveChatMemory);
   const hasChatTab=()=>chatRecipient!==undefined&&chatTabs.includes(chatRecipient);
   function selectChatTab(id){
     closeStickers();
@@ -10051,13 +10075,15 @@ function macRenderManagerStores(){
       cloudPresence=data.presence||{};
       cloudPresenceStatus=data.presenceStatus||{};
       cloudPresenceDetails=data.presenceDetails||{};
+      if(data.settings && Object.prototype.hasOwnProperty.call(data.settings,chatStoreId()))window.__macChatStoreEnabled=data.settings[chatStoreId()];
+      restoreChatMemory();
       // As mensagens de Todos abrangem as lojas autorizadas devolvidas pela Cloud.
       // Recuperar também avisos de grupo não lidos após início/religação da sessão.
       const incoming=cloudMessages.filter(m=>chatIncoming(m)&&!cloudRead.has(m.id)&&!cloudSeen.has(m.id)&&(cloudInitialLoad||chatGroupMessage(m)||(isNudge(m)&&Date.now()-new Date(m.created_at).getTime()<60000)));
       const nudges=incoming.filter(isNudge);
       if(incoming.length){
         const normal=incoming.filter(m=>!isNudge(m)),m=normal[normal.length-1],p=prefs();
-        // Todos só abre por escolha manual, mesmo após refresh ou novas mensagens.
+        // Todos só abre por escolha manual ou pelo restauro de uma conversa já aberta.
         for(const message of incoming){if(chatGroupMessage(message))continue;const id=message.sender_id;if(!chatTabs.includes(id))chatTabs.push(id);}
         // A receção de mensagens nunca abre o painel nem muda a conversa selecionada.
         // O utilizador abre o Chat Vision manualmente; os avisos e o contador mantêm-se.
@@ -10175,7 +10201,7 @@ function macRenderManagerStores(){
     const mem=availableChatMembers();
     const participants=[{user_id:null,display_name:'Todos'},...mem];
     if(cloudReady){
-      const allowed=id=>id===null||mem.some(m=>m.user_id===id)||cloudMessages.some(m=>m.sender_id===id&&m.recipient_id===cloudUser?.id);
+      const allowed=id=>id===null||mem.some(m=>m.user_id===id)||cloudMessages.some(m=>!m.deleted_at&&((m.sender_id===id&&m.recipient_id===cloudUser?.id)||(m.recipient_id===id&&m.sender_id===cloudUser?.id)));
       chatTabs=chatTabs.filter(allowed);
       if(chatRecipient!==undefined&&!chatTabs.includes(chatRecipient))selectChatTab(chatTabs.length?chatTabs[0]:undefined);
     }
@@ -10221,7 +10247,7 @@ function macRenderManagerStores(){
     if(del){del.hidden=!chatManager();del.disabled=!chatEditMode||!hasChatTab();}
     if(el('macChatStoreEnabled')){el('macChatStoreEnabled').checked=currentStoreEnabled();el('macChatStoreEnabled').disabled=!chatManager()||!cloudReady;}
     if(chatPeopleOpen||el('macChatPresenceBtn')?.getAttribute('aria-expanded')==='true'||el('macChatStickerButton')?.getAttribute('aria-expanded')==='true')positionChatPopovers();
-    markReadCloud();setChatStatus(cloudReady?'● Cloud · ligado':cloudReason,cloudReady);
+    markReadCloud();setChatStatus(cloudReady?'● Cloud · ligado':cloudReason,cloudReady);saveChatMemory();
   }
   el('macChatBubble')?.addEventListener('click',event=>{
     if(!session||!event.isTrusted)return;
@@ -10229,7 +10255,7 @@ function macRenderManagerStores(){
     if(chatOpen){void connectChatCloud(); if(cloudReady)void loadChatCloud();}
     renderChatCloud();
   });
-  el('macChatClose')?.addEventListener('click',()=>{chatOpen=false;chatPeopleOpen=false;setPresenceMenu(false);syncChatPanel();});
+  el('macChatClose')?.addEventListener('click',()=>{chatOpen=false;chatPeopleOpen=false;setPresenceMenu(false);syncChatPanel();saveChatMemory();});
   el('macChatPeople')?.addEventListener('click',()=>{closeStickers();setPresenceMenu(false);chatPeopleOpen=!chatPeopleOpen;renderChatCloud();});
   el('macChatSelectedContact')?.addEventListener('click',e=>{
     const close=e.target.closest('[data-chat-close]'),tab=e.target.closest('[data-chat-tab]');
@@ -10324,8 +10350,8 @@ function macRenderManagerStores(){
   if(saleChannel)saleChannel.onmessage=e=>{const m=e.data;if(!session||!m||m.from===String(session.id)||(macIsAreaSession()&&macSessionProfileLabel()==='Gestor MAC Vision'))return;const p=prefs();if(p.otherSales&&p.visual)toast('🔔 '+m.employee+' registou uma venda: '+m.product);if(p.otherSales&&p.otherSaleSound)soundSale(true)};
   const previousGo=go;go=function(){const value=previousGo.apply(this,arguments);if(session && cloudLastSession!==String(session.id)+'|'+chatStoreId())void connectChatCloud(true);renderChatCloud();return value;};
   const previousRender=render;render=function(){const value=previousRender.apply(this,arguments);if(chatOpen)renderChatCloud();return value;};
-  const previousLogin=loginToStore;loginToStore=async function(){const value=await previousLogin.apply(this,arguments);chatOpen=false;syncChatPanel(true);resetChatTabs();cloudLastSession='';await connectChatCloud(true);return value;};
-  const previousLogout=logout;logout=async function(){if(session&&cloudReady)await chatRPC('offline',{storeId:chatStoreId()}).catch(()=>{});const value=await previousLogout.apply(this,arguments);chatOpen=false;cloudReady=false;cloudUser=null;cloudMembers=[];cloudMessages=[];cloudRead.clear();cloudSeen.clear();chatReadPending.clear();chatLoadAgain=false;resetChatTabs();cloudLastSession='';cloudPresenceStatus={};cloudPresenceDetails={};cloudPresence={};activityOwner='';lastActivitySent=0;setPresenceMenu(false);syncChatPanel(true);renderChatCloud();return value;};
+  const previousLogin=loginToStore;loginToStore=async function(){saveChatMemory();chatMemoryScope='';chatMemoryLast='';chatOpen=false;resetChatTabs();cloudLastSession='';cloudReady=false;syncChatPanel(true);const value=await previousLogin.apply(this,arguments);await connectChatCloud(true);return value;};
+  const previousLogout=logout;logout=async function(){try{if(chatMemoryScope)sessionStorage.removeItem(chatMemoryScope);}catch{}chatMemoryScope='';chatMemoryLast='';if(session&&cloudReady)await chatRPC('offline',{storeId:chatStoreId()}).catch(()=>{});const value=await previousLogout.apply(this,arguments);chatOpen=false;cloudReady=false;cloudUser=null;cloudMembers=[];cloudMessages=[];cloudRead.clear();cloudSeen.clear();chatReadPending.clear();chatLoadAgain=false;resetChatTabs();cloudLastSession='';cloudPresenceStatus={};cloudPresenceDetails={};cloudPresence={};activityOwner='';lastActivitySent=0;setPresenceMenu(false);syncChatPanel(true);renderChatCloud();return value;};
   const previousShowConfig=showConfigView;showConfigView=function(){const value=previousShowConfig.apply(this,arguments);if(arguments[0]==='appearance')refreshAudioUI();return value;};
   document.querySelectorAll('[data-appearance-target="audio"]').forEach(btn=>btn.addEventListener('click',()=>{
     const home=el('macAppearanceHome'),audio=el('macAppearanceAudio');if(home)home.hidden=true;
