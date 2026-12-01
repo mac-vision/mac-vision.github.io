@@ -16916,6 +16916,38 @@ html[data-theme] body :is(#editUserAvatarPreview,#newUserPhotoPreview,#macAdminE
 #mainApp .brand #macBrandRefresh{cursor:pointer;touch-action:manipulation}
 #mainApp .brand #macBrandRefresh:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 #mainApp .brand #macBrandRefresh[aria-busy="true"]{cursor:wait}
+/* Keep the dynamic brand text intact; reveal the refresh glyph on hover. */
+#mainApp .brand #macBrandRefresh{
+ position:relative;
+ -webkit-text-fill-color:currentColor;
+ transition:-webkit-text-fill-color .15s ease;
+}
+#mainApp .brand #macBrandRefresh::after{
+ content:"⟳";
+ position:absolute;
+ inset:0;
+ display:grid;
+ place-items:center;
+ font-family:Arial,sans-serif;
+ font-size:32px;
+ font-weight:700;
+ letter-spacing:0;
+ line-height:1;
+ color:inherit;
+ -webkit-text-fill-color:currentColor;
+ opacity:0;
+ pointer-events:none;
+ transition:opacity .15s ease;
+}
+@media(hover:hover){
+ #mainApp .brand #macBrandRefresh:hover{-webkit-text-fill-color:transparent}
+ #mainApp .brand #macBrandRefresh:hover::after{opacity:1}
+}
+#mainApp .brand #macBrandRefresh:focus-visible{-webkit-text-fill-color:transparent}
+#mainApp .brand #macBrandRefresh:focus-visible::after{opacity:1}
+@media(prefers-reduced-motion:reduce){
+ #mainApp .brand #macBrandRefresh,#mainApp .brand #macBrandRefresh::after{transition:none}
+}
 </style>
 <script id="mac-brand-refresh-handler-20261201">
 (function(){
