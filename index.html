@@ -16120,7 +16120,7 @@ const active=()=>connected()&&page==='collaborator-view'&&mailAllowed();
 const node=(tag,text,cls)=>{const el=document.createElement(tag);if(text!=null)el.textContent=text;if(cls)el.className=cls;return el;};
 const status=t=>E('macMailStatus').textContent=t;
 const api=(action,args={})=>{if(!mailAllowed())throw Error('O MAC Mail está desativado para o teu perfil.');if(!window.macCloud?.mail)throw Error('Caixa de mensagens Cloud indisponível.');return window.macCloud.mail(action,args);};
-function reset(){epoch++;countSequence++;unreadCount=0;drawProfileBadge();rows=[];contacts=[];contactsLoading=false;contactsError='';contactSequence++;selected=null;draftId=null;loading=false;sending=false;folder='inbox';E('macMailSearch').value='';E('macMailForm').reset();recipientWanted='';closeRecipientList();renderRecipients();if(compose.open)compose.close();status('');}
+function reset(){mobileUpdated=false;mobileUnreadOnly=false;mobileSelecting=false;mobileSelected.clear();setMobileView('folders');epoch++;countSequence++;unreadCount=0;drawProfileBadge();rows=[];contacts=[];contactsLoading=false;contactsError='';contactSequence++;selected=null;draftId=null;loading=false;sending=false;folder='inbox';E('macMailSearch').value='';E('macMailForm').reset();recipientWanted='';closeRecipientList();renderRecipients();if(compose.open)compose.close();status('');}
 function sync(){const id=identity();if(id!==owner){owner=id;reset();}return active();}
 function drawProfileBadge(){
  const photo=E('activeUserPhoto');if(!photo)return;
@@ -16139,7 +16139,7 @@ async function refreshUnread(){
   unreadCount=count;drawProfileBadge();if(active()){drawFolders();if(folder==='inbox'){const total=rows.filter(r=>r.folder==='inbox').length;E('macMailFolderSummary').textContent=total+' '+(total===1?'mensagem':'mensagens')+', '+count+' por ler';}}
  }catch(error){console.debug('Contador de mensagens indisponível:',error.message);}
 }
-function drawFolders(){const nav=E('macMailFolders');nav.replaceChildren();for(const [id,[label,path]] of Object.entries(folders)){const b=node('button');b.type='button';b.dataset.folder=id;b.setAttribute('aria-current',String(folder===id));b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+path+'</svg>';b.append(node('span',label));const n=id==='inbox'?unreadCount:0;b.dataset.unread=String(n>0);if(n)b.append(node('span',String(n),'mac-mail-count'));nav.append(b);}}
+function drawFolders(){const nav=E('macMailFolders');nav.replaceChildren();for(const [id,[label,path]] of Object.entries(folders)){const b=node('button');b.type='button';b.dataset.folder=id;b.setAttribute('aria-current',String(folder===id));b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+path+'</svg>';b.append(node('span',label));const n=id==='inbox'?unreadCount:0;b.dataset.unread=String(n>0);if(n)b.append(node('span',String(n),'mac-mail-count'));const total=id==='inbox'?unreadCount:rows.filter(r=>r.folder===id).length;b.append(node('span',total?String(total):'','mail-mobile-folder-count'));nav.append(b);}}
 function button(text,action,label){const b=node('button',text,'btn small');b.type='button';if(label){b.title=label;b.setAttribute('aria-label',label);}b.addEventListener('click',action);return b;}
 function format(t){const d=new Date(t);return Number.isFinite(d.getTime())?d.toLocaleString('pt-PT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Lisbon'}):'';}
 function mailPhoto(id,name){
@@ -16176,7 +16176,7 @@ function mailDate(value,full=false){
 function drawReading(){
  const host=E('macMailReading');host.replaceChildren();
  const r=rows.find(x=>x.id===selected&&x.folder===folder);
- if(!r){host.append(node('p','Seleciona uma mensagem para a ler.','mail-empty'));return;}
+ if(!r){mobileReadingTools(null);if(mobileView==='message')setMobileView('list');host.append(node('p','Seleciona uma mensagem para a ler.','mail-empty'));return;}
  const header=node('div',null,'mail-reading-header');
  const avatar=node('span',null,'mail-reading-avatar');avatar.innerHTML=avatarFor(r.sender_name||'—',mailPhoto(r.sender_id,r.sender_name),'large');
  const info=node('div',null,'mail-reading-info');
@@ -16192,7 +16192,7 @@ function drawReading(){
  if(folder==='junk'||folder==='trash')actions.append(button('♻️',()=>move('restore',r.id),'Restaurar'));
  const actionWrap=node('div',null,'mail-action-wrap');actionWrap.append(actions);
  const body=node('div',r.body||'','mail-body');
- host.append(header,actionWrap,body);
+ host.append(header,node('h3',r.subject||'(Sem assunto)','mail-mobile-subject'),actionWrap,body);mobileReadingTools(r);
 }
 function draw(){
  drawFolders();E('macMailFolderTitle').textContent=folders[folder][0];
@@ -16200,9 +16200,9 @@ function draw(){
  const folderRows=rows.filter(r=>r.folder===folder);
  const unread=folder==='inbox'?unreadCount:0;
  E('macMailFolderSummary').textContent=folderRows.length+' '+(folderRows.length===1?'mensagem':'mensagens')+(folder==='inbox'?', '+unread+' por ler':'');
- const visible=folderRows.filter(r=>[r.subject,r.sender_name,r.recipient_name,r.body].join(' ').toLocaleLowerCase('pt-PT').includes(q)).sort((a,b)=>(Date.parse(b.updated_at)||0)-(Date.parse(a.updated_at)||0));
+ const visible=folderRows.filter(r=>(!mobileMail.matches||!mobileUnreadOnly||(folder==='inbox'&&!r.is_read))&&[r.subject,r.sender_name,r.recipient_name,r.body].join(' ').toLocaleLowerCase('pt-PT').includes(q)).sort((a,b)=>(Date.parse(b.updated_at)||0)-(Date.parse(a.updated_at)||0));mobileVisible=visible;
  for(const r of visible){
-  const b=node('button');b.type='button';b.dataset.id=r.id;b.dataset.unread=String(folder==='inbox'&&!r.is_read);b.setAttribute('aria-selected',String(selected===r.id));
+  const b=node('button');b.type='button';b.dataset.id=r.id;b.dataset.unread=String(folder==='inbox'&&!r.is_read);b.setAttribute('aria-selected',String(selected===r.id));b.dataset.mobileChecked=String(mobileSelected.has(r.id));
   const outgoing=folder==='sent'||folder==='drafts'||String(r.sender_id)===String(window.macCloud?.profile?.user_id);
   const top=node('div',null,'mail-row-top');top.append(mailPerson(outgoing?r.recipient_id:r.sender_id,outgoing?r.recipient_name:r.sender_name,outgoing?'Para:':''),node('time',mailDate(r.updated_at),'mail-row-time'));
   const subject=node('div',r.subject||'(Sem assunto)','mail-row-subject');
@@ -16210,9 +16210,9 @@ function draw(){
   b.append(top,subject,preview);list.append(b);
  }
  if(!visible.length)list.append(node('p',q?'Nenhuma mensagem encontrada.':'Não existem mensagens nesta pasta.','mail-empty'));
- drawReading();
+ drawReading();syncMobileMail();
 }
-async function refresh(){if(!sync()||loading)return;const version=epoch,seq=contactSequence;loading=true;try{const result=await api('list');if(version!==epoch||!active()||identity()!==owner)return;rows=Array.isArray(result?.messages)?result.messages:[];if(seq===contactSequence&&!contactsLoading)contacts=Array.isArray(result?.contacts)?result.contacts:[];status('');draw();}catch(e){if(version===epoch)status(e.message||'Não foi possível carregar mensagens.');}finally{if(version===epoch){loading=false;if(compose.open&&!sending)renderRecipients();}}}
+async function refresh(){if(!sync()||loading)return;const version=epoch,seq=contactSequence;loading=true;try{const result=await api('list');if(version!==epoch||!active()||identity()!==owner)return;rows=Array.isArray(result?.messages)?result.messages:[];if(seq===contactSequence&&!contactsLoading)contacts=Array.isArray(result?.contacts)?result.contacts:[];mobileUpdated=true;status('');draw();}catch(e){if(version===epoch)status(e.message||'Não foi possível carregar mensagens.');}finally{if(version===epoch){loading=false;if(compose.open&&!sending)renderRecipients();}}}
 async function loadRecipients(){
  if(!sync()||contactsLoading)return;
  const version=epoch;contactSequence++;contactsLoading=true;contactsError='';renderRecipients();
@@ -16225,7 +16225,7 @@ async function loadRecipients(){
  }catch(e){if(version===epoch){contactsError=e.message||'Não foi possível carregar destinatários. Tenta novamente.';E('macMailComposeStatus').textContent=contactsError;}}
  finally{if(version===epoch){contactSequence++;contactsLoading=false;if(compose.open)renderRecipients();}}
 }
-async function move(action,id){const version=epoch;try{await api(action,{id});if(version!==epoch||identity()!==owner)return;if(action!=='read')selected=null;else {const r=rows.find(x=>x.id===id);if(r)r.is_read=true;draw();}await Promise.all([refresh(),refreshUnread()]);}catch(e){if(version===epoch)status(e.message);}}
+async function move(action,id){const version=epoch;try{await api(action,{id});if(version!==epoch||identity()!==owner)return;if(action!=='read'){selected=null;setMobileView('list');}else {const r=rows.find(x=>x.id===id);if(r)r.is_read=true;draw();}await Promise.all([refresh(),refreshUnread()]);}catch(e){if(version===epoch)status(e.message);}}
 // O servidor continua a determinar os destinatários autorizados e os respetivos IDs.
 let recipientWanted='';
 function closeRecipientList(){E('macMailToList').hidden=true;E('macMailToButton').setAttribute('aria-expanded','false');}
@@ -16239,9 +16239,63 @@ compose.addEventListener('close',closeRecipientList);
 function openCompose(draft=null,reply=null){if(!active()||sending)return;draftId=draft?.id||null;recipientWanted=String(draft?.recipient_id||reply?.sender_id||'');closeRecipientList();renderRecipients();E('macMailSubject').value=draft?.subject||(reply?'RE: '+reply.subject:'');E('macMailBody').value=draft?.body||'';E('macMailComposeStatus').textContent='';if(!compose.open)compose.showModal();void refresh();void loadRecipients();}
 async function submit(action){if(sending||!active())return;const args={id:draftId,to:E('macMailTo').value,subject:E('macMailSubject').value,body:E('macMailBody').value},version=epoch;
 if(action==='send'&&(!args.to||!args.subject.trim()||!args.body.trim())){E('macMailComposeStatus').textContent='Preenche destinatário, assunto e mensagem.';return;}
-sending=true;for(const b of compose.querySelectorAll('button'))b.disabled=true;try{await api(action,args);if(version!==epoch||identity()!==owner)return;compose.close();draftId=null;folder=action==='send'?'sent':'drafts';selected=null;await refresh();status(action==='send'?'Mensagem enviada.':'Rascunho guardado.');}catch(e){if(version===epoch)E('macMailComposeStatus').textContent=e.message;}finally{if(version===epoch){sending=false;for(const b of compose.querySelectorAll('button'))b.disabled=false;}}}
-E('macMailFolders').addEventListener('click',e=>{const b=e.target.closest('[data-folder]');if(!b)return;folder=b.dataset.folder;selected=null;draw();});
-E('macMailList').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(!b)return;selected=b.dataset.id;const r=rows.find(x=>x.id===selected);draw();if(r?.folder==='drafts')openCompose(r);else if(r?.folder==='inbox'&&!r.is_read)void move('read',r.id);});
+sending=true;for(const b of compose.querySelectorAll('button'))b.disabled=true;try{await api(action,args);if(version!==epoch||identity()!==owner)return;compose.close();draftId=null;folder=action==='send'?'sent':'drafts';selected=null;setMobileView('list');await refresh();status(action==='send'?'Mensagem enviada.':'Rascunho guardado.');}catch(e){if(version===epoch)E('macMailComposeStatus').textContent=e.message;}finally{if(version===epoch){sending=false;for(const b of compose.querySelectorAll('button'))b.disabled=false;}}}
+E('macMailFolders').addEventListener('click',e=>{const b=e.target.closest('[data-folder]');if(!b)return;folder=b.dataset.folder;selected=null;mobileUnreadOnly=false;mobileSelecting=false;mobileSelected.clear();if(mobileMail.matches)E('macMailSearch').value='';setMobileView('list');draw();E('macMailList').scrollTop=0;});
+E('macMailList').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(!b)return;if(mobileMail.matches&&mobileSelecting){if(mobileSelected.has(b.dataset.id))mobileSelected.delete(b.dataset.id);else mobileSelected.add(b.dataset.id);draw();return;}selected=b.dataset.id;const r=rows.find(x=>x.id===selected);setMobileView('message');draw();E('macMailReading').scrollTop=0;if(r?.folder==='drafts')openCompose(r);else if(r?.folder==='inbox'&&!r.is_read)void move('read',r.id);});
+
+const mobileMail=window.matchMedia('(max-width:850px)');
+let mobileView='folders',mobileSelecting=false,mobileSelected=new Set(),mobileUnreadOnly=false,mobileVisible=[],mobileBusy=false,mobileUpdated=false;
+const mi={back:'<path d="m15 18-6-6 6-6"/>',up:'<path d="m6 15 6-6 6 6"/>',down:'<path d="m6 9 6 6 6-6"/>',compose:'<path d="M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7M15 5l4 4M10 14l1-4L19 2l3 3-8 9z"/>',filter:'<path d="M4 6h16M7 12h10M10 18h4"/>',search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',more:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',trash:'<path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>',folder:'<path d="M3 7V5h6l2 2h10v13H3z"/>',reply:'<path d="m10 5-7 7 7 7v-5c6 0 9 1 11 5 0-8-4-10-11-10z"/>',refresh:'<path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/>'};
+function mailIcon(key){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+mi[key]+'</svg>';}
+function mobileButton(id,key,label,action,cls=''){const b=node('button',null,'mail-mobile-control '+cls);b.type='button';b.id=id;b.title=label;b.setAttribute('aria-label',label);if(key)b.innerHTML=mailIcon(key);else b.textContent=label;b.addEventListener('click',action);return b;}
+function mobileBack(){if(mobileView==='message'){selected=null;setMobileView('list');draw();}else if(mobileView==='list'){selected=null;setMobileView('folders');draw();}else{root.hidden=true;E('macMailOpen')?.setAttribute('aria-expanded','false');}}
+function setMobileView(view){if(mobileView!==view){mobileSelecting=false;mobileSelected.clear();}mobileView=view;root.dataset.mobileView=view;syncMobileMail();}
+function mobileNav(delta){const idx=mobileVisible.findIndex(r=>r.id===selected),r=mobileVisible[idx+delta];if(!r)return;selected=r.id;draw();E('macMailReading').scrollTop=0;if(r.folder==='drafts')openCompose(r);else if(r.folder==='inbox'&&!r.is_read)void move('read',r.id);}
+const mobileTop=node('div',null,'mail-mobile-top');
+const mobileBackBtn=mobileButton('macMailMobileBack','back','Voltar',mobileBack);
+const mobileHeading=node('div',null,'mail-mobile-heading');mobileHeading.append(node('strong','📫 MAC Mail'),node('small','Caixas de correio'));
+const mobileSelect=mobileButton('macMailMobileSelect',null,'Selecionar',()=>{mobileSelecting=!mobileSelecting;mobileSelected.clear();draw();},'mail-mobile-pill');
+const mobileMore=mobileButton('macMailMobileMore','more','Mais opções',()=>{mobileOptions.hidden=!mobileOptions.hidden;});
+const mobileArrows=node('div',null,'mail-mobile-arrows');
+const mobilePrev=mobileButton('macMailMobilePrev','up','Mensagem anterior',()=>mobileNav(-1));
+const mobileNext=mobileButton('macMailMobileNext','down','Mensagem seguinte',()=>mobileNav(1));mobileArrows.append(mobilePrev,mobileNext);
+mobileTop.append(mobileBackBtn,mobileHeading,mobileSelect,mobileMore,mobileArrows);
+const mobileOptions=node('div',null,'mail-mobile-options');mobileOptions.hidden=true;
+const mobileRefresh=button('Atualizar mensagens',()=>{mobileOptions.hidden=true;void refresh();});mobileOptions.append(mobileRefresh);
+const mobileBottom=node('div',null,'mail-mobile-bottom');
+const mobileFilter=mobileButton('macMailMobileFilter','filter','Filtrar mensagens por ler',()=>{mobileUnreadOnly=!mobileUnreadOnly;draw();});
+const mobileSearchWrap=node('div',null,'mail-mobile-search');mobileSearchWrap.innerHTML=mailIcon('search');
+const mobileSearch=node('input');mobileSearch.type='search';mobileSearch.placeholder='Pesquisar';mobileSearch.setAttribute('aria-label','Pesquisar mensagens');mobileSearch.addEventListener('input',()=>{E('macMailSearch').value=mobileSearch.value;draw();});mobileSearchWrap.append(mobileSearch);
+const mobileCompose=mobileButton('macMailMobileCompose','compose','Nova mensagem',()=>openCompose());
+const mobileBulk=mobileButton('macMailMobileBulk','trash','Eliminar mensagens selecionadas',async()=>{
+ if(mobileBusy||!mobileSelected.size||!confirm('Eliminar '+mobileSelected.size+' mensagens selecionadas?'))return;
+ const ids=[...mobileSelected],version=epoch,action=folder==='trash'?'delete':'trash';mobileBusy=true;syncMobileMail();let errors=0;
+ try{for(const id of ids){if(version!==epoch||!active())break;try{await api(action,{id});}catch{errors++;}}if(version===epoch){mobileSelected.clear();mobileSelecting=false;selected=null;await Promise.all([refresh(),refreshUnread()]);if(errors)status('Não foi possível eliminar '+errors+' mensagens.');}}finally{mobileBusy=false;syncMobileMail();}
+});
+const mobileReadTools=node('div',null,'mail-mobile-read-tools');
+mobileBottom.append(mobileFilter,mobileSearchWrap,mobileBulk,mobileReadTools,mobileCompose);
+root.prepend(mobileTop,mobileOptions);root.append(mobileBottom);root.dataset.mobileView=mobileView;
+function syncMobileMail(){
+ root.dataset.mobileView=mobileView;root.dataset.mobileSelecting=String(mobileSelecting);
+ mobileHeading.hidden=mobileView!=='folders';mobileHeading.querySelector('small').textContent=mobileUpdated?'Atualizado agora':'Caixas de correio';
+ mobileSelect.hidden=mobileView!=='list';mobileSelect.textContent=mobileSelecting?'Cancelar':'Selecionar';
+ mobileMore.hidden=mobileView!=='list';mobileArrows.hidden=mobileView!=='message';if(mobileView!=='list')mobileOptions.hidden=true;
+ const idx=mobileVisible.findIndex(r=>r.id===selected);mobilePrev.disabled=idx<=0;mobileNext.disabled=idx<0||idx>=mobileVisible.length-1;
+ mobileFilter.hidden=mobileView!=='list'||mobileSelecting;mobileFilter.setAttribute('aria-pressed',String(mobileUnreadOnly));
+ mobileSearchWrap.hidden=mobileView!=='list'||mobileSelecting;if(mobileSearch.value!==E('macMailSearch').value)mobileSearch.value=E('macMailSearch').value;
+ mobileBulk.hidden=mobileView!=='list'||!mobileSelecting;mobileBulk.disabled=!mobileSelected.size||mobileBusy;mobileBulk.title='Eliminar '+mobileSelected.size+' mensagens selecionadas';
+ mobileReadTools.hidden=mobileView!=='message';mobileCompose.hidden=mobileSelecting;
+}
+function mobileReadingTools(r){
+ mobileReadTools.replaceChildren();if(!r)return;
+ mobileReadTools.append(mobileButton('macMailMobileTrash','trash',folder==='trash'?'Eliminar definitivamente':'Mover para o lixo',()=>{if(folder!=='trash'||confirm('Eliminar esta mensagem da tua caixa?'))void move(folder==='trash'?'delete':'trash',r.id);}));
+ if(folder==='inbox')mobileReadTools.append(mobileButton('macMailMobileJunk','folder','Mover para Indesejadas',()=>move('junk',r.id)),mobileButton('macMailMobileReply','reply','Responder',()=>openCompose(null,r)));
+ if(folder==='trash'||folder==='junk')mobileReadTools.append(mobileButton('macMailMobileRestore','folder','Restaurar',()=>move('restore',r.id)));
+ if(folder==='drafts')mobileReadTools.append(mobileButton('macMailMobileEdit','compose','Editar rascunho',()=>openCompose(r)));
+}
+E('macMailOpen').addEventListener('click',()=>{if(mobileMail.matches){selected=null;mobileUnreadOnly=false;E('macMailSearch').value='';setMobileView('folders');draw();}});
+mobileMail.addEventListener('change',()=>{if(mobileMail.matches){setMobileView(selected?'message':'folders');draw();}});
+
 E('macMailSearch').addEventListener('input',draw);E('macMailRefresh').addEventListener('click',refresh);E('macMailNew').addEventListener('click',()=>openCompose());E('macMailCancel').addEventListener('click',()=>compose.close());E('macMailDraft').addEventListener('click',()=>void submit('draft'));E('macMailForm').addEventListener('submit',e=>{e.preventDefault();void submit('send');});
 const priorGo=go;go=function(...args){const result=priorGo.apply(this,args);if(sync()){draw();void refresh();}else if(compose.open)compose.close();if(connected())void refreshUnread();return result;};
 const priorLogout=logout;logout=async function(...args){const result=await priorLogout.apply(this,args);if(!session){owner='';reset();draw();}return result;};
@@ -16506,6 +16560,81 @@ window.addEventListener('focus',()=>{if(active())void refresh();void refreshUnre
 #macMailReading .mail-body{flex:1;padding:20px;min-height:180px;font-size:14px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--surface);color:var(--text)}
 @media(min-width:1200px){#macMailReading .mail-reading-header{grid-template-columns:46px minmax(0,1fr) auto}#macMailReading .mail-reading-meta{grid-column:3;grid-row:1;flex-direction:column;align-items:flex-end}}
 @media(max-width:850px){#macMailbox .mac-mail-columns{grid-template-columns:1fr}#macMailList{max-height:40vh}#macMailReading{max-height:none;min-height:160px;padding:0}#macMailReading .mail-body{padding:16px}#macMailReading .mail-reading-header{padding:12px 10px 22px}}
+</style>
+
+<style id="mac-mail-mobile-ios-20261201">
+#macMailbox .mail-mobile-top,#macMailbox .mail-mobile-bottom,#macMailbox .mail-mobile-options,#macMailbox .mail-mobile-folder-count,#macMailbox .mail-mobile-subject{display:none}
+@media(max-width:850px){
+#macMailbox:not([hidden]){--mail-ios-bg:var(--bg);--mail-ios-card:var(--surface2);--mail-ios-blue:#0a84ff;position:fixed!important;inset:0!important;z-index:1600!important;display:flex!important;flex-direction:column;box-sizing:border-box;width:100%!important;height:100dvh!important;max-width:none!important;min-height:0!important;margin:0!important;padding:max(12px,env(safe-area-inset-top)) 16px max(12px,env(safe-area-inset-bottom))!important;background:var(--mail-ios-bg)!important;color:var(--text);border:0!important;border-radius:0!important;overflow:hidden!important;gap:0;isolation:isolate}
+html.mac-dark[data-theme="uni"] #macMailbox{--mail-ios-bg:#000;--mail-ios-card:#1c1c1e}
+#macMailbox [hidden]{display:none!important}
+#macMailbox .mail-mobile-top{display:flex;align-items:center;gap:10px;flex-shrink:0;min-height:58px;margin-bottom:12px}
+#macMailbox .mail-mobile-heading{flex:1;text-align:center;padding-right:44px;min-width:0}
+#macMailbox .mail-mobile-heading strong{display:block;font-size:20px;font-weight:750}
+#macMailbox .mail-mobile-heading small{display:block;color:var(--muted);font-size:13px;margin-top:3px}
+#macMailbox .mail-mobile-control{border:1px solid color-mix(in srgb,var(--text) 12%,transparent);border-radius:999px;background:color-mix(in srgb,var(--mail-ios-card) 85%,transparent);color:var(--text);min-width:44px;width:44px;height:44px;padding:0;display:grid;place-items:center;flex-shrink:0;box-shadow:0 2px 9px #0001;backdrop-filter:blur(16px);font:inherit;cursor:pointer}
+#macMailbox .mail-mobile-control svg{width:24px;height:24px}
+#macMailbox .mail-mobile-control:disabled{opacity:.35}
+#macMailbox .mail-mobile-control[aria-pressed=true]{color:var(--mail-ios-blue)}
+#macMailbox .mail-mobile-pill{width:auto;padding:0 16px;font-weight:600}
+#macMailMobileBack{margin-right:auto}
+#macMailbox .mail-mobile-arrows,#macMailbox .mail-mobile-read-tools{display:flex;align-items:center;gap:2px;border-radius:999px;background:var(--mail-ios-card);border:1px solid var(--border);padding:2px}
+#macMailbox .mail-mobile-arrows .mail-mobile-control,#macMailbox .mail-mobile-read-tools .mail-mobile-control{border:0;background:transparent;box-shadow:none}
+#macMailbox .mail-mobile-options:not([hidden]){display:grid;position:absolute;top:68px;right:16px;z-index:4;padding:8px;background:var(--mail-ios-card);border:1px solid var(--border);border-radius:16px}
+#macMailbox .mac-mail-folders{display:none!important;background:transparent!important;border:0!important;padding:0!important;min-height:0;flex:1;overflow:auto}
+#macMailbox[data-mobile-view=folders] .mac-mail-folders{display:flex!important}
+#macMailbox[data-mobile-view=folders] .mac-mail-folders::before{content:"Caixas de correio";font-size:25px;font-weight:750;margin:20px 10px 12px}
+#macMailbox #macMailNew{display:none!important}
+#macMailbox #macMailFolders{display:flex;flex-direction:column;gap:0;overflow:visible;border-radius:24px;background:var(--mail-ios-card);padding:0 14px}
+#macMailbox #macMailFolders button{display:flex!important;position:relative;width:100%;min-height:64px;gap:14px;padding:14px 8px;border-radius:0;font-size:17px;font-weight:400;background:transparent!important;text-align:left}
+#macMailbox #macMailFolders button:not(:last-child)::after{content:"";position:absolute;bottom:0;left:45px;right:0;height:1px;background:var(--border)}
+#macMailbox #macMailFolders button::before{content:"";order:9;width:8px;height:8px;border-top:2px solid var(--muted);border-right:2px solid var(--muted);transform:rotate(45deg);margin-right:4px;opacity:.7}
+#macMailbox #macMailFolders svg{width:27px;height:27px;color:var(--mail-ios-blue)!important}
+#macMailbox #macMailFolders .mac-mail-count{display:none}
+#macMailbox #macMailFolders .mail-mobile-folder-count{display:block;margin-left:auto;color:var(--muted);font-size:16px}
+#macMailbox .mac-mail-main{display:flex;flex:1;min-height:0;flex-direction:column;padding:0!important;overflow:hidden}
+#macMailbox[data-mobile-view=folders] .mac-mail-main{display:none!important}
+#macMailbox .mac-mail-toolbar{display:block;flex-shrink:0;padding:4px 0 12px;border-bottom:1px solid var(--border)}
+#macMailbox #macMailFolderTitle{font-size:32px;font-weight:800;line-height:1.15;letter-spacing:-.7px}
+#macMailbox .mail-folder-summary{font-size:13px;color:var(--muted)}
+#macMailbox #macMailSearch,#macMailbox #macMailRefresh{display:none!important}
+#macMailbox #macMailStatus{font-size:12px;margin:4px 0;min-height:0;color:var(--muted)}
+#macMailbox #macMailStatus:empty{display:none}
+#macMailbox .mac-mail-columns{display:flex;flex-direction:column;flex:1;min-height:0;border:0;border-radius:0;background:transparent;overflow:hidden}
+#macMailbox #macMailList{flex:1;min-height:0;max-height:none!important;overflow:auto;border:0!important;background:transparent;padding:0!important;overscroll-behavior:contain}
+#macMailbox #macMailList button[data-id]{border-radius:0;min-height:99px;padding:13px 15px 13px 20px;gap:3px;background:transparent!important}
+#macMailbox #macMailList button[data-id]:not(:last-child)::after{content:"";position:absolute;left:20px;right:0;bottom:0;height:1px;background:var(--border)}
+#macMailbox #macMailList .mail-row-top .mail-person{font-size:16px;font-weight:750;line-height:1.35}
+#macMailbox #macMailList .mail-person-avatar{display:none}
+#macMailbox #macMailList .mail-row-time{font-size:12px}
+#macMailbox #macMailList .mail-row-time::after{content:" ›";color:var(--muted);font-size:16px}
+#macMailbox #macMailList .mail-row-subject{font-size:15px;font-weight:400}
+#macMailbox #macMailList .mail-row-preview{font-size:14px;line-height:1.35}
+#macMailbox #macMailList button[data-unread=true]::before{left:3px;top:19px;width:8px;height:8px}
+#macMailbox[data-mobile-selecting=true] #macMailList button[data-id]{padding-left:34px}
+#macMailbox[data-mobile-selecting=true] #macMailList button[data-id]::before{content:"";position:absolute;left:5px;top:22px;width:18px;height:18px;border:1px solid var(--muted);border-radius:50%;background:transparent}
+#macMailbox[data-mobile-selecting=true] #macMailList button[data-mobile-checked=true]::before{content:"✓";display:grid;place-items:center;background:var(--mail-ios-blue);color:white;border-color:var(--mail-ios-blue);font-size:12px}
+#macMailbox #macMailReading{display:none;min-height:0;max-height:none!important;background:transparent!important;border:0!important}
+#macMailbox[data-mobile-view=message] #macMailList,#macMailbox[data-mobile-view=message] .mac-mail-toolbar{display:none!important}
+#macMailbox[data-mobile-view=message] #macMailReading{display:flex;flex:1;overflow:auto;overscroll-behavior:contain}
+#macMailbox #macMailReading .mail-reading-header{grid-template-columns:52px minmax(0,1fr) auto;gap:8px;padding:8px 0 16px;align-items:start}
+#macMailbox #macMailReading .mail-reading-avatar .employee-avatar{height:52px!important;width:52px!important;flex-basis:52px!important;font-size:18px!important}
+#macMailbox #macMailReading .mail-reading-sender{font-size:16px}
+#macMailbox #macMailReading .mail-reading-info h3,#macMailbox #macMailReading .mail-reading-to .mail-person-avatar,#macMailbox #macMailReading .mail-reading-meta>span{display:none}
+#macMailbox #macMailReading .mail-reading-to{font-size:13px}
+#macMailbox #macMailReading .mail-reading-meta{grid-column:3;grid-row:1;font-size:11px;max-width:82px;text-align:right}
+#macMailbox #macMailReading .mail-mobile-subject{display:block;font-size:23px;font-weight:750;line-height:1.25;margin:18px 0 0;overflow-wrap:anywhere}
+#macMailbox #macMailReading .mail-action-wrap{display:none!important}
+#macMailbox #macMailReading .mail-body{background:transparent!important;padding:18px 0 24px!important;font-size:16px;line-height:1.5;min-height:0}
+#macMailbox .mail-mobile-bottom{display:flex;align-items:center;gap:10px;flex-shrink:0;padding:10px 0 2px;min-height:58px}
+#macMailMobileCompose{margin-left:auto}
+#macMailbox .mail-mobile-search{flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:0 12px;height:46px;border-radius:999px;background:var(--mail-ios-card);border:1px solid var(--border);color:var(--muted)}
+#macMailbox .mail-mobile-search svg{width:20px;height:20px;flex-shrink:0}
+#macMailbox .mail-mobile-search input{border:0!important;background:transparent!important;box-shadow:none!important;padding:0!important;min-width:0;width:100%;height:100%;font-size:16px;color:var(--text)}
+#macMailbox .mail-mobile-read-tools{gap:7px;padding:2px 8px}
+#macMailbox .mail-mobile-read-tools .mail-mobile-control{width:42px}
+@media(prefers-reduced-motion:no-preference){#macMailbox[data-mobile-view=folders] .mac-mail-folders,#macMailbox[data-mobile-view=list] #macMailList,#macMailbox[data-mobile-view=message] #macMailReading{animation:macMobileMailEnter .18s ease-out}@keyframes macMobileMailEnter{from{opacity:.5;transform:translateX(7px)}to{opacity:1;transform:translateX(0)}}}
+}
 </style>
 <style id="mac-collaborator-permission-card-style">
 #macVisionPermissions .mac-collaborator-permission-card{display:grid;gap:0;min-width:0;border:1px solid var(--border);border-radius:14px;background:var(--surface2);overflow:hidden}
