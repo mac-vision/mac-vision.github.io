@@ -1042,11 +1042,10 @@ async function showDailyMotivation(){
   const name=String(person.name||person.employee||''),firstName=name.trim().split(/\s+/)[0]||name;
   const greeting=['masculino','feminino','neutro'].includes(user?.welcomeGreeting)?user.welcomeGreeting:suggestWelcomeGreeting(name);
   const dialog=document.createElement('dialog');dialog.id='macDailyMotivation';dialog.lang='pt-PT';dialog.setAttribute('aria-labelledby','macDailyMotivationTitle');
-  dialog.innerHTML='<div class="daily-photo"></div><h2 id="macDailyMotivationTitle"></h2><p class="daily-profile"></p><p class="daily-date"></p><div class="daily-message"><h3></h3><div class="daily-paragraphs"></div></div><button type="button" class="btn primary">Começar a vender →</button>';
+  dialog.innerHTML='<div class="daily-photo"></div><h2 id="macDailyMotivationTitle"></h2><p class="daily-date"></p><div class="daily-message"><h3></h3><div class="daily-paragraphs"></div></div><button type="button" class="btn primary">Começar a vender →</button>';
   const avatar=document.querySelector('#activeUserPhoto .employee-avatar'),mark=dialog.querySelector('.daily-photo');
   if(avatar)mark.append(avatar.cloneNode(true));else mark.innerHTML=avatarFor(name,user?.photo||'');
   dialog.querySelector('h2').textContent=(greeting==='feminino'?'Bem-vinda, ':greeting==='masculino'?'Bem-vindo, ':'Boas-vindas, ')+firstName+'!';
-  dialog.querySelector('.daily-profile').textContent=name+' · '+(document.getElementById('activeUserCargo')?.textContent?.trim()||'Colaborador');
   dialog.querySelector('.daily-date').textContent=new Intl.DateTimeFormat('pt-PT',{timeZone:'Europe/Lisbon',dateStyle:'long'}).format(new Date());
   dialog.querySelector('h3').textContent=copy.title;
   for(const sentence of copy.paragraphs){const p=document.createElement('p');p.textContent=sentence;dialog.querySelector('.daily-paragraphs').append(p);}
@@ -1064,7 +1063,7 @@ const dailyStyle=document.createElement('style');dailyStyle.id='mac-daily-motiva
 #macDailyMotivation .daily-photo .employee-avatar{width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;border-radius:50%!important;display:grid!important;place-items:center!important;overflow:hidden!important;font-size:26px!important}
 #macDailyMotivation .daily-photo img{width:100%;height:100%;object-fit:cover}
 #macDailyMotivation h2{font-size:23px;margin:0 0 6px;line-height:1.25}
-#macDailyMotivation .daily-profile,#macDailyMotivation .daily-date{font-size:12px;color:var(--muted);margin:5px 0}
+#macDailyMotivation .daily-date{font-size:12px;color:var(--muted);margin:5px 0}
 #macDailyMotivation .daily-message{background:var(--surface2);border:1px solid var(--border);border-radius:14px;padding:16px;margin:17px 0}
 #macDailyMotivation h3{font-size:16px;line-height:1.4;margin:0 0 14px;text-wrap:balance}
 #macDailyMotivation .daily-paragraphs{display:grid;gap:14px}
