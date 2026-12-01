@@ -17000,5 +17000,38 @@ html[data-theme] body :is(.mac-chat-avatar,.mac-chat-avatar-fallback,.mac-chat-m
  }
 }
 </style>
+<script id="mac-ipad-wide-safe-area-detect-20261201">
+(function(){
+ const ipad=/iPad/i.test(navigator.userAgent)||(/Macintosh/i.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+ if(!ipad)return;
+ const root=document.documentElement;
+ root.classList.add('mac-ipad-device');
+ function update(){root.classList.toggle('mac-ipad-standalone',navigator.standalone===true||window.matchMedia('(display-mode: standalone)').matches);}
+ update();
+ const mode=window.matchMedia('(display-mode: standalone)');
+ if(mode.addEventListener)mode.addEventListener('change',update);
+})();
+</script>
+<style id="mac-ipad-wide-safe-area-20261201">
+/* Preserve the native iPad status bar in the wide, two-column layout. */
+@media(min-width:901px){
+ html.mac-ipad-device{--mac-ipad-top-inset:env(safe-area-inset-top,0px)}
+ html.mac-ipad-device.mac-ipad-standalone{--mac-ipad-top-inset:max(24px,env(safe-area-inset-top,0px))}
+ html.mac-ipad-device body #mainApp:not(.is-locked){
+  padding-top:var(--mac-ipad-top-inset)!important;
+  box-sizing:border-box!important;
+ }
+ html.mac-ipad-device body #mainApp:not(.is-locked)>.sidebar{
+  top:var(--mac-ipad-top-inset)!important;
+  height:calc(100dvh - var(--mac-ipad-top-inset))!important;
+ }
+ html.mac-ipad-device:has(#mainApp:not(.is-locked))::before{
+  content:"";position:fixed;top:0;left:0;right:0;
+  height:var(--mac-ipad-top-inset);background:var(--bg);
+  z-index:149;pointer-events:none;
+ }
+ html.mac-ipad-device:has(#mainApp:not(.is-locked)){scroll-padding-top:var(--mac-ipad-top-inset)}
+}
+</style>
 </body>
 </html>
