@@ -15268,6 +15268,14 @@ html body #mainApp #page-sales #saleForm :is(#saleEmployee,#saleDate,#saleKind,#
 <style id="mac-manager-sale-notification-style">
 #macManagerSaleAlerts{position:fixed;right:18px;top:18px;z-index:10000;display:flex;flex-direction:column;gap:8px;width:min(350px,calc(100vw - 36px));max-height:70vh;overflow:auto;pointer-events:none}
 #macManagerSaleAlerts:empty{display:none}
+/* Mobile: keep incoming sale notices below the fixed header and iOS safe area. */
+@media (max-width:900px){
+ #macManagerSaleAlerts{
+  top:calc(var(--mac-mobile-header-bottom,calc(70px + env(safe-area-inset-top,0px))) + 10px);
+  max-height:min(70vh,calc(100dvh - var(--mac-mobile-header-bottom,calc(70px + env(safe-area-inset-top,0px))) - env(safe-area-inset-bottom,0px) - 20px));
+ }
+}
+
 .mac-manager-sale-alert{pointer-events:auto;background:var(--surface);color:var(--text);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:11px;padding:12px 14px;box-shadow:0 6px 24px #0003;display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:13px;overflow-wrap:anywhere}
 .mac-manager-sale-alert strong{font-size:14px;line-height:1.35}
 .mac-manager-sale-alert p{grid-column:1/-1;margin:0;line-height:1.45}
