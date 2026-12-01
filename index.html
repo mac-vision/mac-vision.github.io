@@ -2273,7 +2273,7 @@ body.mac-starting:not(.mac-cloud-transition) #macStartupLoading{position:fixed;i
     <div class="field" id="editUserMoviikField"><label for="editUserMoviik">Nome em MOVIIK</label><div class="mac-daily-target-trigger-row"><select id="editUserMoviik"><option value="">Selecionar utilizador MOVIIK</option></select><button class="btn small mac-daily-target-trigger" type="button" id="editUserDailyTargetsBtn" title="Editar objetivos diários" aria-label="Editar objetivos diários" aria-haspopup="dialog">🏪</button></div></div>
    </div>
    <div class="mac-popup-form-row wide3" id="editUserCargoRow">
-    <div class="field" id="editUserCargoField"><label for="editUserCargo">Cargo</label><select id="editUserCargo"><option value="">Selecionar cargo</option><option>Gestor de Loja</option><option>CE</option><option>CE Jr</option><option>AL Sénior +</option><option>AL Best</option><option>AL Sénior</option><option>AL</option><option>AL Jr</option><option>Formando</option><option>AL Embaixador</option><option>Gestor de Área</option><option>Gestor Beta Tester</option><option>Gestor MAC Vision</option></select></div>
+    <div class="field" id="editUserCargoField"><label for="editUserCargo">Cargo</label><div class="mac-daily-target-trigger-row" id="editUserCargoTargetRow"><select id="editUserCargo"><option value="">Selecionar cargo</option><option>Gestor de Loja</option><option>CE</option><option>CE Jr</option><option>AL Sénior +</option><option>AL Best</option><option>AL Sénior</option><option>AL</option><option>AL Jr</option><option>Formando</option><option>AL Embaixador</option><option>Gestor de Área</option><option>Gestor Beta Tester</option><option>Gestor MAC Vision</option></select></div></div>
     <div class="field"><label for="editUserCAV">CAV</label><input id="editUserCAV" maxlength="40" placeholder="N.º do CAV"></div>
     <div class="field"><label for="editUserSFID">SFID</label><input id="editUserSFID" maxlength="40" placeholder="N.º do SFID"></div>
    </div>
@@ -3632,6 +3632,9 @@ function syncEditUserDialogRole(){
  $('editUserNameLabel').textContent=manager?'Nome do gestor':'Nome do colaborador';
  document.querySelector('label[for="editUserStore"]').textContent=manager?'Loja do gestor':'Loja do colaborador';
  $('editUserMoviikField').hidden=manager;
+ const targetButton=$('editUserDailyTargetsBtn');
+ const targetRow=manager?$('editUserCargoTargetRow'):$('editUserMoviikField').querySelector('.mac-daily-target-trigger-row');
+ if(targetButton.parentElement!==targetRow)targetRow.appendChild(targetButton);
  const firstRow=$('editUserNameRow'),cargoRow=$('editUserCargoRow'),cargo=$('editUserCargoField');
  if(manager){
   firstRow.appendChild(cargo);cargoRow.classList.remove('wide3');
@@ -3711,10 +3714,10 @@ async function submitUserProfileEdit(e){
   const avatarFile=$('editUserPhoto').files?.[0],removePhoto=$('editUserRemovePhoto').checked;
   // Daily targets are store data, not a change to account permissions or identity.
   const formerDetails=profileFields(u,formerEmployee);
-  const targetOnly=macEditDailyTargets!==null&&u.role==='colaborador'&&role==='colaborador'&&targetShopId===oldShopId&&name===u.name&&!password&&!avatarFile&&!removePhoto&&clean($('editUserMoviik').value)===clean(formerEmployee?.alias||'')&&Object.keys(details).every(key=>clean(details[key])===clean(formerDetails[key]));
+  const targetOnly=macEditDailyTargets!==null&&u.role===role&&['colaborador','gestor'].includes(role)&&targetShopId===oldShopId&&name===u.name&&!password&&!avatarFile&&!removePhoto&&(role==='gestor'||clean($('editUserMoviik').value)===clean(formerEmployee?.alias||''))&&Object.keys(details).every(key=>clean(details[key])===clean(formerDetails[key]));
   if(targetOnly){
    const staff=formerEmployee||{name:u.employee||u.name,alias:'',target:9,targets:{},photo:u.photo||'',...formerDetails};
-   if(!formerEmployee)oldData.employees.push(staff);
+   if(!formerEmployee&&(role==='colaborador'||Object.keys(macEditDailyTargets).length))oldData.employees.push(staff);
    staff.dailyTargets=clone(macEditDailyTargets);
    if(oldShopId===currentShopId){macMarkUnsaved();if(!await persist())throw Error('Não foi possível guardar os objetivos na Cloud.');}
    else await writeKey('store:'+oldShopId,oldData);
@@ -3739,7 +3742,15 @@ async function submitUserProfileEdit(e){
    if(macEditDailyTargets!==null)employee.dailyTargets=clone(macEditDailyTargets);
    if(newPhoto!==undefined)employee.photo=newPhoto;
    u.employee=employee.name;
-  }else u.employee='';
+  }else {
+    u.employee='';
+    // Manager targets use the same store employee record as the Quadro IOS, without changing login permissions.
+    if(macEditDailyTargets!==null){
+     let staff=targetData.employees.find(x=>norm(x.name)===norm(name))||(targetShopId===oldShopId?formerEmployee:null);
+     if(!staff&&Object.keys(macEditDailyTargets).length){staff={name,alias:'',target:9,targets:{},photo:u.photo||'',...details};targetData.employees.push(staff);}
+     if(staff){if(targetShopId===oldShopId&&staff===formerEmployee)staff.name=name;staff.dailyTargets=clone(macEditDailyTargets);Object.assign(staff,details);if(newPhoto!==undefined)staff.photo=newPhoto;}
+    }
+   }
   if(formerRole==='gestor'&&role!=='gestor'&&session?.managerAccess?.[oldShopId]===u.id&&u.id!==session.id)delete session.managerAccess[oldShopId];
   if(targetShopId===currentShopId){state=targetData;macMarkUnsaved();if(!await persist())throw Error('Não foi possível guardar os dados da loja.')}else await writeKey('store:'+targetShopId,targetData);
   await saveRegistry();
@@ -14776,11 +14787,11 @@ function macUpdateDailyTargetButtons(){
   if(session?.role!=='gestor')return;
   const prefix=mode==='new'?'newUser':'editUser';
   const role=E(prefix+'Role')?.value,shopId=E(prefix+'Store')?.value;
-  if(role!=='colaborador'||!macCanAdministerStore(shopId))return toast('Seleciona uma loja e um colaborador autorizados.',true);
+  if(!macCanAdministerStore(shopId)||(role!=='colaborador'&&!(mode==='edit'&&role==='gestor')))return toast('Seleciona uma loja e um utilizador autorizados.',true);
   const name=clean(E(mode==='new'?'newUserEmployee':'editUserName').value),owner=session;
   let values=mode==='new'?macNewDailyTargets:macEditDailyTargets??macEditDailyTargetsInitial;
   if(mode==='new'&&values===null&&name){try{const data=await dataForStore(shopId);if(session!==owner||!E('newUserDialog').open||E('newUserStore').value!==shopId||clean(E('newUserEmployee').value)!==name)return;values=data.employees.find(x=>norm(x.name)===norm(name))?.dailyTargets||{};}catch(err){return toast(err.message,true);}}
-  editing=mode;storeContext=null;E('macDailyTargetsHelp').textContent='Deixa em branco os indicadores sem objetivo. Grava depois a ficha do colaborador para aplicar as alterações.';E('macDailyTargetsName').textContent=name||'Novo colaborador';
+  editing=mode;storeContext=null;E('macDailyTargetsHelp').textContent='Deixa em branco os indicadores sem objetivo. Grava depois a ficha '+(role==='gestor'?'do gestor':'do colaborador')+' para aplicar as alterações ao Quadro IOS.';E('macDailyTargetsName').textContent=name||(role==='gestor'?'Gestor':'Novo colaborador');
   for(const [key] of defs){const v=values?.[key];E(fieldId(key)).value=typeof v==='number'&&Number.isFinite(v)?(key==='tma'?Math.floor(v/60)+':'+String(v%60).padStart(2,'0'):String(v)):'';}
   dlg.showModal();
  }
