@@ -3022,6 +3022,66 @@ async function makeUser(name,role,password,employee=''){
  const salt=randomHex();return{id:randomHex(12),name,employee,role,salt,pbkdf2Iterations:MAC_PASSWORD_ITERATIONS,hash:await hashPassword(password,salt)};
 }
 function localTodayIso(){const d=new Date(),mo=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0');return `${d.getFullYear()}-${mo}-${day}`}
+// Private appearance preferences, independent of store and role.
+const macAppearancePrefix='mac-vision-appearance-v1:';
+const macAppearanceDefaults={theme:'uni',darkMode:'off',manualDark:false,zoom:100,menuZoom:100,nightShift:false,nightIntensity:15,font:'Arial'};
+const macAppearanceCache=new Map(),macAppearancePending=new Map(),macAppearanceInFlight=new Map();
+function macAppearanceOwner(){return session?String(window.macCloud?.profile?.user_id||session.appearanceOwner||session.id||''):'';}
+function macAppearanceLocal(key){try{return JSON.parse(localStorage.getItem(key)||'{}')||{}}catch{return {}}}
+function macAppearanceStore(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch(e){console.warn('Preferências locais:',e)}}
+function macAppearanceClean(p){
+ const result={};if(!p||typeof p!=='object')return result;
+ for(const key of Object.keys(macAppearanceDefaults)){const v=p[key];
+  if(key==='theme'&&['uni','night'].includes(v))result[key]=v;
+  else if(key==='darkMode'&&['off','manual','auto'].includes(v))result[key]=v;
+  else if(['manualDark','nightShift'].includes(key)&&typeof v==='boolean')result[key]=v;
+  else if(key==='font'&&['Arial','Aptos','Azo Sans'].includes(v))result[key]=v;
+  else if(['zoom','menuZoom','nightIntensity'].includes(key)&&typeof v==='number'&&Number.isFinite(v)){const [lo,hi]=key==='zoom'?[50,150]:key==='menuZoom'?[75,135]:[5,40];result[key]=Math.max(lo,Math.min(hi,v));}
+ }return result;
+}
+function macAppearanceRead(){const owner=macAppearanceOwner();return owner?(macAppearanceCache.get(owner)||macAppearanceLocal(macAppearancePrefix+owner)):{};}
+function macAppearanceSetLocal(owner,value){macAppearanceCache.set(owner,value);macAppearanceStore(macAppearancePrefix+owner,value);}
+function macAppearanceGetPending(owner){return macAppearancePending.get(owner)||macAppearanceClean(macAppearanceLocal(macAppearancePrefix+owner+':pending'));}
+function macAppearanceSetPending(owner,value){macAppearancePending.set(owner,value);macAppearanceStore(macAppearancePrefix+owner+':pending',value);}
+async function macAppearanceFlush(){
+ const owner=macAppearanceOwner(),cloud=window.macCloud;
+ if(!owner||!cloud?.session||!cloud.saveAppearance)return !cloud?.session;
+ if(macAppearanceInFlight.has(owner))return macAppearanceInFlight.get(owner);
+ const task=(async()=>{
+  while(owner===macAppearanceOwner()&&cloud.session){
+   const patch=macAppearanceGetPending(owner);if(!Object.keys(patch).length)return true;
+   try{await cloud.saveAppearance(patch);}catch(error){console.warn('Preferências: sincronização pendente.',error);return false;}
+   const current=macAppearanceGetPending(owner),remaining={...current};
+   for(const k of Object.keys(patch))if(current[k]===patch[k])delete remaining[k];
+   macAppearanceSetPending(owner,remaining);
+  }return false;
+ })();
+ macAppearanceInFlight.set(owner,task);try{return await task}finally{macAppearanceInFlight.delete(owner);}
+}
+function macAppearanceWrite(next){
+ const owner=macAppearanceOwner();if(!owner)return;
+ const patch=macAppearanceClean(next),local={...macAppearanceRead(),...patch};
+ if(Object.hasOwn(next,'customFont'))local.customFont=next.customFont;
+ macAppearanceSetLocal(owner,local);
+ if(Object.keys(patch).length){macAppearanceSetPending(owner,{...macAppearanceGetPending(owner),...patch});void macAppearanceFlush();}
+}
+async function macAppearanceLoad(user){
+ const owner=macAppearanceOwner();if(!owner)return;
+ const key=macAppearancePrefix+owner,existing=macAppearanceLocal(key);
+ const legacy=macAppearanceLocal('rc-clean-install-20261110-preferences-v3:'+user.id);
+ const fallback={...macAppearanceDefaults,...macAppearanceClean({theme:user.theme||state.theme||'uni'}),...macAppearanceClean(legacy),...macAppearanceClean(existing)};
+ const customFont=Object.hasOwn(existing,'customFont')?existing.customFont:legacy.customFont;
+ const pending=macAppearanceGetPending(owner),cloud=window.macCloud;
+ macAppearanceSetLocal(owner,{...fallback,...pending,customFont});
+ if(!cloud?.session||!cloud.readAppearance)return;
+ try{
+  const remote=await cloud.readAppearance();if(owner!==macAppearanceOwner())return;
+  if(remote===null){macAppearanceSetPending(owner,{...fallback,...pending});}
+  else {macAppearanceSetLocal(owner,{...macAppearanceDefaults,...macAppearanceClean(remote),...pending,customFont});}
+  void macAppearanceFlush();
+ }catch(error){console.warn('Preferências: a utilizar cópia local.',error);void macAppearanceFlush();}
+}
+function macAppearanceTheme(){return macAppearanceRead().theme||'uni';}
 function isCollaborator(){return session?.role==='colaborador'}
 function lockCollaboratorDate(){if(!isCollaborator())return;const today=localTodayIso();state.selectedDate=today;$('globalDate').value=today;$('globalDate').min=today;$('globalDate').max=today;const sale=$('saleDate');if(sale){sale.min='';sale.max='';if(!validDateISO(sale.value))sale.value=today;}}
 function updateDateView(){const date=state?.selectedDate||localTodayIso();$('globalDateView').value=datePT(date);$('globalDate').value=date;}
@@ -3038,7 +3098,7 @@ async function switchManagerStore(storeId){
  const previousPage=page,previousPeriod=period,previousConfig=configView,previousSubview=accessSubview;
  currentShopId=storeId;accessViewedStoreId=storeId;session.id=user.id;session.name=user.name;setLanguageForSession(user.lang||'pt');
  state=await loadState();macStateDirty=false;if(validDateISO(selected))state.selectedDate=selected;
- period=previousPeriod;page=previousPage;applyTheme(state.theme||'uni');renderSessionPhoto();
+ period=previousPeriod;page=previousPage;applyTheme(macAppearanceTheme());renderSessionPhoto();
  $('saleEditId').value='';$('saleDate').value=state.selectedDate;$('scheduleMonth').value=state.selectedDate.slice(0,7);$('importMonth').value=state.selectedDate.slice(0,7);
  refreshNavigation();render();clearForm();go(previousPage);
  if(previousPage==='config'){
@@ -3294,8 +3354,8 @@ function renderSessionPhoto(){
 }
 async function loginToStore(shop,user,managerAccess=null){
  currentShopId=shop.id;accessViewedStoreId=shop.id;
- session={id:user.id,name:user.name,role:user.role,accessKind:(arguments[3]==='administrador'&&macIsAreaUser(user))?'administrador':(user.role==='gestor'?'gestor':'colaborador'),employee:user.role==='colaborador'?(user.employee||user.name):'',managerAccess:user.role==='gestor'?(managerAccess||{[shop.id]:user.id}):{}};
- state=await loadState();macStateDirty=false;period='day';page='dashboard';setLanguageForSession(user.lang||'pt');applyTheme((user.role==='colaborador'?user.theme:null)||state.theme||'uni');
+ session={id:user.id,appearanceOwner:user.id,name:user.name,role:user.role,accessKind:(arguments[3]==='administrador'&&macIsAreaUser(user))?'administrador':(user.role==='gestor'?'gestor':'colaborador'),employee:user.role==='colaborador'?(user.employee||user.name):'',managerAccess:user.role==='gestor'?(managerAccess||{[shop.id]:user.id}):{}};
+ state=await loadState();macStateDirty=false;period='day';page='dashboard';setLanguageForSession(user.lang||'pt');await macAppearanceLoad(user);applyTheme(macAppearanceTheme());
  // Abrir a Visão Geral sempre com o dia atual, sem bloquear a escolha posterior.
  state.selectedDate=localTodayIso();
  $('globalDate').value=state.selectedDate;$('saleDate').value=state.selectedDate;
@@ -3323,8 +3383,10 @@ async function logout(){
     return;
    }
   }
+  await macAppearanceFlush();
   forgetLocalSession();
   session=null;currentShopId=null;accessViewedStoreId=null;authFailures=0;
+  applyTheme('uni');document.documentElement.classList.remove('mac-dark','mac-night-shift');
   $('mainApp').classList.add('is-locked');
   $('loginPassword').value='';
   if(window.macCloud?.signOut){
@@ -4190,15 +4252,13 @@ const THEMES=[
  {id:'sand',name:'Areia',note:'Creme · bronze',bg:'#f7f1e8',nav:'#3e332b',card:'#fffaf4',accent:'#98683b'}
 ];
 function applyTheme(id){const theme=THEMES.some(t=>t.id===id)?id:'uni';document.documentElement.dataset.theme=theme;document.querySelector('meta[name="color-scheme"]').content=['nos','claro','sand','uni'].includes(theme)?'light':'dark';const m=document.querySelector('meta[name="theme-color"]');if(m)m.content=theme==='uni'?'#bad80a':'#080e1a';}
-function renderThemeOptions(){const account=currentStore()?.users?.find(u=>u.id===session?.id);const selected=(isCollaborator()?account?.theme:null)||state.theme||'uni';$('themeOptions').innerHTML=THEMES.map(t=>`<button type="button" class="theme-choice" data-theme-choice="${t.id}" aria-pressed="${t.id===selected}" style="--sample-bg:${t.bg};--sample-nav:${t.nav};--sample-card:${t.card};--sample-accent:${t.accent}"><div class="theme-sample" aria-hidden="true"><div class="theme-sample-aside"></div><div class="theme-sample-main"><i></i><i></i><i></i></div></div><span class="theme-choice-name">${t.id===selected?'✓ ':''}${h(t.name)}</span><span class="theme-choice-note">${h(t.note)}</span></button>`).join('')}
+function renderThemeOptions(){const selected=macAppearanceTheme();$('themeOptions').innerHTML=THEMES.map(t=>`<button type="button" class="theme-choice" data-theme-choice="${t.id}" aria-pressed="${t.id===selected}" style="--sample-bg:${t.bg};--sample-nav:${t.nav};--sample-card:${t.card};--sample-accent:${t.accent}"><div class="theme-sample" aria-hidden="true"><div class="theme-sample-aside"></div><div class="theme-sample-main"><i></i><i></i><i></i></div></div><span class="theme-choice-name">${t.id===selected?'✓ ':''}${h(t.name)}</span><span class="theme-choice-note">${h(t.note)}</span></button>`).join('')}
 async function setTheme(id){
  if(!session||!THEMES.some(t=>t.id===id))return;
- if(isCollaborator()){
-  const account=currentStore()?.users?.find(u=>u.id===session.id);
-  if(!account)return;
-  account.theme=id;await saveRegistry();
- }else{state.theme=id;changed(false)}
- applyTheme(id);renderThemeOptions();toast('Tema '+THEMES.find(t=>t.id===id).name+' aplicado.');
+ const owner=macAppearanceOwner();macAppearanceWrite({theme:id});
+ applyTheme(id);renderThemeOptions();
+ const synced=await macAppearanceFlush();
+ if(owner===macAppearanceOwner())toast(synced?'Tema '+THEMES.find(t=>t.id===id).name+' aplicado.':'Tema aplicado neste dispositivo. Sincronização pendente.');
 }
 function renderConfig(){renderThemeOptions();let employees=state.employees.slice().sort((a,b)=>a.name.localeCompare(b.name,'pt'));
  $('employeeTable').innerHTML=`<table class="tbl"><thead><tr><th>Colaborador / fotografia</th><th>Utilizador MOVIIK</th><th>Objetivo diário</th><th>Ações</th></tr></thead><tbody>${employees.map(x=>{let id=state.employees.indexOf(x);return `<tr><td class="emph"><div class="person-line">${avatarFor(x.name,x.photo)}<span>${h(x.name)}</span></div></td><td><input class="staff-alias" data-staff-id="${id}" value="${h(x.alias)}" aria-label="Nome MOVIIK"></td><td><input class="mini-input staff-target" type="number" min="0" step="0.25" data-staff-id="${id}" value="${num(x.target)}"></td><td><div class="hours-bar"><label class="btn small" style="cursor:pointer">📷 Foto<input class="staff-photo-input" data-staff-id="${id}" type="file" accept="image/jpeg,image/png,image/webp" hidden></label>${x.photo?`<button type="button" class="btn small" data-clear-photo="${id}">Retirar foto</button>`:''}<button class="btn danger small" data-remove-staff="${id}">Remover</button></div></td></tr>`}).join('')}</tbody></table>`;
@@ -5957,7 +6017,7 @@ async function macRPC(action,args={}){
 }
 </script>
 <script src="./legacy-github-upload/cloud-config.js"></script>
-<script src="./legacy-github-upload/cloud-bridge.js?v=20261201-sales-integrity3"></script>
+<script src="./legacy-github-upload/cloud-bridge.js?v=20261201-appearance-private1"></script>
 <script>
 window.macCloud.loadGate()
  .then(()=>start())
@@ -8373,16 +8433,10 @@ html[data-theme="uni"].mac-dark input[type="date"],html[data-theme="uni"].mac-da
  const originalRenderThemeOptions=renderThemeOptions;
  renderThemeOptions=function(){
   if(!session)return;
-  const account=currentStore()?.users?.find(u=>u.id===session.id);
-  const chosen=(isCollaborator()?account?.theme:null)||state.theme||'uni';
-  if(!THEMES.some(t=>t.id===chosen)){
-   if(isCollaborator()&&account)account.theme='uni'; else state.theme='uni';
-  }
   originalRenderThemeOptions();
  };
- const appearanceKey=()=>session?.id?'rc-clean-install-20261110-preferences-v3:'+session.id:null;
- function preferences(){try{return JSON.parse(localStorage.getItem(appearanceKey())||'{}')||{}}catch{return {}}}
- function savePreferences(next){const key=appearanceKey();if(!key)return;try{localStorage.setItem(key,JSON.stringify({...preferences(),...next}))}catch(err){console.warn('Preferências:',err)}}
+ function preferences(){return macAppearanceRead()}
+ function savePreferences(next){macAppearanceWrite(next)}
  function solarHours(date){ // Aproximação astronómica NOAA para Aveiro; não necessita de API nem GPS.
   const latitude=40.64*Math.PI/180,longitude=-8.65;
   const start=new Date(Date.UTC(date.getFullYear(),date.getMonth(),date.getDate()));
@@ -12803,9 +12857,8 @@ body.mac-import-multishop #macImportsStoreFilter[hidden]{display:none!important}
 (function(){
  'use strict';
  const $=id=>document.getElementById(id);
- const pkey=()=>session?.id?'rc-clean-install-20261110-preferences-v3:'+session.id:'';
- const getPref=()=>{try{return JSON.parse(localStorage.getItem(pkey())||'{}')||{}}catch{return {}}};
- const savePref=next=>{if(!pkey())return;try{localStorage.setItem(pkey(),JSON.stringify({...getPref(),...next}))}catch(err){console.warn('Preferência não guardada:',err)}};
+ const getPref=()=>macAppearanceRead();
+ const savePref=next=>macAppearanceWrite(next);
  // Dimensionamento independente do menu principal.
  function menuSize(val){const scale=Math.max(75,Math.min(135,Number(val)||100));
   document.documentElement.style.setProperty('--mac-sidebar-width',Math.round(247*scale/100)+'px');
@@ -16963,6 +17016,7 @@ html[data-theme] body :is(#editUserAvatarPreview,#newUserPhotoPreview,#macAdminE
      return;
     }
    }
+   await macAppearanceFlush();
    window.location.reload();
   }catch(error){
    console.warn('MAC Vision: atualização interrompida.',error);
@@ -17033,5 +17087,9 @@ html[data-theme] body :is(.mac-chat-avatar,.mac-chat-avatar-fallback,.mac-chat-m
  html.mac-ipad-device:has(#mainApp:not(.is-locked)){scroll-padding-top:var(--mac-ipad-top-inset)}
 }
 </style>
+<script id="mac-appearance-retry-20261201">
+window.addEventListener('online',()=>{if(session)void macAppearanceFlush()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&session)void macAppearanceFlush()});
+</script>
 </body>
 </html>
