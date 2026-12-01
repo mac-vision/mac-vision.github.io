@@ -14344,6 +14344,7 @@ html[data-theme="uni"].mac-dark #accessStoresPanel #macOpenNewStorePopup {
   editing=true;
   try{
    // Uma edição exige a loja concreta; não bloquear o formulário em modo agregado.
+   if(isMac()&&choice()===ALL&&state.sales.some(s=>s.id===args[0]))remember(currentShopId);
    if(page==='sales'&&E('storeSelect')?.value===values.sales){
     const select=E('storeSelect');select.value=currentShopId;select.dispatchEvent(new Event('change',{bubbles:true}));
    }
