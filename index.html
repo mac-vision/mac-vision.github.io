@@ -16933,10 +16933,17 @@ html[data-theme] body :is(#editUserAvatarPreview,#newUserPhotoPreview,#macAdminE
 }
 @media(hover:hover) and (pointer:fine){
  #mainApp .brand #macBrandRefresh:hover{-webkit-text-fill-color:transparent}
- #mainApp .brand #macBrandRefresh:hover::after{opacity:1}
+ #mainApp .brand #macBrandRefresh:hover::after{opacity:1;animation:macBrandRefreshSpin .65s ease-in-out 1}
 }
 #mainApp .brand #macBrandRefresh:focus-visible{-webkit-text-fill-color:transparent}
 #mainApp .brand #macBrandRefresh:focus-visible::after{opacity:1}
+@keyframes macBrandRefreshSpin{
+ from{transform:translate(-50%,-50%) rotate(0deg)}
+ to{transform:translate(-50%,-50%) rotate(360deg)}
+}
+@media(prefers-reduced-motion:reduce){
+ #mainApp .brand #macBrandRefresh:hover::after{animation:none}
+}
 </style>
 <script id="mac-brand-refresh-handler-20261201">
 (function(){
