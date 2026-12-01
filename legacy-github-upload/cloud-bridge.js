@@ -1085,11 +1085,130 @@ const dailyStyle=document.createElement('style');dailyStyle.id='mac-daily-motiva
 @media(max-width:380px){#macDailyMotivation{padding:16px}#macDailyMotivation .daily-message{padding:12px}}
 @media(prefers-reduced-motion:no-preference){#macDailyMotivation[open]{animation:macDailyMotivationEnter .24s ease-out}@keyframes macDailyMotivationEnter{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}}
 `;document.head.append(dailyStyle);
+
+const shiftBalanceCopy={
+ success:{
+ greeting:'Parabéns, ',button:'💪 Continuar até ao fim!',
+ titles:['Missão cumprida!','Um dia de excelência!','Objetivos conquistados!','O teu foco fez a diferença!','Uma vitória merecida!','O esforço deu frutos!','Excelente desempenho!','Um resultado de orgulho!','Ambição concretizada!','Uma jornada vencedora!','Hoje fizeste a diferença!','Consistência que inspira!','Metas superadas com atitude!','Brilha até ao último minuto!','A dedicação compensa!','Mais um passo em frente!','Um exemplo de determinação!','A qualidade faz a diferença!','Conquista atrás de conquista!','O teu talento em ação!','Um final à altura!','Celebra o teu progresso!'],
+ first:'Hoje alcançaste os objetivos comerciais que estavam definidos para ti. O teu esforço merece reconhecimento.',
+ second:'Mantém a qualidade do atendimento e termina o turno com a mesma energia.'
+ },
+ near:{
+ greeting:'Muito bem, ',button:'🚀 Vamos à última conquista!',
+ titles:['Estás quase a conquistar tudo!','A ponderação está conquistada!','Falta pouco para uma vitória completa!','Mantém o ritmo!','Um excelente ponto de partida!','Completa a conquista!','O próximo passo conta!','Estás no caminho certo!','Aproveita a reta final!','Foco nas oportunidades em falta!','Já venceste uma grande etapa!','A ambição continua!','Um bom resultado pode ser ainda melhor!','Cada família faz a diferença!','Dá o último impulso!','Transforma progresso em conquista!','Concentra-te no que falta!','A tua meta está mais perto!','Hoje já fizeste muito!','Fecha o dia com foco!','Uma oportunidade de ir mais longe!','O último esforço vale a pena!'],
+ first:'Parabéns por alcançares a ponderação definida. Ainda existem objetivos de famílias de produto por cumprir.',
+ second:'Aproveita as oportunidades que restam, sem perder a qualidade do atendimento.'
+ },
+ improve:{
+ greeting:'Força, ',button:'💪 Nunca deixar de acreditar!',
+ titles:['Amanhã é uma nova oportunidade!','O progresso começa na reflexão!','Cada dia ensina algo!','Há espaço para crescer!','Transforma desafios em aprendizagem!','A persistência faz a diferença!','O próximo passo pode mudar tudo!','Melhora uma oportunidade de cada vez!','Mantém a confiança!','Aprende com o dia de hoje!','Faz do foco a tua força!','Um resultado não define o teu talento!','A evolução exige consistência!','Prepara uma nova conquista!','Reforça a tua estratégia!','Ainda podes terminar bem!','Analisa e volta mais forte!','Cada atendimento é uma oportunidade!','Pequenas melhorias, grandes resultados!','A determinação constrói o futuro!','Continua a trabalhar com ambição!','O teu próximo avanço começa hoje!'],
+ first:'O resultado está abaixo dos objetivos definidos até este momento. Identifica o que podes melhorar, sem desvalorizar o trabalho que fizeste.',
+ second:'Usa os últimos minutos com foco e leva contigo uma aprendizagem concreta para o próximo turno.'
+ },
+ neutral:{greeting:'Bom trabalho, ',button:'Continuar até ao fim →',titles:['Termina o turno com foco!'],first:'Ainda não tens objetivos comerciais definidos para comparar com o teu desempenho.',second:'Aproveita o tempo restante para concluir os teus compromissos com qualidade.'}
+};
+const shiftBalanceEndings=['Cada atendimento conta, até ao último minuto.','Fecha o dia com profissionalismo e confiança.','Mantém a atenção às necessidades de cada cliente.','Leva para amanhã o que aprendeste hoje.','A consistência constrói bons resultados.','Valoriza os pequenos passos que te fazem evoluir.','Conclui as tarefas pendentes com rigor.','A tua atitude faz a diferença na equipa.','Termina o dia com a vontade de continuar a crescer.','A qualidade das tuas ações fala pelo teu trabalho.','Faz com que a última conversa tenha o mesmo cuidado da primeira.','Reconhece o progresso e identifica o próximo desafio.','Cada compromisso cumprido fortalece a confiança.','Usa a experiência para aperfeiçoar a próxima abordagem.','O sucesso constrói-se com escolhas bem orientadas.','Mantém a energia e respeita o ritmo de cada cliente.','A dedicação de hoje prepara os resultados de amanhã.','O teu conhecimento ganha valor quando ajuda alguém.','Conserva a ambição sem perder a serenidade.','Acredita na tua capacidade de melhorar.','Termina com brio e prepara o próximo turno.','O trabalho de hoje é a base da próxima conquista.'];
+const shiftBalanceGroups=[[['points','⚖️','PONDERADOS']],[['fixed','🏠','FIXO'],['mobile','📱','MÓVEL'],['marks','🎯','MARCAÇÕES'],['business','💼','+ NEGÓCIOS']],[['nc','📺','NC'],['alarms','🚨','ALARMES'],['energyTv','⚡','ENERGIA']]];
+function shiftBalanceWindow(now,person){
+ const date=motivationDate(now);
+ const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Lisbon',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(now);
+ const value=k=>Number(parts.find(x=>x.type===k)?.value);
+ const minute=value('hour')*60+value('minute')+value('second')/60;
+ const parse=s=>{const m=String(s||'').match(/^([01]?\d|2[0-3]):([0-5]\d)$|^(24):00$/);return m?(m[3]?1440:Number(m[1])*60+Number(m[2])):null;};
+ const name=norm(person.employee||person.name||'');
+ if(!name)return null;
+ const matches=(state.schedules||[]).filter(r=>r.date===date&&norm(employeeName(r.employee))===name&&['A','B','C','D','E','G','H','I'].includes(String(r.code||'').trim().toUpperCase())).map(r=>{
+  const code=String(r.code).trim().toUpperCase(),hours=state.codeTimes?.[code]||START_DATA.codeTimes?.[code]||{};
+  const start=parse(hours.start||r.start),end=parse(hours.end||r.end);
+  return start===null||end===null||start===end?null:{start,end:end===0?1440:end};
+ }).filter(x=>x&&x.end>x.start);
+ if(!matches.length)return null;
+ const end=Math.max(...matches.map(x=>x.end));
+ return minute>=end-10&&minute<end?{date,end,remaining:Math.max(1,Math.ceil(end-minute))}:null;
+}
+function shiftBalanceData(person,date){
+ const name=norm(person.employee||person.name||'');
+ const staff=(state.employees||[]).find(e=>norm(e.name)===name);
+ const targets=staff?.dailyTargets||{};
+ const sales=(state.sales||[]).filter(s=>s.date===date&&norm(employeeName(s.employee))===name);
+ const k=salesKpis(sales),sum=rows=>rows.reduce((n,s)=>n+num(s.points),0),family=kind=>sum(sales.filter(s=>s.kind===kind));
+ const actual={points:sum(sales),fixed:family('fixed'),mobile:family('mobile'),marks:family('mark'),business:family('business'),nc:k.nc,alarms:k.alarms,energyTv:k.energyTv||0};
+ const groups=shiftBalanceGroups.map(group=>group.filter(([key])=>typeof targets[key]==='number'&&Number.isFinite(targets[key])&&targets[key]>=0).map(([key,icon,label])=>({key,icon,label,target:targets[key],actual:actual[key]||0,met:(actual[key]||0)+1e-9>=targets[key]})));
+ const entries=groups.flat(),points=entries.find(x=>x.key==='points');
+ return {groups,entries,scenario:!entries.length?'neutral':entries.every(x=>x.met)?'success':points?.met?'near':'improve'};
+}
+let shiftBalanceBusy=false,shiftBalanceChecked='',shiftBalanceRetryAt=0;
+async function showShiftBalance(){
+ if(shiftBalanceBusy||Date.now()<shiftBalanceRetryAt||signingOut||!session||dailyWelcomeReady!==session||profile?.role!=='colaborador'||session.role!=='colaborador'||document.hidden||document.querySelector('#macEmployeeWelcome,#macDailyMotivation,#macDailyShiftBalance'))return;
+ const person=session,owner=profile.user_id,shop=currentShopId,windowInfo=shiftBalanceWindow(new Date(),person);
+ if(!windowInfo)return;
+ const key=owner+'|'+windowInfo.date;if(shiftBalanceChecked===key)return;
+ const valid=()=>!signingOut&&session===person&&profile?.user_id===owner&&currentShopId===shop&&!document.hidden&&shiftBalanceWindow(new Date(),person)?.date===windowInfo.date;
+ shiftBalanceBusy=true;
+ try{
+  const history=await authRequest('/rest/v1/mac_vision_daily_shift_balance?select=work_date,scenario,slot&user_id=eq.'+encode(owner)+'&order=work_date.desc&limit=22');
+  if(history.some(x=>x.work_date===windowInfo.date)){shiftBalanceChecked=key;return;}
+  if(!valid())return;
+  const balance=shiftBalanceData(person,windowInfo.date),scenario=balance.scenario,copy=shiftBalanceCopy[scenario];
+  const used=new Set(history.slice(0,21).filter(x=>x.scenario===scenario).map(x=>x.slot));
+  const options=Array.from({length:22},(_,i)=>i).filter(i=>!used.has(i));
+  const slot=options[crypto.getRandomValues(new Uint32Array(1))[0]%options.length];
+  const claimed=await authRequest('/rest/v1/mac_vision_daily_shift_balance',{method:'POST',headers:{'Content-Type':'application/json','Prefer':'resolution=ignore-duplicates,return=representation'},body:JSON.stringify({user_id:owner,work_date:windowInfo.date,scenario,slot})});
+  if(!Array.isArray(claimed)||!claimed.length){shiftBalanceChecked=key;return;}
+  shiftBalanceChecked=key;if(!valid())return;
+  const name=String(person.name||person.employee||''),first=name.trim().split(/\s+/)[0]||name,user=currentStore()?.users?.find(u=>String(u.id)===String(person.id));
+  const dialog=document.createElement('dialog');dialog.id='macDailyShiftBalance';dialog.lang='pt-PT';dialog.setAttribute('aria-labelledby','macDailyShiftBalanceTitle');
+  dialog.innerHTML='<div class="daily-photo"></div><h2 id="macDailyShiftBalanceTitle"></h2><p class="daily-date"></p><p class="daily-date shift-remaining"></p><div class="daily-message"><h3></h3><div class="daily-paragraphs"></div></div><section class="daily-targets"><h3>📊 Balanço diário</h3><div class="daily-targets-grid"></div></section><button type="button" class="btn primary"></button>';
+  const avatar=document.querySelector('#activeUserPhoto .employee-avatar'),mark=dialog.querySelector('.daily-photo');
+  if(avatar)mark.append(avatar.cloneNode(true));else mark.innerHTML=avatarFor(name,user?.photo||'');
+  dialog.querySelector('h2').textContent=copy.greeting+first+'!';
+  dialog.querySelector('.daily-date').textContent=new Intl.DateTimeFormat('pt-PT',{timeZone:'Europe/Lisbon',dateStyle:'long'}).format(new Date());
+  const remaining=shiftBalanceWindow(new Date(),person)?.remaining||1;
+  dialog.querySelector('.shift-remaining').textContent='Faltam '+remaining+' '+(remaining===1?'minuto':'minutos')+' para terminares o teu turno.';
+  dialog.querySelector('.daily-message h3').textContent=({success:'🏆 ',near:'🎯 ',improve:'💪 ',neutral:'📋 '})[scenario]+copy.titles[slot%copy.titles.length];
+  for(const sentence of [copy.first,copy.second,shiftBalanceEndings[slot]]){const p=document.createElement('p');p.textContent=sentence;dialog.querySelector('.daily-paragraphs').append(p);}
+  const fmt=n=>n.toLocaleString('pt-PT',{maximumFractionDigits:2}),grid=dialog.querySelector('.daily-targets-grid');
+  for(const [index,entries] of balance.groups.entries()){
+   if(!entries.length)continue;
+   const row=document.createElement('div');row.className='daily-target-row daily-target-row-'+(index+1);
+   for(const e of entries){
+    const cell=document.createElement('div');cell.className='daily-target-item '+(e.met?'shift-met':'shift-missed');
+    const icon=document.createElement('span');icon.className='daily-target-icon';icon.textContent=e.icon;
+    const label=document.createElement('span');label.className='daily-target-caption';label.textContent=e.label;
+    const number=document.createElement('strong');number.textContent=fmt(e.actual)+' / '+fmt(e.target);
+    cell.append(icon,label,number);
+    if(e.key==='points'){const note=document.createElement('small');note.textContent=(e.target>0?fmt(100*e.actual/e.target)+'% · ':'')+(e.met?'Objetivo atingido':'Faltam '+fmt(e.target-e.actual)+' pontos');cell.append(note);}
+    row.append(cell);
+   }
+   grid.append(row);
+  }
+  if(!balance.entries.length){const p=document.createElement('p');p.className='daily-target-empty';p.textContent='Sem objetivos comerciais definidos.';grid.append(p);}
+  else if(scenario==='near'){const missing=document.createElement('p');missing.className='daily-target-empty';missing.textContent='Falta: '+balance.entries.filter(e=>!e.met).map(e=>fmt(e.target-e.actual)+' '+e.label).join(' · ');grid.append(missing);}
+  const button=dialog.querySelector('button');button.textContent=copy.button;button.addEventListener('click',()=>dialog.close());dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+  document.body.append(dialog);dialog.showModal();
+ }catch(error){shiftBalanceRetryAt=Date.now()+30000;console.warn('Balanço diário indisponível:',error.message);}
+ finally{shiftBalanceBusy=false;}
+}
+const shiftBalanceStyle=document.createElement('style');shiftBalanceStyle.textContent=dailyStyle.textContent.replaceAll('#macDailyMotivation','#macDailyShiftBalance')+`
+#macDailyShiftBalance .daily-target-row-1 .daily-target-item{flex-direction:column;gap:4px}
+#macDailyShiftBalance .daily-target-item strong{font-size:clamp(10px,2.7vw,15px)}
+#macDailyShiftBalance .daily-target-row-1 .daily-target-item strong{font-size:22px}
+#macDailyShiftBalance .daily-target-item small{font-size:11px}
+#macDailyShiftBalance .shift-met{background:#e3f1c3;color:#386b00;border-color:#a9ce71}
+#macDailyShiftBalance .shift-missed{background:#fde3e6;color:#a91f32;border-color:#e6a3ac}
+#macDailyShiftBalance .shift-met strong,#macDailyShiftBalance .shift-missed strong{color:inherit}
+html.mac-dark #macDailyShiftBalance .shift-met{background:#164a32;color:#a7f6c6;border-color:#337950}
+html.mac-dark #macDailyShiftBalance .shift-missed{background:#572530;color:#ffb8c2;border-color:#a14d5e}
+`;document.head.append(shiftBalanceStyle);
+window.addEventListener('focus',()=>void showShiftBalance());
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)void showShiftBalance();});
+setInterval(()=>void showShiftBalance(),15000);
+
 async function showWelcomeFlow(){
  const owner=session;dailyWelcomeReady=null;
  try{await showFirstEmployeeWelcome();}catch(e){console.warn('Boas-vindas indisponíveis.',e.message);}
  if(!owner||session!==owner||signingOut)return;
- dailyWelcomeReady=owner;await showDailyMotivation();
+ dailyWelcomeReady=owner;await showDailyMotivation();void showShiftBalance();
 }
 window.addEventListener('focus',()=>void showDailyMotivation());
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void showDailyMotivation();});
