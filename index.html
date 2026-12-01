@@ -257,8 +257,8 @@ h3{font-size:14px;margin:0}
 .access-grid .field input, .access-grid .field select{width:100%}
 .store-tab{background:#12352d;border:1px solid #357960;border-radius:10px;padding:8px 11px;color:#94f7be;font-size:12px;font-weight:750}
 @media (max-width:700px){.access-grid{grid-template-columns:1fr}}
-.employee-avatar{display:inline-flex;align-items:center;justify-content:center;width:37px;height:37px;flex:0 0 37px;border-radius:50%;background:#224b42;border:1px solid #427d6c;color:#b8ffe0;font-size:12px;font-weight:850;overflow:hidden;vertical-align:middle}
-.employee-avatar:has(> img){background:transparent!important;border-color:transparent!important;box-shadow:none!important}.employee-avatar > img{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%}
+.employee-avatar{display:inline-flex;align-items:center;justify-content:center;width:37px;height:37px;flex:0 0 37px;border-radius:30%;background:#224b42;border:1px solid #427d6c;color:#b8ffe0;font-size:12px;font-weight:850;overflow:hidden;vertical-align:middle}
+.employee-avatar:has(> img){background:transparent!important;border-color:transparent!important;box-shadow:none!important}.employee-avatar > img{display:block;width:100%;height:100%;object-fit:cover;border-radius:30%}
 .employee-avatar img{width:100%;height:100%;object-fit:cover;display:block}
 .employee-avatar.large{width:58px;height:58px;flex-basis:58px;font-size:18px}
 .employee-avatar.small{width:28px;height:28px;flex-basis:28px;font-size:10px}
@@ -1064,7 +1064,7 @@ input.mac-calendar-only[type="datetime-local"]{
 #calendarWrap .cal-head.cal-name{font-size:10px}
 #calendarWrap .mac-schedule-person{display:flex;align-items:center;gap:7px;width:100%;min-width:0;white-space:nowrap}
 #calendarWrap .mac-schedule-person-text{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;font-size:10px}
-#calendarWrap .mac-schedule-person .employee-avatar.small{width:20px;height:20px;flex:0 0 20px;font-size:8px;border-radius:50%;overflow:hidden}
+#calendarWrap .mac-schedule-person .employee-avatar.small{width:20px;height:20px;flex:0 0 20px;font-size:8px;border-radius:30%;overflow:hidden}
 #calendarWrap .mac-schedule-person .employee-avatar.small img{width:100%;height:100%;object-fit:cover}
 #calendarWrap .cal-cell{font-size:10px;line-height:1;letter-spacing:0;white-space:nowrap}
 /* Escala: cores por código e legenda sincronizada com as regras da loja. */
@@ -1757,7 +1757,7 @@ input.mac-calendar-only[type="datetime-local"]{
 .mac-chat-message.own{align-self:flex-end;background:var(--accent-dark);border-color:var(--accent);color:var(--text)}
 .mac-chat-message-head{display:flex;align-items:center;gap:8px;margin-bottom:6px;min-width:0}
 .mac-chat-message-head strong{font-size:13px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mac-chat-message-avatar,.mac-chat-message-avatar-fallback{display:inline-grid;flex:0 0 24px;width:24px;height:24px;min-width:24px;min-height:24px;max-width:24px;max-height:24px;border-radius:50%;object-fit:cover;place-items:center;background:rgba(255,255,255,.12);font-size:11px;font-weight:800;overflow:hidden}
+.mac-chat-message-avatar,.mac-chat-message-avatar-fallback{display:inline-grid;flex:0 0 24px;width:24px;height:24px;min-width:24px;min-height:24px;max-width:24px;max-height:24px;border-radius:30%;object-fit:cover;place-items:center;background:rgba(255,255,255,.12);font-size:11px;font-weight:800;overflow:hidden}
 .mac-chat-message-body{line-height:1.5}
 .mac-chat-message small{display:block;margin-top:6px;color:var(--muted);font-size:10px}
 .mac-chat-send{display:flex;gap:8px;padding:10px;border-top:1px solid var(--border)}
@@ -6967,7 +6967,7 @@ html[data-theme="uni"] .employee-avatar.login{
  box-shadow:0 0 0 1px #ecf5d2;
 }
 html[data-theme="uni"] .employee-avatar img{border-radius:inherit;}
-html body .employee-avatar:has(img),html[data-theme="uni"] .employee-avatar:has(img),.mac-inline-photo-preview .employee-avatar:has(img){background:transparent!important;border-radius:50%!important;box-sizing:border-box!important}
+html body .employee-avatar:has(img),html[data-theme="uni"] .employee-avatar:has(img),.mac-inline-photo-preview .employee-avatar:has(img){background:transparent!important;border-radius:30%!important;box-sizing:border-box!important}
 .mac-inline-photo-preview:has(img){background:transparent!important;border-color:transparent!important}
 html[data-theme="uni"] #page-dashboard .mac-mini-code{
  color:#223712!important;
@@ -10453,8 +10453,8 @@ function macRenderManagerStores(){
 .toast,.toast.bad{position:fixed!important;top:calc(env(safe-area-inset-top,0px) + 18px)!important;bottom:auto!important;right:50%!important;transform:translateX(50%)!important;text-align:center!important;max-width:min(560px,calc(100vw - 28px))!important;width:max-content;z-index:300!important}
 #macChatParticipants{flex-direction:column;align-items:stretch;overflow-y:auto;max-height:180px}
 #macChatParticipants .mac-chat-person{display:flex;align-items:center;gap:8px;text-align:left;overflow:hidden;text-overflow:ellipsis}
-.mac-chat-avatar{width:26px;height:26px;object-fit:cover;border-radius:50%;vertical-align:middle}
-.mac-chat-avatar-fallback{width:25px;height:25px;border-radius:50%;background:var(--accent-dark);display:inline-grid;place-items:center;font-weight:700}
+.mac-chat-avatar{width:26px;height:26px;object-fit:cover;border-radius:30%;vertical-align:middle}
+.mac-chat-avatar-fallback{width:25px;height:25px;border-radius:30%;background:var(--accent-dark);display:inline-grid;place-items:center;font-weight:700}
 @media(max-width:700px){#macAreaOverview .section-head{align-items:start;flex-wrap:wrap}#macAreaOverview .mac-area-visibility{align-items:start}#macAreaOverview .mac-area-collapse{flex:0 0 35px}#page-config .mac-audit-actions{margin:6px 0}}
 </style>
 
@@ -10789,7 +10789,7 @@ const importLog=$('importLog');if(importLog){
 #macChatParticipants .mac-chat-avatar-fallback {
  display:inline-grid;flex:0 0 24px;width:24px;height:24px;
  min-width:24px;max-width:24px;min-height:24px;max-height:24px;
- border-radius:50%;object-fit:cover;place-items:center;
+ border-radius:30%;object-fit:cover;place-items:center;
 }
 #macChatPanel .mac-chat-log {
  flex:1 1 auto!important;min-height:0!important;
@@ -11874,7 +11874,7 @@ window.macRefreshWalletLabel=function(){const el=document.getElementById('profil
 #rcSetupBrandPreview{width:100%;max-width:100%;box-sizing:border-box}
 /* Fotografia visível antes da caixa de seleção, sem guardar pré-visualizações em armazenamento. */
 #setupManagerForm .rc-setup-photo-row{display:flex;align-items:center;gap:13px;min-width:0}
-#setupManagerForm .rc-setup-photo-avatar{height:60px;width:60px;flex:0 0 60px;border-radius:16px;display:grid;place-items:center;overflow:hidden;border:1px solid var(--border);background:var(--surface2);font-size:27px}
+#setupManagerForm .rc-setup-photo-avatar{height:60px;width:60px;flex:0 0 60px;border-radius:30%;display:grid;place-items:center;overflow:hidden;border:1px solid var(--border);background:var(--surface2);font-size:27px}
 #setupManagerForm .rc-setup-photo-avatar img{height:100%;width:100%;object-fit:cover;display:block}
 #setupManagerForm .rc-setup-photo-avatar img[hidden]{display:none!important}
 #setupManagerForm .rc-setup-photo-row>input{flex:1 1 auto;min-width:0;width:100%}
@@ -12095,7 +12095,7 @@ window.macRefreshWalletLabel=function(){const el=document.getElementById('profil
 #authScreen #setupManagerForm .rc-setup-photo-avatar,
 #authScreen #setupManagerForm .rc-setup-photo-row .rc-setup-photo-avatar{
   width:49px!important;height:49px!important;min-width:49px;
-  flex:0 0 49px!important;border-radius:12px;font-size:23px;
+  flex:0 0 49px!important;border-radius:30%;font-size:23px;
 }
 #authScreen #setupManagerForm .rc-setup-photo-row > #setupManagerPhoto{
   box-sizing:border-box;width:100%!important;min-width:0!important;
@@ -12139,8 +12139,8 @@ window.macRefreshWalletLabel=function(){const el=document.getElementById('profil
 #accessStoresPanel #macOpenManagerPopup,
 #accessStoresPanel #macOpenNewStorePopup{color:#fff!important;background:#657d0a!important;border-color:#657d0a!important}
 .mac-inline-photo{display:flex!important;align-items:center;gap:10px;width:100%;min-width:0}
-.mac-inline-photo-preview{flex:0 0 49px!important;width:49px!important;height:49px!important;min-height:49px!important;min-width:49px!important;padding:0!important;margin:0!important;display:flex!important;align-items:center;justify-content:center;border:1px solid var(--border);border-radius:11px;background:var(--surface2);overflow:hidden}
-.mac-inline-photo-preview .employee-avatar,.mac-inline-photo-preview .employee-avatar.large,.mac-inline-photo-preview img,.mac-inline-photo-preview .mac-photo-image{display:block;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:cover;border-radius:9px;border:0;flex:0 0 100%}
+.mac-inline-photo-preview{flex:0 0 49px!important;width:49px!important;height:49px!important;min-height:49px!important;min-width:49px!important;padding:0!important;margin:0!important;display:flex!important;align-items:center;justify-content:center;border:1px solid var(--border);border-radius:30%;background:var(--surface2);overflow:hidden}
+.mac-inline-photo-preview .employee-avatar,.mac-inline-photo-preview .employee-avatar.large,.mac-inline-photo-preview img,.mac-inline-photo-preview .mac-photo-image{display:block;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:cover;border-radius:30%;border:0;flex:0 0 100%}
 .mac-inline-photo-preview .photo-hint{display:none!important}
 .mac-inline-photo-preview:empty::before{content:'📷';font-size:22px}
 .mac-photo-placeholder{font-size:23px}
@@ -12664,7 +12664,7 @@ html[data-theme="uni"].mac-dark .toast[popover]:popover-open:not(.bad){backgroun
  display:flex!important;align-items:center!important;justify-content:center!important;
  text-align:center!important;line-height:1!important;font-size:14px!important;
  letter-spacing:0!important;font-weight:850!important;overflow:hidden!important;
- border-radius:10px!important;padding:0!important;margin:0!important;
+ border-radius:30%!important;padding:0!important;margin:0!important;
 }
 .mac-inline-photo-preview .employee-avatar>img{width:100%!important;height:100%!important;object-fit:cover!important}
 .mac-inline-photo-preview .mac-photo-placeholder{display:flex;align-items:center;justify-content:center;width:100%;height:100%;line-height:1}
@@ -12762,7 +12762,7 @@ html[data-theme="uni"].mac-dark #weightsGrid :is(.tag,.tag.ok,.mac-count,.mac-we
 #macAuditTable .mac-audit-table th,#macAuditTable .mac-audit-table td{text-align:center!important;vertical-align:middle!important;padding:12px 13px!important}
 #macAuditTable .mac-audit-table th:first-child,#macAuditTable .mac-audit-table td:first-child{text-align:left!important}
 #macAuditTable .mac-audit-table .mac-audit-user{display:flex;gap:10px;align-items:center;justify-content:flex-start;min-width:145px}
-#macAuditTable .mac-audit-user .employee-avatar{flex:0 0 30px;width:30px;height:30px;min-width:30px;border-radius:50%}
+#macAuditTable .mac-audit-user .employee-avatar{flex:0 0 30px;width:30px;height:30px;min-width:30px;border-radius:30%}
 #macAuditTable .mac-audit-detail{min-width:180px;max-width:500px;overflow-wrap:anywhere}
 /* Controlo de display e do menu principal; mobile não perde a navegação. */
 @media(min-width:801px){.sidebar{width:var(--mac-sidebar-width,247px)!important;min-width:var(--mac-sidebar-width,247px)!important;max-width:38vw!important}
@@ -14374,7 +14374,7 @@ html[data-theme="uni"].mac-dark #accessStoresPanel #macOpenNewStorePopup {
 #macChatPanel .mac-chat-head{align-items:flex-start!important}
 #macChatSelectedContact{margin-top:5px;max-width:100%;min-width:0}
 #macChatSelectedContact .mac-chat-selected-chip{display:inline-flex;max-width:100%;min-width:0;align-items:center;gap:5px;background:#e9f1ca;border:1px solid #81b800;border-radius:999px;padding:3px 7px 3px 4px;color:#24301c;font-size:11px;line-height:1.2;vertical-align:middle}
-#macChatSelectedContact .employee-avatar{flex:0 0 24px!important;width:24px!important;height:24px!important;min-width:24px!important;min-height:24px!important;max-width:24px!important;max-height:24px!important;border-radius:50%!important;overflow:hidden!important;display:inline-grid!important;place-items:center!important;background:#64784d;color:white;font-size:10px}
+#macChatSelectedContact .employee-avatar{flex:0 0 24px!important;width:24px!important;height:24px!important;min-width:24px!important;min-height:24px!important;max-width:24px!important;max-height:24px!important;border-radius:30%!important;overflow:hidden!important;display:inline-grid!important;place-items:center!important;background:#64784d;color:white;font-size:10px}
 #macChatSelectedContact .employee-avatar img{width:100%;height:100%;object-fit:cover}
 #macChatSelectedContact .mac-chat-selected-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 #macChatSelectedContact .mac-chat-selected-presence{width:8px;height:8px;border-radius:50%;flex:0 0 8px;background:#df464e}
@@ -14383,8 +14383,8 @@ html[data-theme="uni"].mac-dark #accessStoresPanel #macOpenNewStorePopup {
 #macChatPanel #macChatClearContact{display:inline-grid;place-items:center;flex:0 0 15px;width:15px!important;height:18px!important;min-width:15px!important;min-height:18px!important;padding:0!important;border:0!important;background:transparent!important;color:#677c47!important;font-size:17px!important;line-height:1;cursor:pointer}
 </style>
 <style id="mac-chat-profile-photos-20261125">
-#macChatParticipants .employee-avatar,#macChatPanel .mac-chat-message-head .employee-avatar{display:inline-grid!important;place-items:center!important;flex:0 0 26px!important;width:26px!important;height:26px!important;min-width:26px!important;min-height:26px!important;max-width:26px!important;max-height:26px!important;border-radius:50%!important;overflow:hidden!important;object-fit:cover;font-size:11px!important}
-#macChatParticipants .employee-avatar img,#macChatPanel .mac-chat-message-head .employee-avatar img{display:block!important;width:100%!important;height:100%!important;object-fit:cover!important;border-radius:50%!important}
+#macChatParticipants .employee-avatar,#macChatPanel .mac-chat-message-head .employee-avatar{display:inline-grid!important;place-items:center!important;flex:0 0 26px!important;width:26px!important;height:26px!important;min-width:26px!important;min-height:26px!important;max-width:26px!important;max-height:26px!important;border-radius:30%!important;overflow:hidden!important;object-fit:cover;font-size:11px!important}
+#macChatParticipants .employee-avatar img,#macChatPanel .mac-chat-message-head .employee-avatar img{display:block!important;width:100%!important;height:100%!important;object-fit:cover!important;border-radius:30%!important}
 #macChatParticipants .mac-chat-avatar-fallback{flex:0 0 26px!important;width:26px!important;height:26px!important}
 </style>
 <script id="mac-admin-all-stores-default-20261125">
@@ -15512,18 +15512,18 @@ html body #mainApp #page-sales #saleForm :is(#saleEmployee,#saleDate,#saleKind,#
 </script>
 
 <style id="mac-round-profile-photos-global">
-/* Formato circular consistente para fotografias e iniciais; não altera o tamanho. */
+/* Formato MAC consistente para fotografias e iniciais; não altera o tamanho. */
 html body :is(.employee-avatar,.mac-chat-avatar,.mac-chat-avatar-fallback,.mac-chat-message-avatar,.mac-chat-message-avatar-fallback,.rc-setup-photo-avatar,.mac-inline-photo-preview),
 html body #setupManagerForm .rc-setup-photo-avatar{
- border-radius:50%!important;overflow:hidden!important;aspect-ratio:1 / 1;
+ border-radius:30%!important;overflow:hidden!important;aspect-ratio:1 / 1;
 }
 html body :is(.employee-avatar,.rc-setup-photo-avatar,.mac-inline-photo-preview) img,
 html body img:is(.mac-chat-avatar,.mac-chat-message-avatar,.mac-photo-image),
 html body #rcSetupPhotoImage{
- border-radius:50%!important;object-fit:cover!important;object-position:center;
+ border-radius:30%!important;object-fit:cover!important;object-position:center;
 }
 html body #macEmployeeWelcome .welcome-mark:has(.employee-avatar){
- border-radius:50%!important;overflow:hidden!important;
+ border-radius:30%!important;overflow:hidden!important;
 }
 /* Fotografias e iniciais sem aros decorativos; mantém alertas e foco acessível. */
 html[data-theme] body :is(.employee-avatar,.employee-avatar.small,.employee-avatar.login,.mac-inline-photo-preview,.rc-setup-photo-avatar,.mac-chat-avatar,.mac-chat-avatar-fallback,.mac-chat-message-avatar,.mac-chat-message-avatar-fallback),
@@ -16069,7 +16069,7 @@ html[data-theme] body #productivityTable .tbl td.traffic-bad{color:#ff667e!impor
 #macChatPanel #macChatParticipants .mac-chat-person{border-radius:11px!important;min-height:42px}
 </style>
 <style id="mac-collaborator-view-menu-css">
-#sessionInfo #activeUserPhoto[role="button"]{cursor:pointer;border-radius:50%;transition:filter .18s ease,transform .18s ease}
+#sessionInfo #activeUserPhoto[role="button"]{cursor:pointer;border-radius:30%;transition:filter .18s ease,transform .18s ease}
 #sessionInfo #activeUserPhoto[role="button"]:hover{filter:brightness(1.09)}
 #sessionInfo #activeUserPhoto[role="button"]:active{transform:scale(.96)}
 #sessionInfo #activeUserPhoto[role="button"]:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
@@ -16157,8 +16157,8 @@ html[data-theme] body #productivityTable .tbl td.traffic-bad{color:#ff667e!impor
 #macMailCompose #macMailToList button:hover,#macMailCompose #macMailToList button:focus-visible,#macMailCompose #macMailToList button[aria-selected=true]{background:var(--surface2)}
 #macMailCompose .mail-person{display:flex;align-items:center;gap:8px;min-width:0;max-width:100%}
 #macMailCompose .mail-person-avatar{display:inline-flex;flex:0 0 28px;align-items:center;justify-content:center}
-#macMailCompose .mail-person-avatar .employee-avatar{width:28px!important;height:28px!important;flex:0 0 28px!important;min-width:28px!important;border-radius:50%!important;font-size:10px!important;overflow:hidden}
-#macMailCompose .mail-person-avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+#macMailCompose .mail-person-avatar .employee-avatar{width:28px!important;height:28px!important;flex:0 0 28px!important;min-width:28px!important;border-radius:30%!important;font-size:10px!important;overflow:hidden}
+#macMailCompose .mail-person-avatar img{width:100%;height:100%;object-fit:cover;border-radius:30%}
 #macMailCompose .mail-person-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 #macMailCompose #macMailToValue,#macMailCompose #macMailToList .mail-person-name{font-weight:400!important}
 #macMailCompose #macMailToValue .mail-person-name{font-weight:400!important}
@@ -16676,8 +16676,8 @@ html.mac-dark[data-theme="uni"] #macAgendaDialog{--agenda-bg:#000;--agenda-card:
 <style id="mac-mail-person-photos">
 #macMailbox .mail-person{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%;line-height:1.35}
 #macMailbox .mail-person-avatar{display:inline-flex;flex:0 0 24px;align-items:center;justify-content:center;overflow:visible}
-#macMailbox .mail-person-avatar .employee-avatar{width:24px!important;height:24px!important;flex:0 0 24px!important;min-width:24px!important;border-radius:50%!important;font-size:9px!important;overflow:hidden}
-#macMailbox .mail-person-avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+#macMailbox .mail-person-avatar .employee-avatar{width:24px!important;height:24px!important;flex:0 0 24px!important;min-width:24px!important;border-radius:30%!important;font-size:9px!important;overflow:hidden}
+#macMailbox .mail-person-avatar img{width:100%;height:100%;object-fit:cover;border-radius:30%}
 #macMailbox .mail-person-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #macMailbox .mail-person-prefix,#macMailbox .mail-person-suffix{flex-shrink:0}
 #macMailReading .mail-person{flex-wrap:wrap}
@@ -16708,7 +16708,7 @@ html.mac-dark[data-theme="uni"] #macAgendaDialog{--agenda-bg:#000;--agenda-card:
 #macMailReading{padding:0;gap:0;min-width:0;max-height:70vh;overflow:auto;background:var(--surface)}
 #macMailReading .mail-reading-header{display:grid;grid-template-columns:46px minmax(0,1fr);gap:10px 12px;padding:14px 14px 22px;background:transparent;color:var(--text);border-bottom:1px solid var(--border);align-items:start}
 #macMailReading .mail-reading-avatar{display:flex;align-items:center;justify-content:center}
-#macMailReading .mail-reading-avatar .employee-avatar{height:46px!important;width:46px!important;flex:0 0 46px!important;border-radius:50%!important}
+#macMailReading .mail-reading-avatar .employee-avatar{height:46px!important;width:46px!important;flex:0 0 46px!important;border-radius:30%!important}
 #macMailReading .mail-reading-info{min-width:0;display:grid;gap:5px}
 #macMailReading .mail-reading-sender{font-size:14px;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
 #macMailReading h3{color:var(--text);font-size:13px;font-weight:600;line-height:1.4;margin:0;overflow-wrap:anywhere}
@@ -16828,7 +16828,7 @@ html[data-theme] body img:is(.mac-chat-avatar,.mac-chat-message-avatar){
  border:1.5px solid #BAD80A!important;
  border-color:#BAD80A!important;
  box-sizing:border-box!important;
- border-radius:50%!important;
+ border-radius:30%!important;
 }
 /* O formulário possui regras de tema próprias: aplicar o aro ao contentor exterior. */
 html[data-theme] body :is(#editUserDialog,#newUserDialog,#newManagerDialog,#macAdminEditDialog) .mac-inline-photo-preview:has(img),
@@ -16836,7 +16836,7 @@ html[data-theme] body :is(#editUserAvatarPreview,#newUserPhotoPreview,#macAdminE
  border:1.5px solid #BAD80A!important;
  border-color:#BAD80A!important;
  box-sizing:border-box!important;
- border-radius:50%!important;
+ border-radius:30%!important;
  background:transparent!important;
  overflow:hidden!important;
 }
@@ -16867,7 +16867,7 @@ html[data-theme] body #sessionInfo #activeUserPhoto[data-mail-unread] .employee-
  body:has(#mainApp:not(.is-locked) :is(#macMailbox,#macAgendaDialog):not([hidden])) #macMobileBackdrop.is-open{z-index:1603!important;top:var(--mac-mobile-header-bottom,calc(70px + env(safe-area-inset-top,0px)))!important}
 }
 </style>
-<style id="mac-avatar-geometry-20261201">
+<style id="mac-avatar-geometry-20261201-v2">
 /* MAC identity: rounded-square avatars across desktop and mobile.
    Preserve existing dimensions, borders, badge visibility and theme colors. */
 :root{--mac-avatar-radius:30%}
@@ -16909,7 +16909,7 @@ html[data-theme="uni"] .employee-avatar:has(img),
 .mac-inline-photo-preview .mac-photo-image,
 html[data-theme] body img:is(.mac-chat-avatar,.mac-chat-message-avatar),
 html[data-theme] body :is(#editUserAvatarPreview,#newUserPhotoPreview,#macAdminEditPhotoThumb):has(img){
- border-radius:var(--mac-avatar-radius)!important;
+ border-radius:30%!important;
 }
 </style>
 <style id="mac-brand-refresh-20261201">
