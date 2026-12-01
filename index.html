@@ -3973,6 +3973,7 @@ async function macAskSaleOption(dialogId,history=false){
 }
 function salesKpis(sales){
  const result={nc:0,campanha:0,portIn:0,novosCliente:0,novosPME:0,migDth:0,net1p:0,alarms:0,alarmsPme:0,marks:0,markSoma:0,markGanha:0,markActions:0,energy:0,energyStandalone:0,combina:0,smartphones:0,accessories:0,films:0,insurance:0,trades:0,smart:0,fatura:0,home:0};
+ let campaignNcOverlap=0;
  for(const sale of sales){
   const kind=sale.kind||'',name=norm(sale.label),qty=Math.max(0,num(sale.qty));
   if(!qty)continue;
@@ -3982,16 +3983,19 @@ function salesKpis(sales){
    const notes=String(sale.note||'');
    if(pacote&&/\bPORT(?:\s*IN)?\b/i.test(notes))result.portIn+=qty;
    const explicitPromo=macIsPromoFlashSale(sale)&&typeof sale.meta?.promoFlash==='boolean';
-   if(explicitPromo&&sale.meta.promoFlash)result.campanha+=qty;
-   else if(!explicitPromo&&pacote&&/\bCAMPANHA\b/i.test(notes))result.campanha+=qty;
-   // Importações PDS antigas podem ter várias unidades numa mesma linha.
    const legacy=sale.meta||{};
    const hasImportedNC=legacy.novoCliente!==undefined&&legacy.novoCliente!==null&&legacy.novoCliente!=='';
-   if(hasImportedNC){result.novosCliente+=Math.max(0,num(legacy.novoCliente));}
-   else if(explicitPromo&&sale.meta.promoFlash){/* A campanha já conta no total de Novos Clientes. */}
-   else if(!explicitPromo&&(name==='NC'||name==='NCPME'||name.includes('NOVOCLIENTE'))&&(/\bPROMO\b/i.test(clean(sale.note))||/[⭐★]/u.test(clean(sale.note))))result.campanha+=qty;
-   else if(name.includes('NOVOCLIENTEPME')||name==='NCPME'||name==='NCSF')result.novosPME+=qty;
-   else if(name.includes('NOVOCLIENTE')||name==='NC'||name.startsWith('FIXONC'))result.novosCliente+=qty;
+   const pmeNc=name.includes('NOVOCLIENTEPME')||name==='NCPME'||name==='NCSF';
+   const regularNc=name.includes('NOVOCLIENTE')||name==='NC'||name.startsWith('FIXONC');
+   const legacyPromo=!explicitPromo&&!hasImportedNC&&(name==='NC'||name==='NCPME'||name.includes('NOVOCLIENTE'))&&(/\bPROMO\b/i.test(notes)||/[⭐★]/u.test(notes));
+   const campaign=explicitPromo?sale.meta.promoFlash===true:((pacote&&/\bCAMPANHA\b/i.test(notes))||legacyPromo);
+   if(campaign)result.campanha+=qty;
+   // Campanha é um subconjunto dos NC; contar nos dois indicadores, mas apenas uma vez no total.
+   let countedNc=0;
+   if(hasImportedNC){countedNc=Math.max(0,num(legacy.novoCliente));result.novosCliente+=countedNc;}
+   else if(pmeNc){countedNc=qty;result.novosPME+=qty;}
+   else if(regularNc||(explicitPromo&&campaign)){countedNc=qty;result.novosCliente+=qty;}
+   if(campaign)campaignNcOverlap+=Math.min(qty,countedNc);
    if(name.includes('MIGRACAODTH')||name.includes('DTHFTTH')||(/DTH/.test(norm(legacy.migracao))))result.migDth+=qty;
    if(legacy.net!==undefined&&legacy.net!==null&&legacy.net!=='')result.net1p+=Math.max(0,num(legacy.net));
    else if(name==='NET1P'||name==='NC1PNET'||name==='1PNET'||name==='NET1P1'||name.includes('1PNET'))result.net1p+=qty;
@@ -4028,7 +4032,7 @@ function salesKpis(sales){
   }
  }
  result.nc=result.novosCliente+result.novosPME;
- result.totalNewClients=result.nc+result.migDth+result.net1p+result.campanha;
+ result.totalNewClients=result.nc+result.migDth+result.net1p+result.campanha-campaignNcOverlap;
  result.alarmTotal=result.alarms+result.alarmsPme;
  result.fiveP=result.smartphones+result.accessories+result.films+result.insurance+result.trades;
  result.homeIns=result.fatura+result.home;
