@@ -2747,8 +2747,10 @@ async function macRefreshLocalState(){
  if(!administrator&&!normalPages.includes(page))return;
  const shopId=currentShopId,owner=session,revision=macStateRevision;
  macRefreshPromise=(async()=>{
-  const saved=await readKey('store:'+shopId);
-  if(!saved||session!==owner||currentShopId!==shopId||saveTimer!==null||macStateDirty||macStateRevision!==revision)return;
+  const key='store:'+shopId;
+  const safe=()=>session===owner&&currentShopId===shopId&&saveTimer===null&&!macStateDirty&&macStateRevision===revision;
+  const saved=window.macCloud?.shared(key)?await window.macCloud.get(key,false,safe):await readKey(key);
+  if(!saved||!safe())return;
   const fields=['sales','tickets','schedules','employees','imports','weights','storeDailyTargets','macScheduleRowsByMonth','macScheduleAliasesByMonth'];
   const permissionChanged=JSON.stringify(saved.macPagePermissions||{})!==JSON.stringify(state.macPagePermissions||{})||saved.macRequireScheduledShift!==state.macRequireScheduledShift;
   if(!permissionChanged&&saved.__macWriteRevision&&saved.__macWriteRevision===state.__macWriteRevision&&page!=='schedule')return;
@@ -4364,8 +4366,10 @@ async function updateLocalHealth(){
   // Releitura local, apenas fora de formulários e sem gravações pendentes.
   // Nunca comunica com o Teams nem substitui alterações por guardar.
   if(saveTimer===null&&!macStateDirty&&!['sales','config'].includes(page)){
-   const saved=await readKey('store:'+shopId);
-   if(saved&&currentShopId===shopId&&session){
+   const owner=session,revision=macStateRevision,key='store:'+shopId;
+   const safe=()=>session===owner&&currentShopId===shopId&&saveTimer===null&&!macStateDirty&&macStateRevision===revision;
+   const saved=window.macCloud?.shared(key)?await window.macCloud.get(key,false,safe):await readKey(key);
+   if(saved&&safe()){
     const keys=['sales','tickets','schedules','employees','imports','storeDailyTargets','macScheduleRowsByMonth','macScheduleAliasesByMonth'];
     if(keys.some(k=>JSON.stringify(saved[k]||[])!==JSON.stringify(state[k]||[]))){
      const selectedDate=state.selectedDate;
@@ -5923,7 +5927,7 @@ async function macRPC(action,args={}){
 }
 </script>
 <script src="./legacy-github-upload/cloud-config.js"></script>
-<script src="./legacy-github-upload/cloud-bridge.js?v=20261201-shift-balance1"></script>
+<script src="./legacy-github-upload/cloud-bridge.js?v=20261201-safe-sales-sync2"></script>
 <script>
 window.macCloud.loadGate()
  .then(()=>start())
@@ -6569,7 +6573,8 @@ window.macCloud.loadGate()
   const store=currentStore()||shopRegistry.find(s=>s.id===currentShopId);
   if(!store)return false;
   // Ler a escala e a opção de segurança atuais, mesmo no Registo de Vendas.
-  const storeState=await readKey('store:'+store.id);
+  const key='store:'+store.id;
+  const storeState=window.macCloud?.shared(key)&&window.macCloud?.peekStore?await window.macCloud.peekStore(key):await readKey(key);
   return collaboratorAccessInfo(storeState||state,user).allowed;
  }
  let accessTimer=null,accessCheckRunning=false;

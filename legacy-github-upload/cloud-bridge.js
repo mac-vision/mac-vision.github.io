@@ -449,7 +449,7 @@ async function peekSales(storeId){
  if(row)salesReadCache.set(key,{owner,revision:Number(row.revision),sales});else salesReadCache.delete(key);
  return sales;
 }
-async function get(key,fresh=false){
+async function get(key,fresh=false,canAdopt=()=>true){
  if(!shared(key))throw Error('Esta chave não pertence à base de dados partilhada.');
  if(key===registryKey){
   const shops=await authRequest('/rest/v1/mac_vision_directory?select=data&order=shop_id.asc');
@@ -462,17 +462,19 @@ async function get(key,fresh=false){
  if(!fresh&&owner&&(versions.has(key)||cacheScope(owner))){
   const meta=await authRequest('/rest/v1/mac_vision_docs?key=eq.'+encode(key)+'&select=revision&limit=1');
   if(profile?.user_id!==owner)throw Error('A sessão mudou.');
-  if(!meta[0])return setBase(key,undefined);
+  if(!meta[0])return canAdopt()?setBase(key,undefined):undefined;
   const revision=Number(meta[0].revision);
   if(revision===versions.get(key)&&bases.has(key))return clone(bases.get(key));
   const cached=await readStoreCache(key,revision,owner);
   if(profile?.user_id!==owner)throw Error('A sessão mudou.');
-  if(cached!==undefined){versions.set(key,revision);bases.set(key,clone(cached));return cached;}
+  if(cached!==undefined){if(canAdopt()){versions.set(key,revision);bases.set(key,clone(cached));}return cached;}
  }
  const rows=await authRequest('/rest/v1/mac_vision_docs?key=eq.'+encode(key)+'&select=data,revision&limit=1',fresh?{cache:'no-store'}:{});
  if(profile?.user_id!==owner)throw Error('A sessão mudou.');
- return setBase(key,rows[0]);
+ return canAdopt()?setBase(key,rows[0]):clone(rows[0]?.data);
 }
+// Background permission checks must never advance the revision of an editable document.
+const peekStore=key=>get(key,false,()=>false);
 const MISSING=Symbol('missing');
 function idFor(row,path){
  if(!row||typeof row!=='object'||Array.isArray(row))return null;
@@ -1372,7 +1374,7 @@ async function chat(action,args={}){
  try{observeNativeChat(action,args,result);}catch(e){console.warn('Notificações do dispositivo indisponíveis.');}
  return result;
 }
-window.macCloud={mailUnread:()=>authRequest('/rest/v1/rpc/mac_mail_unread_count',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}),mail:(action,args={})=>action==='contacts'?authRequest('/functions/v1/mac-vision-mail-contacts',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}):authRequest('/rest/v1/rpc/mac_vision_mail',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_action:action,p_args:args})}),shared,get,peekSales,put,stagePending,readPending,clearPending,reconcile:merge,remove,readBrand,loadGate,autoLogin,bindIdentity,signOut,factoryReset,chat,beginTransition,endTransition,uploadAttachment,downloadAttachment,removeAttachment,
+window.macCloud={mailUnread:()=>authRequest('/rest/v1/rpc/mac_mail_unread_count',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}),mail:(action,args={})=>action==='contacts'?authRequest('/functions/v1/mac-vision-mail-contacts',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}):authRequest('/rest/v1/rpc/mac_vision_mail',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_action:action,p_args:args})}),shared,get,peekStore,peekSales,put,stagePending,readPending,clearPending,reconcile:merge,remove,readBrand,loadGate,autoLogin,bindIdentity,signOut,factoryReset,chat,beginTransition,endTransition,uploadAttachment,downloadAttachment,removeAttachment,
  get profile(){return profile},get access(){return access},get session(){return tokens},get lastCloudError(){return lastCloudError}
 };
 })();
