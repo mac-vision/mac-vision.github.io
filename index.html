@@ -16860,5 +16860,50 @@ html[data-theme] body #sessionInfo #activeUserPhoto[data-mail-unread] .employee-
  body:has(#mainApp:not(.is-locked) :is(#macMailbox,#macAgendaDialog):not([hidden])) #macMobileBackdrop.is-open{z-index:1603!important;top:var(--mac-mobile-header-bottom,calc(70px + env(safe-area-inset-top,0px)))!important}
 }
 </style>
+<style id="mac-avatar-geometry-20261201">
+/* MAC identity: rounded-square avatars across desktop and mobile.
+   Preserve existing dimensions, borders, badge visibility and theme colors. */
+:root{--mac-avatar-radius:30%}
+.employee-avatar,
+.employee-avatar > img,
+.employee-avatar img,
+html[data-theme="uni"] .employee-avatar img,
+#calendarWrap .mac-schedule-person .employee-avatar.small,
+.mac-chat-message-avatar,
+.mac-chat-message-avatar-fallback,
+.mac-chat-avatar,
+.mac-chat-avatar-fallback,
+#macChatParticipants .mac-chat-avatar-fallback,
+#macAuditTable .mac-audit-user .employee-avatar,
+#macChatSelectedContact .employee-avatar,
+#macChatParticipants .employee-avatar,
+#macChatPanel .mac-chat-message-head .employee-avatar,
+#macChatParticipants .employee-avatar img,
+#macChatPanel .mac-chat-message-head .employee-avatar img,
+html body #setupManagerForm .rc-setup-photo-avatar,
+#authScreen #setupManagerForm .rc-setup-photo-row .rc-setup-photo-avatar,
+html body #rcSetupPhotoImage,
+html body #macEmployeeWelcome .welcome-mark:has(.employee-avatar),
+#sessionInfo #activeUserPhoto[role="button"],
+#macMailCompose .mail-person-avatar .employee-avatar,
+#macMailCompose .mail-person-avatar img,
+#macMailbox .mail-person-avatar .employee-avatar,
+#macMailbox .mail-person-avatar img,
+#macMailReading .mail-reading-avatar .employee-avatar,
+html body #mainApp #page-ios .mac-ios-person-row .employee-avatar,
+html body .employee-avatar:has(img),
+html[data-theme="uni"] .employee-avatar:has(img),
+.mac-inline-photo-preview,
+.mac-inline-photo-preview .employee-avatar:has(img),
+.mac-inline-photo-preview .employee-avatar,
+.mac-inline-photo-preview .employee-avatar.large,
+.mac-inline-photo-preview .employee-avatar.small,
+.mac-inline-photo-preview img,
+.mac-inline-photo-preview .mac-photo-image,
+html[data-theme] body img:is(.mac-chat-avatar,.mac-chat-message-avatar),
+html[data-theme] body :is(#editUserAvatarPreview,#newUserPhotoPreview,#macAdminEditPhotoThumb):has(img){
+ border-radius:var(--mac-avatar-radius)!important;
+}
+</style>
 </body>
 </html>
