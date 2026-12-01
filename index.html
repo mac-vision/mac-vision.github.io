@@ -5289,7 +5289,7 @@ async function start(){
  },true);
  const priorAccessSubmenu=showAccessSubmenu;
  showAccessSubmenu=function(tab='home'){
-  if(macGlobalSettingsScope()){if(tab==='users')allUsersMode=true;if(tab==='managers')managerAllMode=true;}
+  if(macGlobalSettingsScope()){const shared=window.macSharedStoreChoice?.();const all=shared==null||shared==='__all__';if(tab==='users')allUsersMode=all;if(tab==='managers')managerAllMode=all;if(!all&&(tab==='users'||tab==='managers'))accessViewedStoreId=currentShopId;}
   else{allUsersMode=false;managerAllMode=false;}
   return priorAccessSubmenu.apply(this,arguments);
  };
@@ -5902,7 +5902,7 @@ async function macRPC(action,args={}){
 }
 </script>
 <script src="./legacy-github-upload/cloud-config.js"></script>
-<script src="./legacy-github-upload/cloud-bridge.js?v=20261130-mail-contacts1"></script>
+<script src="./legacy-github-upload/cloud-bridge.js?v=20261201-store-scope1"></script>
 <script>
 window.macCloud.loadGate()
  .then(()=>start())
@@ -11348,7 +11348,7 @@ window.macRefreshWalletLabel=function(){const el=document.getElementById('profil
  const oldLogin=loginToStore;
  loginToStore=async function(){
   const result=await oldLogin.apply(this,arguments);
-  allMode=false;allTickets=[];requestVersion++;summary.hidden=true;options();
+  if(window.macSharedStoreChoice?.()!=='__all__'){allMode=false;allTickets=[];requestVersion++;summary.hidden=true;}options();
   return result;
  };
  // As senhas podem ser importadas noutro separador: atualizar a vista agregada.
@@ -11576,7 +11576,7 @@ window.macRefreshWalletLabel=function(){const el=document.getElementById('profil
  renderOptions=function(){const value=oldRenderOptions.apply(this,arguments);refreshSelect();return value;};
  const previousDataConfigView=showConfigView;
  showConfigView=function(view='home'){
-  if(!dataStoreSwitching)dataStoreChoice=dataAllValue;
+  if(!dataStoreSwitching){const shared=window.macSharedStoreChoice?.();dataStoreChoice=shared&&shared!=='__all__'?currentShopId:dataAllValue;}
   const result=previousDataConfigView.apply(this,arguments);
   refreshSelect();
   if(page==='config'&&macGlobalSettingsScope())el('page-description').textContent='Definições centralizadas · Todas as Lojas';
@@ -12324,6 +12324,7 @@ html[data-theme="uni"].mac-dark #accessStoresPanel #macOpenNewStorePopup{color:#
      el.innerHTML='<option value="__all__">Todas as Lojas</option>'+stores.map(st=>`<option value="${escapeHTML(st.id)}">${escapeHTML(st.name)}</option>`).join('');
      el.dataset.signature=signature;el.value=old==='__all__'?'__all__':ids.includes(old)?old:currentShopId;
    }
+   const shared=window.macSharedStoreChoice?.();if(shared!=null)el.value=shared==='__all__'?'__all__':currentShopId;
  }
  async function showAllHistory(){
    const n=++historyToken,stores=allowed(),rows=[];
@@ -13443,7 +13444,8 @@ html[data-theme="uni"].mac-dark #configPanelWeights #weightsUploadBtn {
   if(typeof session==='undefined'||!session)return;
   const list=typeof accessibleManagerStores==='function'&&session.role==='gestor'
    ?accessibleManagerStores() :[currentStore()].filter(Boolean);
-  if(owner!==session){owner=session;allSelected=macGlobalSettingsScope();lastImport=null;pendingStore=null;}
+  if(owner!==session){owner=session;allSelected=(window.macSharedStoreChoice?.()??'__all__')==='__all__'&&macGlobalSettingsScope();lastImport=null;pendingStore=null;}
+  const shared=window.macSharedStoreChoice?.();if(shared!=null&&!pendingStore)allSelected=shared==='__all__';
   const selected=typeof currentShopId==='string'?currentShopId:'';
   const canAll=session.role==='gestor'&&list.some(st=>macCan('weights.manage',st.id));
   if(!canAll)allSelected=false;
@@ -13500,7 +13502,7 @@ html[data-theme="uni"].mac-dark #configPanelWeights #weightsUploadBtn {
  }
  if(typeof showConfigView==='function'){
   const previous=showConfigView;
-  showConfigView=function(...args){if(args[0]==='weights'&&!pendingStore&&macGlobalSettingsScope()){owner=session;allSelected=true;}const result=previous.apply(this,args);sync();return result};
+  showConfigView=function(...args){if(args[0]==='weights'&&!pendingStore&&macGlobalSettingsScope()){owner=session;allSelected=(window.macSharedStoreChoice?.()??'__all__')==='__all__';}const result=previous.apply(this,args);sync();return result};
  }
  const priorConfig=renderConfig;renderConfig=function(...args){const result=priorConfig.apply(this,args);sync();return result;};
  window.macWeightsSyncStore=sync;
@@ -14185,7 +14187,7 @@ html[data-theme="uni"].mac-dark #accessStoresPanel #macOpenNewStorePopup {
  let sequence=0, cache=null, loading=null, scopeOwner='';
  const filter=()=>page==='history'?E('macHistoryStoreFilter'):page==='imports'?E('macImportsStoreFilter'):null;
  function active(){return !!(pages.has(page)&&stores().length);}
- function isAll(){return active()&&(page==='sales'||page==='ios'?modes[page]:filter()?.value==='__all__');}
+ function isAll(){const shared=window.macSharedStoreChoice?.();return active()&&(shared!=null?shared==='__all__':page==='sales'||page==='ios'?modes[page]:filter()?.value==='__all__');}
  const note=document.createElement('p');note.id='macSalesAllNote';note.className='smalltext muted';note.textContent='Seleciona uma loja no filtro acima para registar uma venda. A consulta abaixo reúne todas as lojas autorizadas.';note.hidden=true;E('saleForm')?.before(note);
  function formMode(){
   const on=page==='sales'&&isAll(),form=E('saleForm');
@@ -14260,7 +14262,7 @@ html[data-theme="uni"].mac-dark #accessStoresPanel #macOpenNewStorePopup {
    f.dispatchEvent(new Event('change',{bubbles:true}));options();return;
   }
   if(value===ALL){event.stopImmediatePropagation();event.preventDefault();modes[page]=true;options();renderCombined(page,true);return;}
-  if(modes[page]){modes[page]=false;cache=null;sequence++;loading=null;formMode();if(value===currentShopId){event.stopImmediatePropagation();render();options();}}
+  if(modes[page]||window.macSharedStoreChoice?.()!=null){modes[page]=false;cache=null;sequence++;loading=null;formMode();if(value===currentShopId){event.stopImmediatePropagation();render();options();}}
  },true);
  for(const id of ['macHistoryStoreFilter','macImportsStoreFilter'])E(id)?.addEventListener('change',()=>queueMicrotask(options));
  document.addEventListener('submit',event=>{if(event.target===E('saleForm')&&page==='sales'&&isAll()){event.preventDefault();event.stopImmediatePropagation();toast('Seleciona a loja onde pretendes registar a venda.',true);}},true);
@@ -14296,17 +14298,31 @@ html[data-theme="uni"].mac-dark #accessStoresPanel #macOpenNewStorePopup {
  'use strict';
  const E=id=>document.getElementById(id);
  const values={dashboard:'__mac_todas_as_lojas__',sales:'__mac_all_section_stores__',history:'__mac_all_section_stores__',imports:'__mac_all_section_stores__',tickets:'__mac_all_authorized__',ios:'__mac_all_section_stores__'};
- let lastSession=null,lastPage='',editing=false;
+ let lastSession=null,lastPage='',editing=false,applying=false;
+ const ALL='__all__',keyPrefix='mac-vision-store-scope-v1:';
+ const isMac=()=>!!session&&session.accessKind==='administrador'&&macIsAreaSession()&&macSessionProfileLabel()==='Gestor MAC Vision';
+ const key=()=>keyPrefix+String(window.macCloud?.profile?.user_id||session?.id||'');
+ let scopeOwner='',scopeValue=ALL;
+ function choice(){if(!isMac())return null;const k=key();if(scopeOwner!==k){scopeOwner=k;try{scopeValue=localStorage.getItem(k)||ALL;}catch{scopeValue=ALL;}}if(scopeValue!==ALL&&!accessibleManagerStores().some(st=>st.id===scopeValue))scopeValue=currentShopId||ALL;return scopeValue;}
+ window.macSharedStoreChoice=choice;
+ function remember(value){if(!isMac())return;choice();if(value!==ALL&&!accessibleManagerStores().some(st=>st.id===value))return;scopeValue=value;try{localStorage.setItem(key(),value);}catch(e){console.warn('Não foi possível guardar a seleção de loja.',e);}}
+ const sharedPickers=new Set(['storeSelect','macHistoryStoreFilter','macImportsStoreFilter','macWeightsStoreSelect']);
+ const allValues=new Set([...Object.values(values),ALL,'__mac_weights_all__']);
+ document.addEventListener('change',event=>{if(!isMac()||applying||editing||!sharedPickers.has(event.target?.id)||!event.isTrusted)return;const value=event.target.value;if(event.target.id==='storeSelect'&&!values[page]&&page!=='schedule'&&page!=='daily')return;remember(allValues.has(value)?ALL:value);},true);
+ const switchStore=switchManagerStore;
+ switchManagerStore=async function(id){const before=currentShopId,owner=session;try{const result=await switchStore.apply(this,arguments);if(session===owner&&isMac()&&!editing&&!applying&&currentShopId===id&&id!==before&&choice()!==ALL)remember(id);return result;}finally{if(session===owner&&isMac()&&choice()===id&&currentShopId!==id){remember(currentShopId||ALL);renderOptions();}}};
  function defaultAll(){
   if(!session||session.accessKind!=='administrador'||!macIsAreaSession()||window.macCloud?.profile?.role!=='admin'||!values[page]||editing||!accessibleManagerStores().length)return;
   if(page==='sales'&&E('saleEditId')?.value)return;
   renderOptions();
   const select=E('storeSelect'),value=values[page];
   if(!select||!Array.from(select.options).some(o=>o.value===value))return;
-  // Aplicar a escolha através do controlador existente, que consolida os dados.
-  // Não alterar currentShopId nem gravar dados na base de dados.
-  select.value=value;
-  select.dispatchEvent(new Event('change',{bubbles:true}));
+  // A escolha global é aplicada pelos controladores existentes, nunca por troca visual isolada.
+  const saved=choice();
+  const target=saved===null||saved===ALL?value:currentShopId;
+  if(!Array.from(select.options).some(o=>o.value===target))return;
+  if(saved&&saved!==ALL&&saved!==currentShopId){remember(currentShopId||ALL);}
+  applying=true;try{select.value=target;select.dispatchEvent(new Event('change',{bubbles:true}));}finally{applying=false;}
  }
  const priorGo=go;
  go=function(...args){
