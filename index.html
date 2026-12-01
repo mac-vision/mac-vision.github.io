@@ -16793,5 +16793,21 @@ html[data-theme] body #sessionInfo #activeUserPhoto[data-mail-unread] .employee-
 #accessUsersPanel .access-store-choice #macBulkEmployeeTargetsBtn{flex:0 0 42px;width:42px;min-width:42px;min-height:36px;padding:0!important;display:inline-grid;place-items:center;align-self:center;font-size:19px}
 #accessUsersPanel .access-store-choice #accessUsersView{max-width:calc(100% - 52px)!important}
 </style>
+<style id="mac-mobile-preserve-brand-header-20261201">
+@media(max-width:850px){
+ /* Keep the actual app header and its existing menu, not a duplicate. */
+ #mainApp:not(.is-locked) :is(#macMailbox,#macAgendaDialog):not([hidden]){
+  --mac-panel-header:var(--mac-mobile-header-bottom,calc(70px + env(safe-area-inset-top,0px)));
+  inset:var(--mac-panel-header) 0 0!important;
+  height:calc(100dvh - var(--mac-panel-header))!important;
+  max-height:calc(100dvh - var(--mac-panel-header))!important;
+  min-height:0!important;
+ }
+ #mainApp:not(.is-locked) #macMailbox:not([hidden]){padding-top:12px!important}
+ #mainApp:not(.is-locked) #macAgendaDialog:not([hidden]){padding-top:8px!important}
+ #mainApp:not(.is-locked):has(:is(#macMailbox,#macAgendaDialog):not([hidden]))>.sidebar{z-index:1604!important}
+ body:has(#mainApp:not(.is-locked) :is(#macMailbox,#macAgendaDialog):not([hidden])) #macMobileBackdrop.is-open{z-index:1603!important;top:var(--mac-mobile-header-bottom,calc(70px + env(safe-area-inset-top,0px)))!important}
+}
+</style>
 </body>
 </html>
