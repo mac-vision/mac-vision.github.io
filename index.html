@@ -6644,8 +6644,8 @@ window.macCloud.loadGate()
   const shopLabel=currentStore()?.name||state.store||'Loja';
   $id('iosKpis').innerHTML=`<div class="mac-ios-scroll mac-ios-table" id="macIosTopGrid">${header}<div class="mac-ios-row mac-ios-total-row"><div class="mac-ios-label mac-ios-shopname" title="${h(shopLabel)}">${h(shopLabel)}</div>${cells(summary,(isCollaborator()||period==='day')?(state.storeDailyTargets||null):null)}</div></div>`;
   $id('iosKpis').style.display='block';
-  // O Quadro IOS lista APENAS pessoas com um turno de trabalho no dia escolhido.
-  // Não confundir 'tem vendas' com 'está escalado': turnos sem vendas também aparecem.
+  // O Quadro IOS inclui pessoas com turno de trabalho no dia escolhido e pessoas com vendas no período.
+  // Turnos sem vendas também aparecem; vendas sem turno não ficam excluídas.
   // Ausências (F, FE, FA, NL, FR, BX, FC, etc.) não são turnos de trabalho nesta loja.
   const iosDay=isCollaborator()?localTodayIso():state.selectedDate;
   const iosWorkingCodes=new Set(['A','B','C','D','E','G','H','I']);
@@ -6655,6 +6655,12 @@ window.macCloud.loadGate()
    if(turn.date!==iosDay || !iosWorkingCodes.has(String(turn.code||'').trim().toUpperCase()))continue;
    if(isScheduleHeadingName(turn.employee))continue;
    const canonical=employeeName(turn.employee)||String(turn.employee||'').trim();
+   const key=iosPersonKey(canonical);
+   if(key&&!scheduledNames.has(key))scheduledNames.set(key,canonical);
+  }
+  // Complementar a escala com os autores das vendas já filtradas por loja e período.
+  for(const sale of sales){
+   const canonical=employeeName(sale.employee)||String(sale.employee||'').trim();
    const key=iosPersonKey(canonical);
    if(key&&!scheduledNames.has(key))scheduledNames.set(key,canonical);
   }
@@ -15575,7 +15581,7 @@ html[data-theme] body #productivityTable .tbl td.traffic-bad{color:#ff667e!impor
  ['Consultar ou corrigir','Verifica os detalhes e total de pontos. Se tiveres permissão, usa ✏️ para corrigir o registo; confirma antes de guardar.','Histórico → ✏️ Editar','Quando não tens permissão, pede ajuda ao gestor.'],
  ['Portabilidade e nova venda','Se o botão 📲 estiver disponível numa venda convergente, permite consultar ou atualizar a portabilidade. + NOVA VENDA abre o registo.','📲 Portabilidade / ＋ NOVA VENDA','Evita duplicar vendas existentes.']],['Se não conseguires editar uma venda, deves…',['Pedir ajuda ao gestor','Criar uma venda duplicada','Mudar o idioma'],0]),
  lesson('ios','▤','Quadro IOS','Interpretar resultados e objetivos da equipa','ios',[
- ['Consultar o quadro','Abre o Quadro IOS e observa a linha da loja e a tabela de vendas por colaborador.','Quadro IOS → Loja / Colaboradores','A lista diária considera colaboradores com turno de trabalho.'],
+ ['Consultar o quadro','Abre o Quadro IOS e observa a linha da loja e a tabela de vendas por colaborador.','Quadro IOS → Loja / Colaboradores','A lista diária inclui colaboradores com turno de trabalho e colaboradores com vendas registadas, mesmo sem turno na escala.'],
  ['Interpretar indicadores','Ponderados, Fixo, Móvel, Marcações, + Negócios, NC, Alarmes e TV mostram produção. ATD indica atendidos; TE, TD e TMA resumem atendimento.','ATD · TE · TD · TMA','TE e TD são percentagens (objetivos de referência: TE ≥ 35% e TD ≤ 12%); TMA é tempo médio de atendimento em mm:ss.'],
  ['Objetivos e partilha','As cores identificam resultados e objetivos configurados. Usa ▲ para exportar o quadro diário em JPEG.','Quadro IOS → ▲','Confirma a data e a loja; a imagem não contém os botões de edição.']],['O botão ▲ do Quadro IOS serve para…',['Gerar uma imagem dos resultados','Apagar vendas','Editar a escala'],0]),
  lesson('schedule','▦','Escala Mensal','Ver turnos, folgas e horários','schedule',[
