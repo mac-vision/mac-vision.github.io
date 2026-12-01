@@ -1071,6 +1071,10 @@ async function autoLogin(){
  const allowed=profile.role==='admin'?shopRegistry:shopRegistry.filter(st=>access.some(a=>a.shop_id===st.id));
  const savedNavigation=readCloudNavigation();
  if(savedNavigation?.store&&allowed.some(st=>st.id===savedNavigation.store&&(st.users||[]).some(u=>String(u.id)===String(accountId))))selectedCloudShop=savedNavigation.store;
+ // Prefer the last shared store chosen by the verified MAC Vision administrator.
+ if(profile.role==='admin'&&allowed.some(st=>(st.users||[]).some(u=>String(u.id)===String(accountId)&&u.role==='gestor'&&u.isAreaMaster===true&&u.adminRole==='mac'))){
+  try{const preferred=localStorage.getItem('mac-vision-store-scope-v1:'+profile.user_id);if(preferred&&preferred!=='__all__'&&allowed.some(st=>st.id===preferred&&(st.users||[]).some(u=>String(u.id)===String(accountId)&&u.active!==false)))selectedCloudShop=preferred;}catch{}
+ }
  let shop=null,account=null;
  for(const st of [...allowed].sort((a,b)=>Number(b.id===selectedCloudShop)-Number(a.id===selectedCloudShop)||String(a.name||'').localeCompare(String(b.name||''),'pt-PT',{sensitivity:'base',numeric:true}))){const u=(st.users||[]).find(x=>String(x.id)===String(accountId));
   if(u && (profile.role==='admin' ? u.role==='gestor' : profile.role===u.role)){shop=st;account=u;break;}}
