@@ -1962,7 +1962,7 @@ body.mac-starting:not(.mac-cloud-transition) #macStartupLoading{position:fixed;i
 <div id="macInvalidPasswordPopup" class="mac-confirm-overlay" hidden><div class="mac-confirm-card" role="dialog" aria-modal="true" aria-labelledby="macBadPasswordTitle"><div class="mac-wrong-password-symbol" aria-hidden="true">❌</div><div id="macBadPasswordTitle" class="mac-confirm-title mac-error-title">PASSWORD INCORRETA</div><button type="button" id="macBadPasswordClose" class="mac-confirm-button mac-bad-close" aria-label="Fechar erro">OK</button></div></div>
 <div class="app is-locked" id="mainApp">
 <aside class="sidebar">
- <div class="brand"><div class="brand-mark">MAC</div><div><strong>MAC Vision</strong><span>Mapa de Acompanhamento Comercial</span></div></div>
+ <div class="brand"><div class="brand-mark" id="macBrandRefresh" role="button" tabindex="0" aria-label="Atualizar página" title="Atualizar página">MAC</div><div><strong>MAC Vision</strong><span>Mapa de Acompanhamento Comercial</span></div></div>
 <button type="button" class="mobile-menu-toggle" id="mobileMenuToggle" aria-label="Abrir menu principal" aria-controls="nav" aria-expanded="false"><span class="mobile-menu-bars" aria-hidden="true"><i></i><i></i><i></i></span></button>
  <div class="auth-profile sidebar-user" id="sessionInfo"><div class="person-line"><div id="activeUserPhoto"></div><div style="min-width:0"><strong id="activeUserName">Sem sessão</strong><div class="tiny" id="activeUserCargo">Cargo não definido</div><div class="tiny" id="activeStoreName">Loja</div></div></div></div>
  <nav class="nav" id="nav" aria-label="Menu principal">
@@ -2674,6 +2674,13 @@ function macManagerSellers(shop=currentStore()){
 }
 function saleAssignable(name){
  const n=norm(name);if(!n)return false;
+ // Colaboradores não podem atribuir vendas a contas administrativas, incluindo
+ // perfis promovidos a administrador. Manter os restantes vendedores da loja.
+ if(session?.role==='colaborador'){
+   const matches=(currentStore()?.users||[]).filter(u=>[norm(u.name),norm(u.employee)].includes(n));
+   const administrative=u=>u.adminOnly===true||u.isAreaMaster===true||macIsAreaUser(u)||['admin','administrador'].includes(u.role)||['area','beta','mac'].includes(u.adminRole);
+   if(matches.some(administrative))return false;
+ }
  // No Registo de Vendas de um Gestor de Loja, não disponibilizar contas administrativas.
  if(session?.role==='gestor' && session.accessKind!=='administrador'){
    const matches=(currentStore()?.users||[]).filter(u=>[norm(u.name),norm(u.employee)].includes(n));
@@ -16905,5 +16912,40 @@ html[data-theme] body :is(#editUserAvatarPreview,#newUserPhotoPreview,#macAdminE
  border-radius:var(--mac-avatar-radius)!important;
 }
 </style>
+<style id="mac-brand-refresh-20261201">
+#mainApp .brand #macBrandRefresh{cursor:pointer;touch-action:manipulation}
+#mainApp .brand #macBrandRefresh:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+#mainApp .brand #macBrandRefresh[aria-busy="true"]{cursor:wait}
+</style>
+<script id="mac-brand-refresh-handler-20261201">
+(function(){
+ const mark=document.getElementById('macBrandRefresh');
+ if(!mark)return;
+ let busy=false;
+ async function refreshFromBrand(){
+  if(busy)return;
+  busy=true;mark.setAttribute('aria-busy','true');
+  const owner=session,shop=currentShopId;
+  try{
+   if(owner){
+    const saved=await macFlushChangesForExit();
+    if(session!==owner||currentShopId!==shop)return;
+    if(!saved||macStateDirty||saveTimer!==null){
+     toast('Existem alterações por guardar. Aguarda a sincronização antes de atualizar a página.',true);
+     return;
+    }
+   }
+   window.location.reload();
+  }catch(error){
+   console.warn('MAC Vision: atualização interrompida.',error);
+   toast('Não foi possível confirmar a gravação. Tenta novamente após a sincronização.',true);
+  }finally{busy=false;mark.removeAttribute('aria-busy');}
+ }
+ mark.addEventListener('click',()=>void refreshFromBrand());
+ mark.addEventListener('keydown',event=>{
+  if(event.key==='Enter'||event.key===' '){event.preventDefault();void refreshFromBrand();}
+ });
+})();
+</script>
 </body>
 </html>
