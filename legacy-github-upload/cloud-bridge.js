@@ -679,7 +679,7 @@ async function put(key,value,context){
   try{
    if(revision===0){
     const ins=await authRequest('/rest/v1/mac_vision_docs',{method:'POST',headers:{'Content-Type':'application/json','Prefer':'return=representation'},body:JSON.stringify({key,data:candidate})});
-    setBase(key,ins[0]);return {data:clone(candidate),merged:!same(candidate,value)};
+    const actual=setBase(key,ins[0]);return {data:clone(actual),merged:!same(actual,value)};
    }
    const normalized=JSON.parse(JSON.stringify(candidate)),ops=storePatch(patchBase,normalized);
    let useLegacy=ops===null;
@@ -687,13 +687,17 @@ async function put(key,value,context){
     try{
      const next=await authRequest('/rest/v1/rpc/mac_vision_patch_store',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_key:key,p_revision:revision,p_ops:ops})});
      if(next!==null&&Number.isSafeInteger(Number(next))&&Number(next)>=revision){
-      setBase(key,{data:normalized,revision:Number(next)});return {data:clone(normalized),merged:!same(normalized,value)};
+      // The server may preserve sales omitted by an outdated client. Read back the authoritative document.
+      const touchesSales=ops.some(op=>op.path[0]==='sales'||op.path[0]==='__macSaleDeleteIds');
+      const actual=touchesSales?await get(key,true):setBase(key,{data:normalized,revision:Number(next)});
+      if(!actual)throw Error('Não foi possível confirmar os dados guardados.');
+      return {data:clone(actual),merged:!same(actual,value)};
      }
     }catch(error){if(error.code==='PGRST202'||error.code==='42883')useLegacy=true;else throw error;}
    }
    if(useLegacy){
     const updated=await authRequest('/rest/v1/mac_vision_docs?key=eq.'+encode(key)+'&revision=eq.'+revision,{method:'PATCH',headers:{'Content-Type':'application/json','Prefer':'return=representation'},body:JSON.stringify({data:candidate})});
-    if(updated.length){setBase(key,updated[0]);return {data:clone(candidate),merged:!same(candidate,value)};}
+    if(updated.length){const actual=setBase(key,updated[0]);return {data:clone(actual),merged:!same(actual,value)};}
    }
   }catch(e){if(!/duplicate key|23505|409|unique/i.test(e.message))throw e;}
   // Outro utilizador gravou primeiro: juntar apenas alterações independentes.

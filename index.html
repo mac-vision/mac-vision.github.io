@@ -2786,6 +2786,17 @@ let macStateDirty=false;
 let macStateRevision=0;
 let macSaveQueue=Promise.resolve(true);
 let macLastSaveFailureAt=0,macRetryTimer=null,macRetryCount=0;
+// A venda só pode ser removida através de uma ação de eliminação confirmada.
+function macAllowSaleRemoval(data,ids){
+ const intent=Object.assign(Object.create(null),data.__macSaleDeleteIds||{});
+ for(const id of ids||[])if(id!=null&&String(id))intent[String(id)]=true;
+ if(Object.keys(intent).length)data.__macSaleDeleteIds=intent;
+}
+function macAllowBackupSaleRemoval(data,oldData){
+ delete data.__macSaleDeleteIds;
+ const ids=new Set((data.sales||[]).map(s=>String(s.id)));
+ macAllowSaleRemoval(data,(oldData.sales||[]).filter(s=>!ids.has(String(s.id))).map(s=>s.id));
+}
 function macMarkUnsaved(){macStateDirty=true;macStateRevision++;macRetryCount=0;}
 function macScheduleRetry(shopId,owner){if(macRetryTimer!==null||macRetryCount>=3||!navigator.onLine)return;const delay=[3000,10000,30000][macRetryCount++];macRetryTimer=setTimeout(()=>{macRetryTimer=null;if(session===owner&&currentShopId===shopId&&macStateDirty&&saveTimer===null)void macFlushChangesForExit();},delay);}
 async function persist(){
@@ -2805,6 +2816,7 @@ async function persist(){
    await writeKey(key,snapshot,context);
    const merged=window.__macCloudMergedState;window.__macCloudMergedState=null;
    if(session!==owner||currentShopId!==shopId)return false;
+   if(snapshot.__macSaleDeleteIds){for(const id of Object.keys(snapshot.__macSaleDeleteIds)){if(state.__macSaleDeleteIds)delete state.__macSaleDeleteIds[id];}delete snapshot.__macSaleDeleteIds;if(state.__macSaleDeleteIds&&!Object.keys(state.__macSaleDeleteIds).length)delete state.__macSaleDeleteIds;}
    if(merged){
     const date=state.selectedDate;
     try{
@@ -4123,7 +4135,7 @@ async function saveSale(ev){ev.preventDefault();if(!session||!['gestor','colabor
  const convergent=macIsConvergentSale(kind,label);const portability=convergent?await macAskMobilePortability():null;if(convergent&&portability===null)return;
  const promoProduct=macIsPromoFlashProduct(kind,label);const promoFlash=promoProduct?await macAskPromoFlash():null;if(promoProduct&&promoFlash===null)return;
  const id=$('saleEditId').value||'manual-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);
- let star=kind==='mark'&&$('saleMarkCategory').value==='⭐';let i=state.sales.findIndex(s=>s.id===id);const original=i>=0?state.sales[i]:null;let record={id,date,employee,kind,label,qty,points:Math.round(qty*unit*(star?2:1)*rguOfferFactor()*10000)/10000,meta:kind==='mark'?{categoria:$('saleMarkCategory').value,primeira:currentMarkType()==='primeira'?'SIM':currentMarkType()==='segunda'?'NÃO':'RETENÇÃO',tipoMarcacao:currentMarkType(),estrela:star,pontosBase:unit,starMultiplierApplied:star}:(['fixed','mobile'].includes(kind)?{ofertaRGU:$('saleRGUOffer').value,pontosBase:unit}:{}),note:$('saleNote').value,source:'Registo manual',createdAt:original?.createdAt||(original?undefined:new Date().toISOString())};if(convergent)record.meta.mobilePortability=portability;if(promoProduct)record.meta.promoFlash=promoFlash;if(i>=0)state.sales[i]=record;else state.sales.push(record);state.selectedDate=date;$('globalDate').value=date;changed();$('saleEditId').value='';$('saleNote').value='';$('saleFormHeading').textContent='Registar nova venda';$('saveSale').textContent='Guardar venda';syncPromoHint();renderSaleSummary();if(i<0){macPlaySaleNotification();window.macSaleBroadcast?.(record);}toast(i>=0?'Venda atualizada.':'Venda registada com sucesso.')}
+ let star=kind==='mark'&&$('saleMarkCategory').value==='⭐';let i=state.sales.findIndex(s=>s.id===id);const original=i>=0?state.sales[i]:null;let record={id,date,employee,kind,label,qty,points:Math.round(qty*unit*(star?2:1)*rguOfferFactor()*10000)/10000,meta:kind==='mark'?{categoria:$('saleMarkCategory').value,primeira:currentMarkType()==='primeira'?'SIM':currentMarkType()==='segunda'?'NÃO':'RETENÇÃO',tipoMarcacao:currentMarkType(),estrela:star,pontosBase:unit,starMultiplierApplied:star}:(['fixed','mobile'].includes(kind)?{ofertaRGU:$('saleRGUOffer').value,pontosBase:unit}:{}),note:$('saleNote').value,source:'Registo manual',createdAt:original?.createdAt||(original?undefined:new Date().toISOString())};if(convergent)record.meta.mobilePortability=portability;if(promoProduct)record.meta.promoFlash=promoFlash;if(i>=0)state.sales[i]=record;else state.sales.push(record);state.selectedDate=date;$('globalDate').value=date;changed();$('saleEditId').value='';$('saleNote').value='';$('saleFormHeading').textContent='Registar nova venda';$('saveSale').textContent='Guardar venda';syncPromoHint();renderSaleSummary();const owner=session,shop=currentShopId;const saved=await macFlushChangesForExit();if(session!==owner||currentShopId!==shop)return;if(!saved||!state.sales.some(s=>s.id===record.id)){toast('Venda pendente de confirmação na Cloud. Não a registes novamente.',true);return;}if(i<0){macPlaySaleNotification();window.macSaleBroadcast?.(record);}toast(i>=0?'Venda atualizada.':'Venda registada com sucesso.')}
 function macHistoryMatchesFamily(sale,kind){
  if(!kind)return true;
  const chosen=document.getElementById('historyKind')?.selectedOptions[0],name=chosen?.dataset.family;
@@ -4208,7 +4220,7 @@ async function eraseStoreData(scope){
  const confirmation=prompt(`Para confirmar a eliminação em ${shopName}, escreve ELIMINAR:`);
  if(confirmation!=='ELIMINAR')return toast('Eliminação cancelada. Não foram alterados dados.',true);
  clearTimeout(saveTimer);
- if(scope==='all'||scope==='sales')state.sales=[];
+ if(scope==='all'||scope==='sales'){macAllowSaleRemoval(state,state.sales.map(s=>s.id));state.sales=[];}
  if(scope==='all'||scope==='moviik'){state.tickets=[];state.imports=(state.imports||[]).filter(i=>scope==='moviik'?!/MOVIIK/i.test(i.type||''):false)}
  if(scope==='all'){
    state.schedules=[];state.employees=[];state.codeTimes=clone(START_DATA.codeTimes);state.weights=clone(REFERENCE_WEIGHTS);
@@ -4685,7 +4697,7 @@ async function fileImportRunner(input,callback){
  }}catch(err){console.error(err);toast(err?.message||'Ocorreu um erro ao importar.',true)}finally{input.value='';input.disabled=false}
 }
 function exportBackup(){if(!macCan('data.export'))return toast('Apenas o gestor pode exportar o backup.',true);downloadFile('PDS_Studio_'+currentShopId+'_Backup_'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify({...state,backupDate:new Date().toISOString()},null,2),'application/json;charset=utf-8');toast('Backup guardado. Conserva o ficheiro num local seguro.')}
-async function restoreBackup(file){if(session?.role!=='gestor')return toast('Apenas o gestor pode restaurar backups.',true);let content=await file.text(),data=shape(JSON.parse(content));if(norm(data.store)!==norm(state.store)){toast('O backup pertence a outra loja ('+data.store+'). Não foi restaurado.',true);return}if(!confirm('Restaurar este backup e substituir os dados de '+currentStore().name+'?'))return;state=data;period='day';$('globalDate').value=state.selectedDate;$('scheduleMonth').value=state.selectedDate.slice(0,7);$('importMonth').value=state.selectedDate.slice(0,7);if(!await persist())throw Error('Não foi possível guardar localmente. Confirma o espaço disponível e tenta novamente.');render();toast('Backup restaurado com sucesso.')}
+async function restoreBackup(file){if(session?.role!=='gestor')return toast('Apenas o gestor pode restaurar backups.',true);let content=await file.text(),data=shape(JSON.parse(content));if(norm(data.store)!==norm(state.store)){toast('O backup pertence a outra loja ('+data.store+'). Não foi restaurado.',true);return}if(!confirm('Restaurar este backup e substituir os dados de '+currentStore().name+'?'))return;macAllowBackupSaleRemoval(data,state);state=data;period='day';$('globalDate').value=state.selectedDate;$('scheduleMonth').value=state.selectedDate.slice(0,7);$('importMonth').value=state.selectedDate.slice(0,7);if(!await persist())throw Error('Não foi possível guardar localmente. Confirma o espaço disponível e tenta novamente.');render();toast('Backup restaurado com sucesso.')}
 function installHandlers(){
  $('loginRole').addEventListener('change',()=>{$('loginUser').value='';$('loginStore').value='';renderLoginUsers()});
  $('loginUser').addEventListener('change',()=>{if($('loginRole').value!=='colaborador')$('loginStore').value='';authError('');renderLoginStores()});
@@ -4806,7 +4818,7 @@ function installHandlers(){
    if(del&&await macConfirmDeleteSale(entry)){
      const latest=state.sales.find(x=>x.id===id);
      if(!latest||!(session.role==='gestor'||macCan('sales.delete')||norm(latest.employee)===norm(session.employee)))return;
-     state.sales=state.sales.filter(x=>x.id!==id);
+     macAllowSaleRemoval(state,[id]);state.sales=state.sales.filter(x=>x.id!==id);
      if($('saleEditId').value===id)clearForm();
      changed();toast('Venda eliminada com sucesso.');
    }
@@ -5938,7 +5950,7 @@ async function macRPC(action,args={}){
 }
 </script>
 <script src="./legacy-github-upload/cloud-config.js"></script>
-<script src="./legacy-github-upload/cloud-bridge.js?v=20261201-safe-sales-sync2"></script>
+<script src="./legacy-github-upload/cloud-bridge.js?v=20261201-sales-integrity3"></script>
 <script>
 window.macCloud.loadGate()
  .then(()=>start())
@@ -7744,14 +7756,20 @@ html[data-theme="uni"] #page-history .mac-history-commission-total{background:#f
    changed();
    byId('saleEditId').value='';byId('saleNote').value='';byId('saleFormHeading').textContent='Registar nova venda';byId('saveSale').textContent='Guardar venda';
    syncPromoHint();renderSaleSummary();renderHistory();
+   const owner=session,shop=currentShopId;const saved=await macFlushChangesForExit();
+   if(session!==owner||currentShopId!==shop)return;
+   if(!saved||!state.sales.some(s=>s.id===record.id)){toast('Venda pendente de confirmação na Cloud. Não a registes novamente.',true);return;}
    if(i<0){macPlaySaleNotification();window.macSaleBroadcast?.(record);}
    const commissionPending=mobile&&x.unitCommission===null;
    toast(macCanViewCommission()?(i>=0?(commissionPending?'Venda atualizada: ponderação guardada; comissão por associar.':'Venda atualizada com comissão e ponderação.'):(commissionPending?'Venda registada: ponderação guardada; comissão por associar.':'Venda registada com comissão e ponderação.')):(i>=0?'Venda atualizada com sucesso.':'Venda registada com sucesso.'));
  }
+ let savingCatalogSale=false;
  byId('saleForm').addEventListener('submit',e=>{
    if(pendingLegacyEdit)return;
    e.preventDefault();e.stopImmediatePropagation();
-   void saveCatalogSale(e).catch(err=>toast('Não foi possível registar a venda: '+err.message,true));
+   if(savingCatalogSale)return;
+   savingCatalogSale=true;const button=byId('saveSale');button.disabled=true;
+   void saveCatalogSale(e).catch(err=>toast('Não foi possível registar a venda: '+err.message,true)).finally(()=>{savingCatalogSale=false;button.disabled=false;});
  },true);
  const origBeginEdit=beginEdit;
  beginEdit=function(id){
@@ -15041,7 +15059,7 @@ html[data-theme="uni"].mac-dark #mainApp #accessAdminsPanel #macNewAreaManager{b
    event.preventDefault();event.stopImmediatePropagation();
    if(scope==='users'||btn.id==='macClearChatFiles'){toast('A eliminação global de colaboradores e chat requer validação adicional na Cloud. Nenhum dado foi apagado.',true);return;}
    void run(async()=>{const list=shops();const label=scope==='sales'?'vendas':'senhas MOVIIK e histórico de importação MOVIIK';if(!list.length)throw Error('Não existem lojas autorizadas.');if(!confirm('Eliminar '+label+' de TODAS AS '+list.length+' lojas autorizadas? Esta ação não pode ser anulada.'))return;if(prompt('Para confirmar, escreve ELIMINAR TODAS AS LOJAS:')!=='ELIMINAR TODAS AS LOJAS')return;
-    const entries=await readAll();for(const st of entries){if(scope==='sales')st.data.sales=[];else{st.data.tickets=[];st.data.imports=(st.data.imports||[]).filter(i=>!/MOVIIK/i.test(i.type||''));}}
+    const entries=await readAll();for(const st of entries){if(scope==='sales'){macAllowSaleRemoval(st.data,st.data.sales.map(s=>s.id));st.data.sales=[];}else{st.data.tickets=[];st.data.imports=(st.data.imports||[]).filter(i=>!/MOVIIK/i.test(i.type||''));}}
     if(entries.map(x=>x.id).join('|')!==list.map(x=>x.id).join('|'))throw Error('A lista de lojas mudou. Operação cancelada.');const count=await apply(entries);toast('Dados eliminados em '+count+' lojas.');
    });
   }
@@ -15049,7 +15067,7 @@ html[data-theme="uni"].mac-dark #mainApp #accessAdminsPanel #macNewAreaManager{b
  root.addEventListener('change',event=>{
   if(!global()||event.target.id!=='fileBackup')return;
   event.stopImmediatePropagation();const input=event.target,file=input.files?.[0];input.value='';if(!file)return;
-  void run(async()=>{const data=JSON.parse(await file.text());if(data.format!=='mac-vision-multistore-v1'||!Array.isArray(data.stores)||!data.stores.length)throw Error('Seleciona um backup de Todas as Lojas criado nesta versão.');const list=shops(),ids=new Set();const entries=data.stores.map(st=>{const target=list.find(x=>x.id===st.id&&norm(x.name)===norm(st.name));if(!target||ids.has(st.id)||!st.data||norm(st.data.store)!==norm(target.name)||!Array.isArray(st.data.sales)||!Array.isArray(st.data.tickets)||!Array.isArray(st.data.employees))throw Error('Backup inválido ou loja não autorizada. Nenhum dado foi alterado.');ids.add(st.id);return {id:target.id,name:target.name,data:shape(st.data)};});if(!confirm('Restaurar os dados de '+entries.length+' lojas, substituindo os dados atuais?'))return;if(prompt('Para confirmar, escreve RESTAURAR:')!=='RESTAURAR')return;const count=await apply(entries);toast('Backup restaurado em '+count+' lojas.');});
+  void run(async()=>{const data=JSON.parse(await file.text());if(data.format!=='mac-vision-multistore-v1'||!Array.isArray(data.stores)||!data.stores.length)throw Error('Seleciona um backup de Todas as Lojas criado nesta versão.');const list=shops(),ids=new Set();const entries=data.stores.map(st=>{const target=list.find(x=>x.id===st.id&&norm(x.name)===norm(st.name));if(!target||ids.has(st.id)||!st.data||norm(st.data.store)!==norm(target.name)||!Array.isArray(st.data.sales)||!Array.isArray(st.data.tickets)||!Array.isArray(st.data.employees))throw Error('Backup inválido ou loja não autorizada. Nenhum dado foi alterado.');ids.add(st.id);return {id:target.id,name:target.name,data:shape(st.data)};});if(!confirm('Restaurar os dados de '+entries.length+' lojas, substituindo os dados atuais?'))return;if(prompt('Para confirmar, escreve RESTAURAR:')!=='RESTAURAR')return;for(const entry of entries)macAllowBackupSaleRemoval(entry.data,await dataForStore(entry.id));const count=await apply(entries);toast('Backup restaurado em '+count+' lojas.');});
  },true);
 })();
 </script>
@@ -15188,7 +15206,7 @@ html body #mainApp #page-sales #saleForm :is(#saleEmployee,#saleDate,#saleKind,#
    }else if(button.dataset.promoSale){
     if(!macIsPromoFlashSale(entry))throw Error('O produto foi alterado.');
     entry.meta={...entry.meta,promoFlash:answer};
-   }else latest.sales=latest.sales.filter(x=>x.id!==id);
+   }else{macAllowSaleRemoval(latest,[id]);latest.sales=latest.sales.filter(x=>x.id!==id);}
    if(shop===currentShopId){macMarkUnsaved();if(!await macFlushChangesForExit())throw Error('Alteração não confirmada. Tenta novamente.');}
    else await writeKey('store:'+shop,latest);
    render();toast(button.dataset.portSale?'Portabilidade atualizada.':button.dataset.promoSale?'Oferta Promo/Flash atualizada.':'Venda eliminada com sucesso.');
@@ -16540,7 +16558,7 @@ html.mac-dark[data-theme="uni"] #macAgendaDialog{--agenda-bg:#000;--agenda-card:
  function ownSale(id){if(!session||!['colaborador','gestor'].includes(session.role))return null;const name=norm(session.employee||session.name||'');if(!name)return null;return (state?.sales||[]).find(s=>s.id===id&&norm(s.employee||'')===name)||null;}
  function editAgendaSale(id){if(!ownSale(id)){toast('Venda indisponível.',true);return;}const profile=session.role==='colaborador'?'colaborador':(macIsAreaSession()?(macSessionProfileLabel()==='Gestor MAC Vision'?'mac':'administrador'):'gestor');if(profile!=='mac'&&state?.macPagePermissions?.sales?.[profile]===false){toast('Não tens acesso ao registo de vendas.',true);return;}beginEdit(id);}
  let deletingSale=false;
- async function deleteAgendaSale(id){if(deletingSale)return;const entry=ownSale(id);if(!entry){toast('Venda indisponível.',true);return;}const owner=session,shop=currentShopId;deletingSale=true;try{if(!await macConfirmDeleteSale(entry))return;if(session!==owner||currentShopId!==shop||!ownSale(id)){toast('A sessão ou a loja mudou. A venda não foi eliminada.',true);return;}state.sales=state.sales.filter(s=>s.id!==id);if(E('saleEditId').value===id)clearForm();changed();if(page==='collaborator-view'&&!dialog.hidden){const scrollTop=grid.querySelector('.cal-hours-scroll')?.scrollTop;render();const scroll=grid.querySelector('.cal-hours-scroll');if(scroll&&scrollTop!=null)scroll.scrollTop=scrollTop;}toast('Venda eliminada com sucesso.');}catch(err){toast('Não foi possível eliminar a venda: '+err.message,true);}finally{deletingSale=false;}}
+ async function deleteAgendaSale(id){if(deletingSale)return;const entry=ownSale(id);if(!entry){toast('Venda indisponível.',true);return;}const owner=session,shop=currentShopId;deletingSale=true;try{if(!await macConfirmDeleteSale(entry))return;if(session!==owner||currentShopId!==shop||!ownSale(id)){toast('A sessão ou a loja mudou. A venda não foi eliminada.',true);return;}macAllowSaleRemoval(state,[id]);state.sales=state.sales.filter(s=>s.id!==id);if(E('saleEditId').value===id)clearForm();changed();if(page==='collaborator-view'&&!dialog.hidden){const scrollTop=grid.querySelector('.cal-hours-scroll')?.scrollTop;render();const scroll=grid.querySelector('.cal-hours-scroll');if(scroll&&scrollTop!=null)scroll.scrollTop=scrollTop;}toast('Venda eliminada com sucesso.');}catch(err){toast('Não foi possível eliminar a venda: '+err.message,true);}finally{deletingSale=false;}}
  function saleActions(item){const actions=make('div',null,'cal-sale-actions');const edit=make('button','✏️','btn small');edit.type='button';edit.title='Editar venda';edit.setAttribute('aria-label','Editar venda');edit.addEventListener('click',()=>editAgendaSale(item.saleId));const del=make('button','🗑️','btn small danger');del.type='button';del.title='Eliminar venda';del.setAttribute('aria-label','Eliminar venda');del.addEventListener('click',()=>void deleteAgendaSale(item.saleId));actions.append(edit,del);return actions;}
  function detail(){const el=E('macAgendaDetail');el.replaceChildren();const ev=eventInfo(selected),d=date(selected);const card=make('div',null,'cal-detail-card'+(ev?' event':''));if(ev)styleEvent(card,ev);card.append(make('strong',ev?.title||'Sem horário registado'),make('p',fmt(d,{dateStyle:'full'})));if(ev?.start&&ev?.end)card.append(make('p',ev.start+' – '+ev.end));if(ev?.breakStart&&ev?.breakEnd&&ev.start)card.append(make('p','Pausa: '+ev.breakStart+' – '+ev.breakEnd));if(!allowed())card.replaceChildren(make('strong','Calendário'),make('p',fmt(d,{dateStyle:'full'})),make('p','Não tens acesso à escala pessoal neste perfil.'));el.append(card);for(const item of dayEvents(selected).filter(x=>x.personal)){const c=styleEvent(make('div',null,'cal-detail-card event'),item);c.style.borderLeftColor=colors[item.color]||colors.green;if(item.sale){const head=make('div',null,'cal-sale-heading');head.append(make('strong',item.title),saleActions(item));c.append(head);}else c.append(make('strong',item.title));c.append(make('p',item.sale?'Venda registada':item.kind==='reminder'?'Lembrete':'Evento'));if(item.sale){if(item.registeredTime)c.append(make('p','Hora do registo: '+item.registeredTime));else c.append(make('p','Hora do registo indisponível.'));if(item.group)c.append(make('p','Família: '+item.group));}else c.append(make('p',item.allDay?'Todo o dia':(item.start||'')+' – '+(item.end||'')));if(!item.sale&&item.location)c.append(make('p',item.location));if(item.notes)c.append(make('p',item.notes));if(!item.sale){const edit=make('button','Editar','btn small');edit.type='button';edit.addEventListener('click',()=>openEditor(events.find(x=>x.id===item.id)));c.append(edit);}el.append(c);}}
  // As vendas são instantes: a altura de 30 minutos é apenas visual.
