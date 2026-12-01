@@ -16947,5 +16947,15 @@ html[data-theme] body :is(#editUserAvatarPreview,#newUserPhotoPreview,#macAdminE
  });
 })();
 </script>
+<style id="mac-chat-circular-avatars-20261201">
+/* Chat Vision exception: round avatars, including initials, group and photos.
+   Keep the MAC geometry elsewhere and preserve the existing border and status dots. */
+html[data-theme] body #macChatPanel :is(.employee-avatar,.mac-chat-avatar,.mac-chat-avatar-fallback,.mac-chat-message-avatar,.mac-chat-message-avatar-fallback),
+html[data-theme] body #macChatPanel .employee-avatar.employee-avatar:has(> img),
+html[data-theme] body #macChatPanel :is(.employee-avatar,.mac-chat-avatar,.mac-chat-message-avatar) img,
+html[data-theme] body :is(.mac-chat-avatar,.mac-chat-avatar-fallback,.mac-chat-message-avatar,.mac-chat-message-avatar-fallback){
+ border-radius:50%!important;
+}
+</style>
 </body>
 </html>
