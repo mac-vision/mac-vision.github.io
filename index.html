@@ -14860,7 +14860,7 @@ function macUpdateDailyTargetButtons(){
     if(ctx.owner!==session||!macCan('employees.manage',ctx.shopId))throw Error('A sessão mudou.');
     if(ctx.shopId===currentShopId){state.storeDailyTargets=out;macMarkUnsaved();if(!await persist())throw Error('Objetivos pendentes de sincronização.');}
     else {const data=await dataForStore(ctx.shopId);if(ctx.owner!==session||!macCan('employees.manage',ctx.shopId))throw Error('A sessão mudou.');data.storeDailyTargets=out;await writeKey('store:'+ctx.shopId,data);signalMacLocalChange('store',ctx.shopId);}
-    if(ctx.owner===session){renderIOS();syncStoreButton();toast('Objetivos da loja guardados.');dlg.close();}
+    if(ctx.owner===session){dlg.close();toast('Objetivos da loja guardados.');try{renderIOS();}catch(renderError){console.warn('Objetivos guardados; atualização do Quadro IOS:',renderError);}}
    }catch(err){toast(err.message||'Não foi possível guardar os objetivos da loja.',true);}
    finally{busy=false;for(const node of form.querySelectorAll('button,input'))node.disabled=false;}
    return;
