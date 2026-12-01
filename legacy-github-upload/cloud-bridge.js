@@ -992,6 +992,27 @@ function motivationScheduled(storeState,user,date){
  });
 }
 let dailyMotivationBusy=false,dailyMotivationChecked='',dailyWelcomeReady=null;
+function appendDailyMotivationTargets(dialog,person,user){
+ const identity=norm(user?.employee||person.employee||user?.name||person.name||'');
+ const staff=identity?(state.employees||[]).find(e=>norm(e.name)===identity):null;
+ const targets=staff?.dailyTargets||{};
+ const defs=[['points','⚖️ PONDERADOS'],['fixed','🏠 FIXO'],['mobile','📱 MÓVEL'],['marks','🎯 MARCAÇÕES'],['business','💼 + NEGÓCIOS'],['nc','📺 NC'],['alarms','🚨 ALARMES'],['energyTv','⚡ TV'],['attended','👨🏻‍💻 ATD'],['te','📈 TE'],['td','🚨 TD'],['tma','📈 TMA']];
+ const section=document.createElement('section');section.className='daily-targets';section.setAttribute('aria-label','Objetivos diários');
+ const title=document.createElement('h3');title.textContent='🎯 Objetivos diários';section.append(title);
+ const grid=document.createElement('div');grid.className='daily-targets-grid';
+ const fmt=(n,d=2)=>n.toLocaleString('pt-PT',{maximumFractionDigits:d});
+ for(const [key,label] of defs){
+  const n=targets[key];if(typeof n!=='number'||!Number.isFinite(n)||n<0)continue;
+  const item=document.createElement('div');item.className='daily-target-item';
+  const caption=document.createElement('span');caption.textContent=label;
+  const value=document.createElement('strong');
+  value.textContent=key==='tma'?(Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0')):key==='te'||key==='td'?fmt(n)+'%':fmt(n);
+  item.append(caption,value);grid.append(item);
+ }
+ if(grid.childElementCount)section.append(grid);
+ else{const empty=document.createElement('p');empty.className='daily-target-empty';empty.textContent='Ainda não tens objetivos diários definidos.';section.append(empty);}
+ dialog.querySelector('.daily-message').after(section);
+}
 async function showDailyMotivation(){
  if(dailyMotivationBusy||signingOut||dailyWelcomeReady!==session||profile?.role!=='colaborador'||session?.role!=='colaborador'||document.hidden||document.getElementById('macEmployeeWelcome')||document.getElementById('macDailyMotivation'))return;
  const owner=profile.user_id,person=session,shop=currentShopId,date=motivationDate(),key=owner+'|'+date;
@@ -1025,6 +1046,7 @@ async function showDailyMotivation(){
   dialog.querySelector('.daily-date').textContent=new Intl.DateTimeFormat('pt-PT',{timeZone:'Europe/Lisbon',dateStyle:'long'}).format(new Date());
   dialog.querySelector('h3').textContent=copy.title;
   for(const sentence of copy.paragraphs){const p=document.createElement('p');p.textContent=sentence;dialog.querySelector('.daily-paragraphs').append(p);}
+  appendDailyMotivationTargets(dialog,person,user);
   dialog.querySelector('button').addEventListener('click',()=>dialog.close());
   dialog.addEventListener('close',()=>dialog.remove(),{once:true});
   document.body.append(dialog);dialog.showModal();
@@ -1043,6 +1065,14 @@ const dailyStyle=document.createElement('style');dailyStyle.id='mac-daily-motiva
 #macDailyMotivation h3{font-size:16px;line-height:1.4;margin:0 0 14px;text-wrap:balance}
 #macDailyMotivation .daily-paragraphs{display:grid;gap:14px}
 #macDailyMotivation .daily-paragraphs p{font-size:14px;line-height:1.6;color:var(--text);margin:0;text-align:center;word-break:normal;overflow-wrap:normal;hyphens:none!important;-webkit-hyphens:none!important}
+#macDailyMotivation .daily-targets{background:var(--surface2);border:1px solid var(--border);border-radius:14px;padding:13px;margin:0 0 17px;text-align:center}
+#macDailyMotivation .daily-targets h3{margin:0 0 10px}
+#macDailyMotivation .daily-targets-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#macDailyMotivation .daily-target-item{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;border:1px solid var(--border);border-radius:9px;padding:8px;background:var(--surface);text-align:left}
+#macDailyMotivation .daily-target-item span{font-size:10px;font-weight:650;line-height:1.3;overflow-wrap:normal}
+#macDailyMotivation .daily-target-item strong{font-size:14px;color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap}
+#macDailyMotivation .daily-target-empty{color:var(--muted);font-size:12px;margin:0}
+@media(max-width:350px){#macDailyMotivation .daily-targets-grid{grid-template-columns:1fr}}
 #macDailyMotivation button{width:100%;min-height:43px;white-space:normal}
 @media(max-width:380px){#macDailyMotivation{padding:16px}#macDailyMotivation .daily-message{padding:12px}}
 @media(prefers-reduced-motion:no-preference){#macDailyMotivation[open]{animation:macDailyMotivationEnter .24s ease-out}@keyframes macDailyMotivationEnter{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}}
