@@ -196,7 +196,13 @@ let authEpoch=0,signingOut=false,refreshPromise=null,signOutPromise=null;
 const versions=new Map(),bases=new Map(),salesReadCache=new Map();
 const encode=s=>encodeURIComponent(String(s));
 const clone=v=>v===undefined||typeof v==='symbol'?v:structuredClone(v);
-const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+// Compare JSON semantically: Postgres JSONB can reorder object keys.
+function same(a,b){
+ if(a===b)return true;
+ if(a==null||b==null||typeof a!=='object'||typeof b!=='object')return false;
+ if(Array.isArray(a)||Array.isArray(b))return Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>same(v,b[i]));
+ const keys=Object.keys(a);return keys.length===Object.keys(b).length&&keys.every(k=>Object.hasOwn(b,k)&&same(a[k],b[k]));
+}
 // Cache persistente de documentos autorizados, cifrada por sessão/separador.
 const cacheSessionKey='mac-vision-cache-v1';
 const cacheMaxAge=8*60*60*1000;
@@ -484,6 +490,11 @@ function idFor(row,path){
  return null;
 }
 function merge(base,local,remote,path='data'){
+  // Analysis date is a UI selection, not concurrent business data.
+  if(path==='data.selectedDate')return clone(remote===MISSING?local:remote);
+  // A deleted presentation-only schedule row/alias must not be resurrected
+  // by a stale visibility/name edit. Actual shifts and sales keep strict conflicts.
+  if(remote===MISSING&&base!==MISSING&&/^data\.macSchedule(?:Rows|Aliases)ByMonth\.\d{4}-\d{2}\.[^.]+$/.test(path))return MISSING;
  if(same(local,remote))return clone(local);
  if(same(local,base))return clone(remote);
  if(same(remote,base))return clone(local);
@@ -592,7 +603,7 @@ document.addEventListener('submit',async event=>{
 // Revision-guarded JSON changes. Unchanged ticket/import collections never cross the wire.
 function storePatch(before,after){
  if(!before||!after||Array.isArray(before)||Array.isArray(after)||typeof before!=='object'||typeof after!=='object')return null;
- const ops=[], eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+ const ops=[], eq=same;
  for(const k of new Set([...Object.keys(before),...Object.keys(after)])){
   if(!Object.hasOwn(after,k)){ops.push({op:'remove',path:[k]});continue;}
   const a=before[k],v=after[k];
