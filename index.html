@@ -4101,11 +4101,17 @@ function salesKpis(sales){
    result.marks+=qty;
   }
   if(kind==='business'){
-   // Alarmes PME: produtos Empresa, Loja e Edifício, mais identificações PME históricas.
-   const isPmeAlarm=['EMPRESA','LOJA','EDIFICIO','ALARMESPME','ALARMEPME'].includes(name)
-     || /^(?:ALARMES?)(?:EMPRESA|LOJA|EDIFICIO)$/.test(name);
-   if(isPmeAlarm)result.alarmsPme+=qty;
-   else if(name.includes('ALARME')&&!name.includes('ENERGIA'))result.alarms+=qty;
+   // O catálogo guarda "Alarme" no produto e o segmento no Valor (catalogValue).
+   // Classificar também os registos históricos com o segmento diretamente no nome.
+   const product=norm(sale.meta?.catalogProduct),alarmValue=norm(sale.meta?.catalogValue);
+   const pmeNames=new Set(['EMPRESA','LOJA','EDIFICIO','PME','EMPRESARIAL']);
+   const pmeLabel=n=>pmeNames.has(n)||/^(?:ALARMES?)(?:PME|EMPRESA|LOJA|EDIFICIO|EMPRESARIAL)$/.test(n);
+   const energyAlarm=[name,product].some(n=>n.includes('ENERGIA'));
+   const isAlarm=!energyAlarm&&([name,product].some(n=>n.includes('ALARME'))||pmeLabel(name));
+   if(isAlarm){
+    if(pmeLabel(alarmValue)||pmeLabel(name)||pmeLabel(product))result.alarmsPme+=qty;
+    else result.alarms+=qty;
+   }
    if(name.includes('ENERGIA')){
      if(name.includes('STANDALONE'))result.energyStandalone+=qty;
      else if(name.includes('TV')||name==='ENERGIA')result.energy+=qty;
@@ -4136,7 +4142,7 @@ function renderMetrics(){
  const card=(title,n,color,icon,items=[])=>`<div class="surface metric"><div class="ico"><span>${h(title)}</span><span class="symbol">${icon}</span></div><div class="value ${color}">${h(n)}</div>${items.length?`<div class="metric-sub">${chips(items)}</div>`:''}</div>`;
  $('metrics').innerHTML=[
   card('Novos Clientes',value(k.totalNewClients),'blue','🏠',[['NC',k.nc],['1P NET',k.net1p],['DTH ➜ FTTH',k.migDth,true],['Campanha',k.campanha],['📲 Port',k.portIn]]),
-  card('Alarmes',value(k.alarmTotal),'purple','🚨',[['Alarmes Residencial',k.alarms,true],['Alarmes Empresarial',k.alarmsPme,true]]),
+  card('Alarmes',value(k.alarmTotal),'purple','🚨',[['🏠 Alarmes Residencial',k.alarms,true],['🏬 Alarmes PME',k.alarmsPme,true]]),
   card('Marcações',value(k.marks),'orange','🎯',[['Soma',k.markSoma],['Ganha',k.markGanha],['Ações',k.markActions]]),
   card('Energia',value(k.energy+k.energyStandalone),'green','⚡',[['Energia',k.energy,true],['Energia Standalone',k.energyStandalone,true],['Combina',k.combina,true]]),
   card('5P Móvel',value(k.fiveP),'blue','📱',[['Smartphones',k.smartphones,true],['Acessórios',k.accessories],['Películas',k.films],['Seguro',k.insurance],['Retoma',k.trades]]),
