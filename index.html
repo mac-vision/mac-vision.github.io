@@ -5177,7 +5177,7 @@ async function start(){
    const countFor=kind=>rows.filter(x=>x.kind===kind).reduce((sum,x)=>sum+num(x.qty),0);
    const energyAlarm=rows.filter(x=>x.kind==='business'&&norm(x.label).includes('ENERGIA')&&norm(x.label).includes('ALARME')).reduce((sum,x)=>sum+num(x.qty),0);
    return {points:pts,fixed:pointsFor('fixed'),mobile:pointsFor('mobile'),marks:pointsFor('mark'),business:pointsFor('business'),
-    nc:k.nc,alarms:k.alarms,alarmPme:k.alarmsPme,energyTv:k.energyTv||0,energyAlarm,standalone:k.energyStandalone||0,
+    nc:k.nc+k.migDth,alarms:k.alarms,alarmPme:k.alarmsPme,energyTv:k.energyTv||0,energyAlarm,standalone:k.energyStandalone||0,
     var:countFor('var'),tlmk:countFor('tlmk'),attended:att.length,
     te:att.length?100*pts/att.length:null,td:att.length?100*canc.length/att.length:null,
     tma:att.length?avg(att.map(x=>num(x.serviceSec))):null};
@@ -6740,7 +6740,7 @@ window.macCloud.loadGate()
   const sales=isCollaborator()?state.sales.filter(x=>x.date===localTodayIso()):dataSales();
   const tickets=isCollaborator()?state.tickets.filter(x=>x.date===localTodayIso()):dataTickets();
   const defs=[['⚖️|PONDERADOS','points'],['🏠|FIXO','fixed'],['📱|MÓVEL','mobile'],['🎯|MARCAÇÕES','marks'],['💼|+ NEGÓCIOS','business'],['📺|NC','nc'],['🚨|ALARMES','alarms'],['⚡|TV','energyTv'],['👨🏻‍💻|ATD','attended'],['📈|TE','te'],['🚨|TD','td'],['📈|TMA','tma']];
-  const summarize=(rows,ts)=>{const k=salesKpis(rows),att=ts.filter(isTerminated),canc=ts.filter(isCancelled);const pts=rows.reduce((sum,x)=>sum+num(x.points),0);const pointsFor=kind=>rows.filter(x=>x.kind===kind).reduce((sum,x)=>sum+num(x.points),0);const energyAlarm=rows.filter(x=>x.kind==='business'&&norm(x.label).includes('ENERGIA')&&norm(x.label).includes('ALARME')).reduce((sum,x)=>sum+num(x.qty),0);return {points:pts,fixed:pointsFor('fixed'),mobile:pointsFor('mobile'),marks:pointsFor('mark'),business:pointsFor('business'),nc:k.nc,alarms:k.alarms,alarmPme:k.alarmsPme,energyTv:k.energyTv||0,energyAlarm,standalone:k.energyStandalone||0,attended:att.length,te:att.length?100*pts/att.length:null,td:att.length?100*canc.length/att.length:null,tma:att.length?avg(att.map(x=>num(x.serviceSec))):null};};
+  const summarize=(rows,ts)=>{const k=salesKpis(rows),att=ts.filter(isTerminated),canc=ts.filter(isCancelled);const pts=rows.reduce((sum,x)=>sum+num(x.points),0);const pointsFor=kind=>rows.filter(x=>x.kind===kind).reduce((sum,x)=>sum+num(x.points),0);const energyAlarm=rows.filter(x=>x.kind==='business'&&norm(x.label).includes('ENERGIA')&&norm(x.label).includes('ALARME')).reduce((sum,x)=>sum+num(x.qty),0);return {points:pts,fixed:pointsFor('fixed'),mobile:pointsFor('mobile'),marks:pointsFor('mark'),business:pointsFor('business'),nc:k.nc+k.migDth,alarms:k.alarms,alarmPme:k.alarmsPme,energyTv:k.energyTv||0,energyAlarm,standalone:k.energyStandalone||0,attended:att.length,te:att.length?100*pts/att.length:null,td:att.length?100*canc.length/att.length:null,tma:att.length?avg(att.map(x=>num(x.serviceSec))):null};};
   const summary=summarize(sales,tickets);
   const format=(key,value)=>{if(value==null)return '—'; if(key==='te'||key==='td')return nf(value,1)+'%'; if(key==='tma')return secTime(value); return nf(value,pointKeys.has(key)?2:0);};
   const cells=(data,targets=null)=>defs.map(([label,key])=>{
