@@ -1858,7 +1858,12 @@ body.mac-starting:not(.mac-cloud-transition) #macStartupLoading{position:fixed;i
 @media(prefers-reduced-motion:reduce){.mac-loading-spinner{animation-duration:2s}}
 #macCloudTransitionText[hidden]{display:none!important}
 </style>
-</head>
+<style>
+html body #macChatPanel.vision-covered>*{visibility:hidden!important}
+html body #macChatPanel.vision-covered::after{content:"🔒 Chat protegido";position:absolute;inset:0;display:grid;place-items:center;background:#152034;color:white;z-index:2147483647}
+#macChatPanel:not(.vision-covered)::after{content:attr(data-viewer);position:absolute;top:48%;left:50%;transform:translate(-50%,-50%) rotate(-24deg);pointer-events:none;opacity:.14;white-space:nowrap;font:bold 22px Arial;z-index:20}
+@media print{html body #macChatPanel,html body #macChatNudgeNotice{display:none!important}}
+</style></head>
 <body class="mac-starting">
 <div id="macStartupLoading" role="status" aria-label="A carregar MAC Vision"><span class="brand-mark mac-loading-logo" aria-hidden="true">MAC</span><span class="mac-loading-spinner" aria-hidden="true"></span></div>
 <script>try{const m=localStorage.getItem("rc-shared-logo-cache-v1");if(/^[A-Z0-9]{2,6}$/.test(m||""))document.querySelector("#macStartupLoading .brand-mark").textContent=m;}catch(_){}</script>
@@ -10184,6 +10189,8 @@ function macRenderManagerStores(){
       if(!session || !cloudReady || fingerprint!==String(session.id)+'|'+chatStoreId())return;
       if(Array.isArray(data.members))cloudMembers=data.members;
       cloudMessages=Array.isArray(data.messages)?data.messages:[];
+      if(data.serverTime)serverDelta=Date.parse(data.serverTime)-Date.now();
+      expireChat();
       cloudRead=new Set([...(Array.isArray(data.readIds)?data.readIds:[]),...chatReadPending]);
       cloudReceipts=data.receipts||{};
       cloudPresence=data.presence||{};
@@ -10277,9 +10284,49 @@ function macRenderManagerStores(){
     const wasHidden=slot.hidden;slot.hidden=false;if(slot.dataset.markup!==markup||!slot.firstChild){slot.innerHTML=markup;slot.dataset.markup=markup;}if(chatOpen&&wasHidden)chatContentEnter(slot);
   }
   function chatUnread(){return cloudMessages.filter(m=>chatIncoming(m)&&!cloudRead.has(m.id));}
+  let captureUntil=0, expiryTimer, serverDelta=0;
+  const chatPanelNode=el('macChatPanel');
+  function shieldChat(){
+    const covered=document.hidden||!document.hasFocus()||Date.now()<captureUntil;
+    chatPanelNode?.classList.toggle('vision-covered',covered);
+    if(!covered){expireChat();requestAnimationFrame(markReadCloud);}
+  }
+  function captureGuard(e){
+    if(!chatOpen)return;
+    if(e.key==='PrintScreen'||e.code==='PrintScreen'||(e.metaKey&&e.shiftKey&&['KeyS','Digit3','Digit4','Digit5'].includes(e.code))){
+      e.preventDefault();captureUntil=Date.now()+3500;shieldChat();setTimeout(shieldChat,3510);
+    }
+  }
+  for(const event of ['keydown','keyup'])window.addEventListener(event,captureGuard,true);
+  window.addEventListener('blur',()=>chatPanelNode?.classList.add('vision-covered'));
+  window.addEventListener('focus',shieldChat);
+  document.addEventListener('visibilitychange',shieldChat);
+  el('macChatMessages')?.addEventListener('scroll',()=>requestAnimationFrame(markReadCloud),{passive:true});
+  function expireChat(){
+    clearTimeout(expiryTimer);
+    const now=Date.now()+serverDelta, before=cloudMessages.length;
+    let next=Infinity;
+    cloudMessages=cloudMessages.filter(m=>{
+      if(!m.expires_at)return true;
+      const left=Date.parse(m.expires_at)-now;
+      if(left<=0)return false;
+      if(Number.isFinite(left))next=Math.min(next,left);
+      return true;
+    });
+    if(next<Infinity)expiryTimer=setTimeout(expireChat,next+1);
+    if(before!==cloudMessages.length)renderChatCloud();
+  }
   function markReadCloud(){
+    if(!document.hasFocus()||chatPanelNode?.classList.contains('vision-covered')||!chatPanelNode?.getClientRects().length)return;
+    const box=el('macChatMessages'), frame=box?.getBoundingClientRect();
+    if(!frame?.height)return;
+    const seen=new Set();
+    for(const node of box.querySelectorAll('[data-msg-id]')){
+      const r=node.getBoundingClientRect();
+      if(r.height && r.right>0 && r.left<innerWidth && Math.min(r.bottom,frame.bottom,innerHeight)-Math.max(r.top,frame.top,0)>=Math.min(r.height,frame.height)*0.5)seen.add(node.dataset.msgId);
+    }
     if(!cloudReady || !chatOpen || document.hidden || el('macChatPanel')?.hidden || chatPeopleOpen)return;
-    const ids=visibleChatMessages().filter(m=>chatIncoming(m)&&!cloudRead.has(m.id)&&!chatReadPending.has(m.id)).map(m=>m.id);
+    const ids=visibleChatMessages().filter(m=>seen.has(m.id)&&chatIncoming(m)&&!cloudRead.has(m.id)&&!chatReadPending.has(m.id)).map(m=>m.id);
     if(!ids.length)return;
     const owner=cloudUser.id;
     ids.forEach(id=>{cloudRead.add(id);chatReadPending.add(id);});
@@ -10342,7 +10389,7 @@ function macRenderManagerStores(){
       const actions=chatEditMode&&chatCanModerate(m)?'<span class="mac-chat-message-actions"><button type="button" data-cloud-edit="'+escChat(m.id)+'">✏️</button><button type="button" data-cloud-delete="'+escChat(m.id)+'">🗑️</button></span>':'';
       const read=mine&&m.recipient_id&&cloudReceipts[m.id]?.includes(m.recipient_id);
       const status=mine&&m.recipient_id?'<span class="mac-chat-receipt '+(read?'is-read':'is-delivered')+'"> · '+(read?'✓✓ Lida':'✓ Enviada')+'</span>':'';
-      return '<div class="mac-chat-message '+(mine?'own':'')+(isNudge(m)?' mac-chat-nudge-message':'')+(sticker?' mac-chat-sticker-message':'')+'" data-msg-id="'+escChat(m.id)+'" data-sender-id="'+escChat(m.sender_id)+'"><div class="mac-chat-message-head">'+avatarFor(name,chatContactPhoto(m.sender_id),'small')+'<strong>'+escChat(name)+'</strong>'+actions+'</div>'+(groupStore?'<small>'+escChat(groupStore)+'</small>':'')+'<div class="mac-chat-message-body">'+(sticker?stickerMarkup(sticker):isNudge(m)?(mine?'👋 Enviaste um Nudge!':'👋 Recebeste um Nudge!'):escChat(m.body))+'</div><small>'+time+(m.edited_at?' · editada':'')+status+'</small></div>';
+      return '<div class="mac-chat-message '+(mine?'own':'')+(isNudge(m)?' mac-chat-nudge-message':'')+(sticker?' mac-chat-sticker-message':'')+'" data-msg-id="'+escChat(m.id)+'" data-sender-id="'+escChat(m.sender_id)+'"><div class="mac-chat-message-head">'+avatarFor(name,chatContactPhoto(m.sender_id),'small')+'<strong>'+escChat(name)+'</strong>'+actions+'</div>'+(groupStore?'<small>'+escChat(groupStore)+'</small>':'')+'<div class="mac-chat-message-body">'+(sticker?stickerMarkup(sticker):isNudge(m)?(mine?'👋 Enviaste um Nudge!':'👋 Recebeste um Nudge!'):escChat(m.body))+'</div><small>'+time+(m.edited_at?' · editada':'')+status+(m.expires_at?' · ⏳ Apaga às '+new Date(m.expires_at).toLocaleTimeString('pt-PT'):'')+'</small></div>';
     }).join(''):'<div class="smalltext muted mac-chat-empty-state">Ainda não existem mensagens nesta conversa.</div>'):'<div class="smalltext muted mac-chat-empty-state">Não foi possível consultar as mensagens na Cloud.</div>';
     if(history&&history.dataset.markup!==historyMarkup){
       const nearBottom=history.scrollHeight-history.scrollTop-history.clientHeight<70;
@@ -10361,7 +10408,7 @@ function macRenderManagerStores(){
     if(del){del.hidden=!chatManager();del.disabled=!chatEditMode||!hasChatTab();}
     if(el('macChatStoreEnabled')){el('macChatStoreEnabled').checked=currentStoreEnabled();el('macChatStoreEnabled').disabled=!chatManager()||!cloudReady;}
     if(chatPeopleOpen||el('macChatPresenceBtn')?.getAttribute('aria-expanded')==='true'||el('macChatStickerButton')?.getAttribute('aria-expanded')==='true')positionChatPopovers();
-    markReadCloud();setChatStatus(cloudReady?'● Cloud · ligado':cloudReason,cloudReady);saveChatMemory();
+    chatPanelNode.dataset.viewer=cloudUser?.id?memberName(cloudUser.id):'';requestAnimationFrame(markReadCloud);setChatStatus(cloudReady?'● Cloud · ligado':cloudReason,cloudReady);saveChatMemory();
   }
   el('macChatBubble')?.addEventListener('click',event=>{
     if(!session||!event.isTrusted)return;
