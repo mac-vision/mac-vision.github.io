@@ -1861,7 +1861,7 @@ body.mac-starting:not(.mac-cloud-transition) #macStartupLoading{position:fixed;i
 <style>
 html body #macChatPanel.vision-covered>*{visibility:hidden!important}
 html body #macChatPanel.vision-covered::after{content:"🔒 Chat protegido";position:absolute;inset:0;display:grid;place-items:center;background:#152034;color:white;z-index:2147483647}
-#macChatPanel:not(.vision-covered)::after{content:attr(data-viewer);position:absolute;top:48%;left:50%;transform:translate(-50%,-50%) rotate(-24deg);pointer-events:none;opacity:.14;white-space:nowrap;font:bold 22px Arial;z-index:20}
+#macChatPanel:not(.vision-covered)::after{content:"";position:absolute;top:48%;left:50%;transform:translate(-50%,-50%);pointer-events:none;width:min(42%,160px);aspect-ratio:1;border-radius:50%;opacity:.055;background:var(--vision-viewer-photo,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg fill='%23708090'%3E%3Ccircle cx='50' cy='30' r='21'/%3E%3Cpath d='M8 100a42 42 0 0 1 84 0Z'/%3E%3C/g%3E%3C/svg%3E")) center/cover no-repeat;z-index:20}
 @media print{html body #macChatPanel,html body #macChatNudgeNotice{display:none!important}}
 </style></head>
 <body class="mac-starting">
@@ -10408,7 +10408,10 @@ function macRenderManagerStores(){
     if(del){del.hidden=!chatManager();del.disabled=!chatEditMode||!hasChatTab();}
     if(el('macChatStoreEnabled')){el('macChatStoreEnabled').checked=currentStoreEnabled();el('macChatStoreEnabled').disabled=!chatManager()||!cloudReady;}
     if(chatPeopleOpen||el('macChatPresenceBtn')?.getAttribute('aria-expanded')==='true'||el('macChatStickerButton')?.getAttribute('aria-expanded')==='true')positionChatPopovers();
-    chatPanelNode.dataset.viewer=cloudUser?.id?memberName(cloudUser.id):'';requestAnimationFrame(markReadCloud);setChatStatus(cloudReady?'● Cloud · ligado':cloudReason,cloudReady);saveChatMemory();
+    const viewerPhoto=cloudUser?.id?chatContactPhoto(cloudUser.id):'';
+    const watermark=typeof viewerPhoto==='string' && viewerPhoto.length<220000 && /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(viewerPhoto)?'url("'+viewerPhoto+'")':'';
+    if(chatPanelNode.style.getPropertyValue('--vision-viewer-photo')!==watermark)chatPanelNode.style.setProperty('--vision-viewer-photo',watermark);
+    requestAnimationFrame(markReadCloud);setChatStatus(cloudReady?'● Cloud · ligado':cloudReason,cloudReady);saveChatMemory();
   }
   el('macChatBubble')?.addEventListener('click',event=>{
     if(!session||!event.isTrusted)return;
