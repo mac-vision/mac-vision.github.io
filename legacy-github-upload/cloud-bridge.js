@@ -715,6 +715,54 @@ async function remove(key){
  await authRequest('/rest/v1/mac_vision_docs?key=eq.'+encode(key),{method:'DELETE'});
  versions.delete(key);bases.delete(key);
 }
+// Keep the credential as a string, including leading zeroes. Never persist it.
+function prepareLoginPassword(input){
+ const bar=document.createElement('div'),count=document.createElement('span');
+ bar.style.cssText='display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:13px';
+ count.id='macCloudPasswordCount';count.style.marginRight='auto';
+ input.setAttribute('aria-describedby',count.id);
+ input.inputMode='numeric';input.autocapitalize='none';input.spellcheck=false;
+ input.setAttribute('autocorrect','off');
+ function control(){
+  const b=document.createElement('button');
+  b.type='button';b.setAttribute('aria-controls',input.id);
+  b.style.cssText='background:none;border:0;color:inherit;text-decoration:underline;font:inherit;min-height:40px;padding:0 4px;cursor:pointer';
+  return b;
+ }
+ const keyboard=control(),toggle=control();
+ bar.append(count,keyboard,toggle);input.after(bar);
+ let timer;
+ function mask(){
+  clearTimeout(timer);
+  if(input.type!=='password')input.type='password';
+  toggle.textContent='Mostrar';toggle.setAttribute('aria-label','Mostrar palavra-passe');
+ }
+ function refresh(){
+  const value=input.value;
+  count.textContent=/^[0-9]*$/.test(value)?value.length+(value.length===1?' dígito':' dígitos'):
+   /\s/.test(value)?'Contém espaços':'Contém outros caracteres';
+  toggle.disabled=!value;
+  if(!value)mask();
+ }
+ function reset(){
+  mask();input.value='';input.inputMode='numeric';keyboard.textContent='Usar letras';refresh();
+ }
+ keyboard.addEventListener('click',()=>{
+  const text=input.inputMode==='numeric';
+  input.inputMode=text?'text':'numeric';keyboard.textContent=text?'Usar números':'Usar letras';input.focus();
+ });
+ toggle.addEventListener('click',()=>{
+  if(input.type==='text'||!input.value)return mask();
+  input.type='text';toggle.textContent='Ocultar';toggle.setAttribute('aria-label','Ocultar palavra-passe');
+  timer=setTimeout(mask,10000);
+ });
+ input.addEventListener('input',refresh);input.addEventListener('change',refresh);
+ document.addEventListener('visibilitychange',mask);window.addEventListener('pagehide',mask);
+ reset();
+ return {reset,mask,dispose(){
+  reset();document.removeEventListener('visibilitychange',mask);window.removeEventListener('pagehide',mask);
+ }};
+}
 function loadGate(){
  return new Promise((resolve,reject)=>{
   const el=gate();
@@ -723,6 +771,7 @@ function loadGate(){
   const roleInput=document.getElementById('macCloudRole'),nameInput=document.getElementById('macCloudName'),retry=document.getElementById('macCloudRetry'),loginButton=document.getElementById('macCloudAuthButton');
   const storeInput=document.getElementById('macCloudOriginalStore'),storeField=document.getElementById('macCloudOriginalStoreField'),userLabel=form.querySelector('label[for="macCloudName"]');
   const passwordInput=document.getElementById('macCloudPassword'),passwordField=passwordInput.closest('.auth-step'),userField=nameInput.closest('.auth-step');
+  const credential=prepareLoginPassword(passwordInput);
   const collaborator=()=>roleInput.value==='colaborador';
   let listRequest=0,photoRequest=0;
   const photoBox=document.getElementById('macCloudUserPhoto');
@@ -778,7 +827,7 @@ function loadGate(){
     storeField.hidden=!showStore;userField.hidden=!showUser;
     passwordField.hidden=!showPassword;passwordInput.disabled=!showPassword;
     loginButton.hidden=!showPassword;loginButton.disabled=!showPassword;
-    if(!showPassword)passwordInput.value='';
+    if(!showPassword)credential.reset();
   }
   function resetNames(label){
     clearUserPreview();nameInput.disabled=true;nameInput.replaceChildren(new Option(label,''));syncLoginButton();
@@ -821,18 +870,18 @@ function loadGate(){
     }finally{if(req===listRequest)syncLoginButton();}
   }
   function changeRole(){
-    passwordInput.value='';storeField.hidden=!collaborator();storeInput.required=collaborator();
+    credential.reset();storeField.hidden=!collaborator();storeInput.required=collaborator();
     storeInput.disabled=true;storeInput.replaceChildren(new Option('Selecionar loja',''));
     if(userLabel)userLabel.textContent=collaborator()?'Colaborador':'User';
     document.getElementById('macCloudRecovery').hidden=true;
     if(collaborator())void loadShops();else void loadUsers();
   }
   roleInput.addEventListener('change',changeRole);
-  storeInput.addEventListener('change',()=>{passwordInput.value='';void loadUsers();});
-  nameInput.addEventListener('change',()=>{passwordInput.value='';status('');void loadUserPreview();syncLoginButton();});
+  storeInput.addEventListener('change',()=>{credential.reset();void loadUsers();});
+  nameInput.addEventListener('change',()=>{credential.reset();status('');void loadUserPreview();syncLoginButton();});
   retry.addEventListener('click',()=>{if(collaborator()&&storeInput.disabled)void loadShops();else void loadUsers();});
   syncLoginButton();
-  const finish=()=>{if(window.matchMedia('(max-width:900px)').matches&&el.contains(document.activeElement))document.activeElement.blur();beginTransition('');el.restoreOriginal();resolve();};
+  const finish=()=>{if(window.matchMedia('(max-width:900px)').matches&&el.contains(document.activeElement))document.activeElement.blur();credential.dispose();beginTransition('');el.restoreOriginal();resolve();};
   document.getElementById('macCloudRecovery').addEventListener('submit',async e=>{
    e.preventDefault();const button=e.currentTarget.querySelector('button'),pw=document.getElementById('macCloudRecoveryPassword');button.disabled=true;status('');
    try{const t=await raw('/auth/v1/token?grant_type=password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:document.getElementById('macCloudRecoveryEmail').value.trim(),password:pw.value})});sessionSave(t);await loadProfile();if(profile?.role!=='admin'||profile.app_user_id)throw Error('Conta sem autorização de configuração inicial.');const rows=await authRequest('/rest/v1/mac_vision_directory?select=shop_id&limit=1');if(rows.length)throw Error('A aplicação já está configurada.');finish();}catch(e){sessionSave(null);profile=null;access=[];status('Não foi possível recuperar a configuração: '+e.message);}finally{pw.value='';button.disabled=false;}
@@ -852,15 +901,16 @@ function loadGate(){
   document.getElementById('macCloudBack').addEventListener('click',async()=>{try{await authRequest('/auth/v1/logout',{method:'POST'})}catch{}sessionSave(null);profile=null;access=[];selectedCloudShop='';shopForm.hidden=true;form.hidden=false;changeRole();});
   form.addEventListener('submit',async e=>{
    e.preventDefault();const button=document.getElementById('macCloudAuthButton');if(button.disabled||button.hidden)return;button.disabled=true;status('');
-   const pw=document.getElementById('macCloudPassword');
-    if(window.matchMedia('(max-width:900px)').matches)pw.blur();
+   const password=passwordInput.value;
+   credential.mask();
+   if(window.matchMedia('(max-width:900px)').matches)passwordInput.blur();
    try{
     const name=document.getElementById('macCloudName').value.trim(),role=document.getElementById('macCloudRole').value;
     const shopId=role==='colaborador'?storeInput.value:undefined;
     if(role==='colaborador'&&!shopId)throw Error('Seleciona a loja.');
-    const t=await raw('/functions/v1/mac-vision-name-login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,role,password:pw.value,...(shopId?{shopId}:{})})});
+    const t=await raw('/functions/v1/mac-vision-name-login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,role,password,...(shopId?{shopId}:{})})});
     sessionSave(t);await loadProfile();await chooseShop(shopId);
-   }catch(err){sessionSave(null);profile=null;access=[];const invalid=/^(?:Utilizador, perfil ou palavra-passe inválidos\.?|Palavra-passe incorreta\.?|Password incorreta\.?)$/i.test(String(err.message||'').trim());if(invalid&&typeof window.macShowNoPermissionPopup==='function'){status('');window.macShowNoPermissionPopup('password');}else status('Não foi possível entrar: '+err.message);}finally{pw.value='';syncLoginButton();}
+   }catch(err){sessionSave(null);profile=null;access=[];const invalid=/^(?:Utilizador, perfil ou palavra-passe inválidos\.?|Palavra-passe incorreta\.?|Password incorreta\.?)$/i.test(String(err.message||'').trim());if(invalid&&typeof window.macShowNoPermissionPopup==='function'){status('');window.macShowNoPermissionPopup('password');}else status('Não foi possível entrar: '+err.message);}finally{credential.reset();syncLoginButton();}
   });
   (async()=>{
    const cached=sessionGet();if(!cached?.access_token)return;
