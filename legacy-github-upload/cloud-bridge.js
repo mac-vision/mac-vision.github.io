@@ -50,9 +50,6 @@ mobileMotionStyle.textContent=`
  #mainApp .sidebar #mobileMenuToggle .mobile-menu-bars i{transition:transform 240ms ease,opacity 180ms ease}
  #mainApp .sidebar #mobileMenuToggle{transition:background-color 180ms ease,transform 120ms ease}
  #mainApp .sidebar #mobileMenuToggle:active{transform:scale(.94)}
- /* Keep the chat launcher out of the open navigation drawer without changing unread state. */
- body:has(#mainApp .sidebar.mobile-open) #macChatBubble{visibility:hidden!important;pointer-events:none!important;opacity:0!important}
- body:has(#mainApp .sidebar.mobile-open) #macChatPanel{visibility:hidden!important;pointer-events:none!important;opacity:0!important}
 }
 @media(max-width:900px) and (prefers-reduced-motion:reduce){
  #mainApp .sidebar #macMobileDrawer,#mainApp .sidebar.mobile-open #macMobileDrawer,html body #macMobileBackdrop,html body #macMobileBackdrop.is-open,#mainApp .sidebar #mobileMenuToggle,#mainApp .sidebar #mobileMenuToggle .mobile-menu-bars i{transition:none!important;transform:none}
@@ -84,12 +81,6 @@ document.head.appendChild(mobileStatusBarStyle);
   html body:has(#mainApp:not(.is-locked)) .toast[popover].show:popover-open{
    top:max(calc(var(--mac-mobile-header-bottom,calc(70px + env(safe-area-inset-top,0px))) + 14px),var(--mac-toast-top,0px))!important;
    bottom:auto!important;
-  }
-  html body:has(#mainApp:not(.is-locked)) #macChatNudgeNotice{
-   top:calc(var(--mac-mobile-header-bottom,calc(70px + env(safe-area-inset-top,0px))) + 14px)!important;
-   right:max(12px,env(safe-area-inset-right,0px))!important;
-   width:min(330px,calc(100vw - 24px))!important;
-   box-sizing:border-box!important;
   }
  }
  `;
@@ -1309,88 +1300,17 @@ async function removeAttachment(id,shopId){
  const r=await fetch(endpoint+'/storage/v1/object/mac-vision-attachments/'+path,{method:'DELETE',headers:{apikey:cfg.publishableKey,Authorization:'Bearer '+tokens.access_token}});
  if(!r.ok&&r.status!==404)throw errorFrom(await r.json().catch(()=>({})),r.status);
 }
-// Native notification display for incoming Cloud chat messages while the page is running.
-const notificationBase=new URL('../',document.currentScript?.src||location.href);
-let notificationRegistration=null,notificationOwner='',notificationMembers=[],notificationSeen=new Set(),notificationBaselined=false;
-const notificationSupported=()=>window.isSecureContext&&'serviceWorker' in navigator&&'Notification' in window;
-const notificationKey=()=>notificationOwner?'mac-chat-native-notifications:'+notificationOwner:'';
-function nativeEnabled(){try{return !!notificationKey()&&localStorage.getItem(notificationKey())==='1';}catch{return false}}
-function nativePreference(on){try{if(notificationKey())localStorage.setItem(notificationKey(),on?'1':'0');}catch{}}
-function syncNativeButton(){
- for(const b of document.querySelectorAll('[data-mac-native-notifications]')){
-  const on=notificationSupported()&&Notification.permission==='granted'&&nativeEnabled();
-  b.checked=on;
- }
-}
-function notificationFeedback(message){if(typeof toast==='function')toast(message);else alert(message);}
-async function nativeRegistration(){
- if(!notificationSupported())throw Error('Notificações indisponíveis neste navegador.');
- if(!notificationRegistration)notificationRegistration=navigator.serviceWorker.register(new URL('mac-notifications-sw.js',notificationBase),{scope:notificationBase.href}).then(()=>navigator.serviceWorker.ready).catch(e=>{notificationRegistration=null;throw e;});
- return notificationRegistration;
-}
-function installNativeNotificationControls(){
+const appBase=new URL('../',document.currentScript?.src||location.href);
+function installAppMetadata(){
  if(!document.querySelector('link[rel="manifest"]')){
-  const link=document.createElement('link');link.rel='manifest';link.href=new URL('mac-notifications.webmanifest',notificationBase).href;document.head.append(link);
+  const link=document.createElement('link');link.rel='manifest';link.href=new URL('mac-notifications.webmanifest',appBase).href;document.head.append(link);
  }
  if(!document.querySelector('link[rel="apple-touch-icon"]')){
-  const link=document.createElement('link');link.rel='apple-touch-icon';link.href=new URL('public/apple-touch-icon.png',notificationBase).href;document.head.append(link);
+  const link=document.createElement('link');link.rel='apple-touch-icon';link.href=new URL('public/apple-touch-icon.png',appBase).href;document.head.append(link);
  }
- if(notificationSupported())void nativeRegistration().catch(()=>{});
- const audioRow=document.querySelector('[data-mac-audio="chatNotify"]')?.closest('.mac-switch-row');
- if(audioRow&&!document.querySelector('[data-mac-native-notifications]')){
-  const row=document.createElement('label');row.className='mac-switch-row';
-  const description=document.createElement('span');description.innerHTML='<strong>Notificações do dispositivo</strong><small>Receber avisos do Chat Vision na central de notificações do iPhone ou Android</small>';
-  const button=document.createElement('input');button.type='checkbox';button.dataset.macNativeNotifications='1';button.setAttribute('aria-label','Notificações do dispositivo');
-  button.addEventListener('change',async()=>{
-   if(!notificationOwner){syncNativeButton();notificationFeedback('Inicia sessão e aguarda a ligação ao Chat Vision.');return;}
-   if(!button.checked){nativePreference(false);syncNativeButton();return;}
-   if(!notificationSupported()){syncNativeButton();notificationFeedback('No iPhone, adiciona o MAC Vision ao ecrã principal pelo Safari e abre-o a partir do ícone. No Android, utiliza o Chrome.');return;}
-   const owner=notificationOwner;button.disabled=true;
-   try{
-    // Call the permission prompt directly from the click, before waiting on registration.
-    const permission=Notification.permission==='granted'?'granted':await Notification.requestPermission();
-    if(permission!=='granted'){notificationFeedback('Autoriza as notificações nas definições do dispositivo ou do navegador.');return;}
-    const reg=await nativeRegistration();if(owner!==notificationOwner||!tokens)return;nativePreference(true);syncNativeButton();
-    await reg.showNotification('MAC Vision · Chat Vision',{body:'Notificações do dispositivo ativadas.',icon:new URL('public/apple-touch-icon.png',notificationBase).href,tag:'mac-chat-notification-test'});
-   }catch(e){if(owner===notificationOwner)nativePreference(false);notificationFeedback('Não foi possível ativar as notificações. '+e.message);}finally{button.disabled=false;syncNativeButton();}
-  });
-  row.append(description,button);audioRow.after(row);
- }
- syncNativeButton();
 }
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',installNativeNotificationControls,{once:true});else installNativeNotificationControls();
-function observeNativeChat(action,args,result){
- if(!tokens||!profile)return;
- if(action==='hello'){
-  const owner=String(result?.user?.id||'');
-  if(owner!==notificationOwner){notificationOwner=owner;notificationSeen.clear();notificationBaselined=false;}
-  notificationMembers=Array.isArray(result?.members)?result.members:[];syncNativeButton();
-  return;
- }
- if(action!=='load'||!notificationOwner||!Array.isArray(result?.messages))return;
- if(Array.isArray(result.members))notificationMembers=result.members;
- const read=new Set(result.readIds||[]),memberships=new Set(notificationMembers.filter(m=>String(m.user_id)===notificationOwner&&m.active!==false).map(m=>String(m.store_id)));
- const incoming=result.messages.filter(m=>m.id!=null&&!m.deleted_at&&String(m.sender_id)!==notificationOwner&&!read.has(m.id)&&!notificationSeen.has(m.id)&&(String(m.recipient_id)===notificationOwner||m.recipient_id==null&&memberships.has(String(m.store_id))));
- for(const m of result.messages)notificationSeen.add(m.id);
- if(notificationSeen.size>4000)notificationSeen=new Set(result.messages.map(m=>m.id));
- if(!notificationBaselined){notificationBaselined=true;return;}
- if(!incoming.length||!notificationSupported()||Notification.permission!=='granted'||!nativeEnabled())return;
- const ownMember=notificationMembers.find(m=>String(m.user_id)===notificationOwner&&String(m.store_id)===String(args.storeId));
- if(result.settings?.[args.storeId]===false&&ownMember?.role==='colaborador')return;
- const chatPanel=document.getElementById('macChatPanel');
- if(!document.hidden&&chatPanel?.classList.contains('mac-chat-manually-open')&&!chatPanel.hidden)return;
- const latest=incoming[incoming.length-1],owner=notificationOwner;
- void nativeRegistration().then(reg=>{
-  if(!tokens||owner!==notificationOwner||!nativeEnabled())return;
-  return reg.showNotification('MAC Vision · Chat Vision',{body:incoming.length===1?'Recebeste uma nova mensagem.':'Recebeste '+incoming.length+' novas mensagens.',icon:new URL('public/apple-touch-icon.png',notificationBase).href,tag:'mac-chat-'+String(latest.id)});
- }).catch(()=>{});
-}
-async function chat(action,args={}){
- const result=await authRequest('/rest/v1/rpc/mac_vision_chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_action:action,p_args:args})});
- try{observeNativeChat(action,args,result);}catch(e){console.warn('Notificações do dispositivo indisponíveis.');}
- return result;
-}
-window.macCloud={readAppearance:async()=>{const rows=await authRequest('/rest/v1/mac_vision_appearance_preferences?select=preferences&limit=1');return rows?.[0]?.preferences||null;},saveAppearance:patch=>authRequest('/rest/v1/rpc/mac_vision_save_appearance',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_patch:patch})}),mailUnread:()=>authRequest('/rest/v1/rpc/mac_mail_unread_count',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}),mail:(action,args={})=>action==='contacts'?authRequest('/functions/v1/mac-vision-mail-contacts',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}):authRequest('/rest/v1/rpc/mac_vision_mail',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_action:action,p_args:args})}),shared,get,peekStore,peekSales,put,stagePending,readPending,clearPending,reconcile:merge,remove,readBrand,loadGate,autoLogin,bindIdentity,signOut,factoryReset,chat,beginTransition,endTransition,uploadAttachment,downloadAttachment,removeAttachment,
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',installAppMetadata,{once:true});else installAppMetadata();
+window.macCloud={readAppearance:async()=>{const rows=await authRequest('/rest/v1/mac_vision_appearance_preferences?select=preferences&limit=1');return rows?.[0]?.preferences||null;},saveAppearance:patch=>authRequest('/rest/v1/rpc/mac_vision_save_appearance',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_patch:patch})}),mailUnread:()=>authRequest('/rest/v1/rpc/mac_mail_unread_count',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}),mail:(action,args={})=>action==='contacts'?authRequest('/functions/v1/mac-vision-mail-contacts',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}):authRequest('/rest/v1/rpc/mac_vision_mail',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_action:action,p_args:args})}),shared,get,peekStore,peekSales,put,stagePending,readPending,clearPending,reconcile:merge,remove,readBrand,loadGate,autoLogin,bindIdentity,signOut,factoryReset,beginTransition,endTransition,uploadAttachment,downloadAttachment,removeAttachment,
  get profile(){return profile},get access(){return access},get session(){return tokens},get lastCloudError(){return lastCloudError}
 };
 })();

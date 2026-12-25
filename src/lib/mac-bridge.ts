@@ -331,55 +331,15 @@ export function mountMacBridge(frame: HTMLIFrameElement) {
       if(r.error)throw r.error;
       return true;
     }
-    if(name==='hello'){
-      const members=await supabase.from('mac_memberships').select('*');
-      const accounts=await supabase.from('mac_accounts').select('id,name');
-      const settings=await supabase.from('mac_chat_settings').select('*');
-      return {user:{id:me.id},members:(members.data||[]).map(m=>({...m,display_name:accounts.data?.find(a=>a.id===m.user_id)?.name||'',active:true})),settings:Object.fromEntries((settings.data||[]).map(s=>[s.store_id,s.enabled]))};
-    }
-    if(name==='load'){
-      const messages=[];for(let offset=0;;offset+=500){
-        const r=await supabase.from('mac_messages').select('*').eq('wallet_id',walletId).order('created_at').order('id').range(offset,offset+499);
-        if(r.error)throw r.error;messages.push(...r.data);if(r.data.length<500)break;
-      }
-      const receipts:Record<string,string[]>={};const ownReads:string[]=[];
-      for(let offset=0;;offset+=500){const r=await supabase.from('mac_reads').select('message_id,user_id').order('message_id').order('user_id').range(offset,offset+499);
-        if(r.error)throw r.error;for(const row of r.data){(receipts[row.message_id]||=[]).push(row.user_id);if(row.user_id===me.id)ownReads.push(row.message_id);}if(r.data.length<500)break;
-      }
-      const presence=await supabase.from('mac_presence').select('*');
-      const settings=await supabase.from('mac_chat_settings').select('*');
-      return {messages,readIds:ownReads,receipts,presence:Object.fromEntries((presence.data||[]).map(u=>[u.user_id,u.last_seen])),settings:Object.fromEntries((settings.data||[]).map(s=>[s.store_id,s.enabled]))};
-    }
-    if(name==='send'){
-      const result=await supabase.from('mac_messages').insert({wallet_id:walletId,store_id:p.storeId,sender_id:me.id,recipient_id:p.recipientId||null,body:String(p.body).slice(0,1000)});
-      if(result.error)throw result.error;return true;
-    }
-    if(name==='read-messages'){
-      const result=await supabase.from('mac_reads').upsert((p.ids||[]).map((id:string)=>({message_id:id,user_id:me.id})));
-      if(result.error)throw result.error;return true;
-    }
-    // Background chat timers are not human activity; presence is written only by 'human-presence'.
-    if(name==='presence')return true;
     if(name==='human-presence'){const at=Math.min(Number(p.at)||Date.now(),Date.now());const r=await supabase.from('mac_presence').upsert({user_id:me.id,wallet_id:me.wallet_id,last_seen:new Date(at).toISOString()});if(r.error)throw r.error;return true;}
     if(name==='presence-list'){const r=await supabase.from('mac_presence').select('user_id,last_seen');if(r.error)throw r.error;return Object.fromEntries(r.data.map(u=>[u.user_id,u.last_seen]));}
-    if(name==='admin-moderate'){const r=await supabase.rpc('mac_moderate_message',{m:String(p.messageId),b:p.body===null?null as any:String(p.body)});if(r.error)throw r.error;return true;}
-    if(name==='legacy-presence'){const r=await supabase.from('mac_presence').upsert({user_id:me.id,wallet_id:me.wallet_id,last_seen:new Date().toISOString()});if(r.error)throw r.error;return true;}
-    if(name==='set_store_enabled'){const r=await supabase.from('mac_chat_settings').upsert({store_id:p.storeId,enabled:!!p.enabled});if(r.error)throw r.error;return true;}
-    if(name==='moderate'){
-      const r=await supabase.from('mac_messages').update(p.body===null?{deleted_at:new Date().toISOString()}:{body:String(p.body).slice(0,1000),edited_at:new Date().toISOString()}).eq('id',p.messageId).eq('sender_id',me.id).select('id');
-      if(r.error||!r.data?.length)throw Error('Só podes editar as tuas mensagens.');return true;
-    }
-    if(name==='delete_conversation'){
-      const r=await supabase.from('mac_messages').update({deleted_at:new Date().toISOString()}).in('id',p.ids||[]).eq('sender_id',me.id).select('id');
-      if(r.error)throw r.error;return {count:r.data.length};
-    }
     throw Error('Esta operação Cloud ainda não está disponível; nenhum dado foi alterado.');
   }
   async function listener(event:MessageEvent){
     if(event.origin!==window.location.origin||event.source!==frame.contentWindow)return;
-    const d=event.data;if(d?.kind!=='request'||(!d.macVisionBridge&&!d.macVisionChatBridge))return;
-    const marker=d.macVisionChatBridge?{macVisionChatBridge:1}:{macVisionBridge:1};
-    try{const result=await action(d.macVisionChatBridge&&d.action==='read'?'read-messages':d.action,d.payload||{});send({...marker,kind:'response',id:d.id,action:d.action,result});}
+    const d=event.data;if(d?.kind!=='request'||!d.macVisionBridge)return;
+    const marker={macVisionBridge:1};
+    try{const result=await action(d.action,d.payload||{});send({...marker,kind:'response',id:d.id,action:d.action,result});}
     catch(error){const kind=syncErrorKind(error);const raw=error&&typeof error==='object'&&'message' in error?error.message:error;const message=kind==='session'?'A sessão terminou. Inicia sessão novamente.':kind==='permission'?'Sem permissão para esta operação.':kind==='limit'?'Demasiadas operações. Aguarda antes de tentar novamente.':kind==='service'?'A Cloud está temporariamente indisponível. Tenta novamente.':friendlyError(raw);send({...marker,kind:'response',id:d.id,action:d.action,error:message,errorKind:kind});}
   }
   window.addEventListener('message',listener);
@@ -401,11 +361,7 @@ export function mountMacBridge(frame: HTMLIFrameElement) {
     const key=row?.store_id?'store:'+row.store_id:'';
     if(key)readCache.delete(key);else readCache.clear();
     send({macVisionBridge:1,kind:'event',event:'data-changed',key});
-  }).on('postgres_changes',{event:'*',schema:'public',table:'mac_messages'},payload=>{
-    send({macVisionChatBridge:1,kind:'event',event:'messages-changed'});
-    const m=payload.new as any;
-    if(payload.eventType==='INSERT'&&m?.id)send({macVisionBridge:1,kind:'event',event:'message-new',message:{id:m.id,sender_id:m.sender_id,recipient_id:m.recipient_id}});
-  }).on('postgres_changes',{event:'*',schema:'public',table:'mac_reads'},()=>send({macVisionChatBridge:1,kind:'event',event:'messages-changed'})).on('postgres_changes',{event:'*',schema:'public',table:'profiles'},()=>send({macVisionBridge:1,kind:'event',event:'preferences-changed'})).on('postgres_changes',{event:'*',schema:'public',table:'mac_accounts'},()=>send({macVisionBridge:1,kind:'event',event:'registry-changed'})).on('postgres_changes',{event:'*',schema:'public',table:'mac_wallets'},()=>send({macVisionBridge:1,kind:'event',event:'registry-changed'})).on('postgres_changes',{event:'*',schema:'public',table:'mac_stores'},()=>send({macVisionBridge:1,kind:'event',event:'registry-changed'})).on('postgres_changes',{event:'*',schema:'public',table:'mac_memberships'},()=>send({macVisionBridge:1,kind:'event',event:'registry-changed'})).on('postgres_changes',{event:'*',schema:'public',table:'mac_chat_settings'},()=>send({macVisionChatBridge:1,kind:'event',event:'messages-changed'})).on('postgres_changes',{event:'*',schema:'public',table:'mac_presence'},()=>send({macVisionChatBridge:1,kind:'event',event:'presence-changed'})).subscribe(status=>{
+  }).on('postgres_changes',{event:'*',schema:'public',table:'profiles'},()=>send({macVisionBridge:1,kind:'event',event:'preferences-changed'})).on('postgres_changes',{event:'*',schema:'public',table:'mac_accounts'},()=>send({macVisionBridge:1,kind:'event',event:'registry-changed'})).on('postgres_changes',{event:'*',schema:'public',table:'mac_wallets'},()=>send({macVisionBridge:1,kind:'event',event:'registry-changed'})).on('postgres_changes',{event:'*',schema:'public',table:'mac_stores'},()=>send({macVisionBridge:1,kind:'event',event:'registry-changed'})).on('postgres_changes',{event:'*',schema:'public',table:'mac_memberships'},()=>send({macVisionBridge:1,kind:'event',event:'registry-changed'})).subscribe(status=>{
     if(disposed)return;
     const live=status==='SUBSCRIBED';
     // Any gap in Realtime may hide changes: drop the cache and let the document re-read from Cloud.
@@ -414,7 +370,6 @@ export function mountMacBridge(frame: HTMLIFrameElement) {
       send({macVisionBridge:1,kind:'event',event:'data-changed'});
       send({macVisionBridge:1,kind:'event',event:'data-changed',key:'commission:files'});
       send({macVisionBridge:1,kind:'event',event:'preferences-changed'});
-      send({macVisionChatBridge:1,kind:'event',event:'messages-changed'});
     }
     realtimeLive=live;
     send({macVisionBridge:1,kind:'event',event:'sync-channel',live});

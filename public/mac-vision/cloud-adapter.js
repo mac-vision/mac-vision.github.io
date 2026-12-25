@@ -29,7 +29,7 @@ window.addEventListener('message',event=>{
   if(next&&!sameState(next,state)){const d=state.selectedDate;state=shape(next);state.selectedDate=d;render();}
  })().catch(console.warn);}
 });
-// Fotografias únicas por ID Cloud: aplicadas ao registo, aos colaboradores ligados e ao Chat Vision sem recarregar.
+// Fotografias únicas por ID Cloud: aplicadas ao registo e aos colaboradores ligados sem recarregar.
 function macApplyPhotos(map){
  const nm=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
  for(const list of [macCloudDirectory?.stores,typeof shopRegistry!=='undefined'?shopRegistry:null])for(const s of list||[])for(const u of s.users||[])if(u?.id&&map[u.id])u.photo=map[u.id];
@@ -180,7 +180,7 @@ deleteLocalStore=async function(shopId){
  const shop=shopRegistry.find(s=>s.id===shopId);if(!shop)return;
  if(shop.id===currentShopId)return toast('Não podes apagar a loja da sessão atual. Entra primeiro noutra loja.',true);
  if(shopRegistry.length<=1)return toast('É necessário manter pelo menos uma loja.',true);
- if(!confirm('Arquivar a loja «'+shop.name+'»? A loja deixa de estar ativa; vendas, senhas, escalas, chat e comissionamento ficam preservados na Cloud.'))return;
+ if(!confirm('Arquivar a loja «'+shop.name+'»? A loja deixa de estar ativa; vendas, senhas, escalas e comissionamento ficam preservados na Cloud.'))return;
  if(prompt('Para confirmar, escreve exatamente o nome da loja: '+shop.name)!==shop.name)return toast('Eliminação cancelada.',true);
  try{
   await macRPC('delete-store',{storeId:shopId});
@@ -230,7 +230,7 @@ loginToStore=async function(){
  return result;
 };
 
-// Session inactivity (30 min), cross-tab logout, Cloud health light and chat status dot.
+// Session inactivity (30 min), cross-tab logout, Cloud health light.
 const MAC_IDLE_MS=30*60*1000,MAC_ACTIVITY_KEY='mac-vision-last-activity',MAC_LOGOUT_KEY='mac-vision-logout';
 function macLastActivity(){return Number(localStorage.getItem(MAC_ACTIVITY_KEY)||0);}
 let macActivityWrite=0;
@@ -302,154 +302,6 @@ window.addEventListener('offline',()=>void macCloudHealth());
 setTimeout(macCloudHealth,1500);
 (function(){const st=document.createElement('style');st.textContent=`:root{--mac-sync-online:#25c87d;--mac-sync-wait:#e0a94c;--mac-sync-offline:#eb5971}html body #mainApp .sidebar #localSyncIndicator[data-cloud-tone]{background:var(--mac-sync-wait)!important;box-shadow:none!important}html body #mainApp .sidebar #localSyncIndicator[data-cloud-tone="ok"]{background:var(--mac-sync-online)!important}html body #mainApp .sidebar #localSyncIndicator[data-cloud-tone="bad"]{background:var(--mac-sync-offline)!important}`;document.head.appendChild(st);})();
 
-(function(){
- const st=document.createElement('style');
- st.textContent='#macChatCloudStatus{font-size:0!important;line-height:0!important;display:block;width:9px;height:9px;min-width:9px;border-radius:50%;margin-top:5px!important;background:#e5484d}#macChatCloudStatus.mac-cloud-on{background:#19c989}#macChatCloudStatus.mac-cloud-off{background:#e5484d}';
- document.head.appendChild(st);
- const sync=el=>{const on=el.classList.contains('mac-cloud-on');const l=on?'Chat Vision ligado à Cloud':'Chat Vision sem ligação à Cloud';if(el.getAttribute('aria-label')!==l){el.setAttribute('aria-label',l);el.setAttribute('role','status');el.title=l;}};
- const hook=()=>{const el=document.getElementById('macChatCloudStatus');if(!el)return false;sync(el);new MutationObserver(()=>sync(el)).observe(el,{attributes:true,attributeFilter:['class']});return true;};
- if(!hook())document.addEventListener('DOMContentLoaded',hook,{once:true});
-})();
-
-// Admin (GA / Gestor MAC Vision) comes from the Cloud directory; the session object has no admin fields. Backend re-checks.
-window.macIsChatAdmin=()=>{if(!session)return false;if(session.isAreaMaster||session.adminRole||session.accessKind==='administrador')return true;const u=(macCloudDirectory?.stores||[]).flatMap(s=>s.users||[]).find(u=>String(u.id)===String(session.id));return !!(u&&(u.isAreaMaster||u.adminRole));};
-// Chat Vision: header, human presence (green/yellow/red), 👥 picker, open-conversation tabs, admin edit/delete of a selected message.
-(function(){
- const $c=id=>document.getElementById(id);
- const st=document.createElement('style');
- st.textContent=`#macChatParticipants{display:none!important}#macChatTitle,#macChatCloudStatus,#macChatEditMode,#macChatDeleteConversation{display:none!important}
-#macChatPanel{position:fixed}.mcv-head{display:flex;flex-direction:column;min-width:0;flex:1 1 auto;gap:2px}.mcv-title{display:flex;align-items:center;gap:6px;font-weight:700;white-space:nowrap}.mcv-date{font-size:11px;font-weight:400;opacity:.75}
-.mcv-dot{display:inline-block;width:9px;height:9px;min-width:9px;border-radius:50%;background:#e5484d}.mcv-dot.on{background:#19c989}.mcv-dot.away{background:#f5c518}
-.mcv-tabs{display:flex;gap:4px;overflow-x:auto;max-width:100%;margin-top:4px;scrollbar-width:thin}.mcv-tab{display:inline-flex;align-items:center;gap:4px;padding:2px 4px 2px 2px;border:1px solid var(--border);border-radius:999px;background:transparent;color:inherit;font-size:11px;white-space:nowrap;flex:0 0 auto;cursor:pointer}.mcv-tab.active{border-color:var(--accent);background:var(--accent-dark)}.mcv-tab .employee-avatar{width:20px!important;height:20px!important;min-width:20px!important;font-size:9px!important}.mcv-x{border:0;background:none;color:inherit;opacity:.7;cursor:pointer;padding:0 2px;font-size:11px}
-.mcv-menu{position:absolute;z-index:30;left:8px;right:8px;top:62px;max-height:60%;display:flex;flex-direction:column;background:var(--surface2);border:1px solid var(--border);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.4);padding:8px;gap:6px}.mcv-menu input{width:100%}.mcv-list{overflow:auto;display:flex;flex-direction:column;gap:2px}
-.mcv-item{display:flex;align-items:center;gap:8px;padding:6px;border:0;border-radius:8px;background:transparent;color:inherit;text-align:left;cursor:pointer}.mcv-item:hover{background:var(--surface)}.mcv-item .employee-avatar{width:30px!important;height:30px!important;min-width:30px!important}.mcv-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.mcv-time{font-size:11px;opacity:.75}.mcv-count{background:var(--red);color:#fff;border-radius:999px;font-size:10px;padding:0 5px}
-.mac-chat-message.mcv-sel{outline:2px solid var(--accent);outline-offset:1px}`;
- document.head.appendChild(st);
- let presence={},selected='',menuOpen=false,query='';
- const TODOS='todos';
- const openKey=()=>'mac-chat-open-'+(session?.id||'');
- const getOpen=()=>{try{return JSON.parse(sessionStorage.getItem(openKey())||'[]')}catch{return[]}};
- const setOpen=l=>{try{sessionStorage.setItem(openKey(),JSON.stringify(l))}catch{}};
- const isAdmin=()=>window.macIsChatAdmin();
- const dd=d=>String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear();
- const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- function stateOf(id){if(id===TODOS)return 'on';const t=presence[id]?new Date(presence[id]).getTime():0,a=Date.now()-t;return !t?'off':a<60000?'on':a<300000?'away':'off';}
- const rank={on:0,away:1,off:2};
- function photoOf(id,name){const u=(macCloudDirectory?.stores||[]).flatMap(s=>s.users||[]).find(u=>u.id===id&&u.photo);try{return u?.photo||employeePhotoIn(state,name)||''}catch{return u?.photo||''}}
- function startOf(name){try{const today=new Date().toISOString().slice(0,10);const s=state.schedules.find(x=>x.date===today&&norm(x.employee)===norm(name));return s?(s.start||state.codeTimes?.[s.code]?.start||''):''}catch{return''}}
- function people(){return [...document.querySelectorAll('#macChatParticipants [data-cloud-person]')].map(b=>({id:b.dataset.cloudPerson,name:b.querySelector('.mac-chat-person-label')?.textContent||'',active:b.classList.contains('active'),count:Number(b.querySelector('.mac-chat-person-count')?.textContent||0)}));}
- function avatar(p){return p.id===TODOS?'<span class="employee-avatar small">👥</span>':avatarFor(p.name,photoOf(p.id,p.name),'small');}
- function choose(id){const b=document.querySelector('#macChatParticipants [data-cloud-person="'+CSS.escape(id)+'"]');if(!b)return;const l=getOpen();if(!l.includes(id)){l.push(id);setOpen(l);}selected='';b.click();menuOpen=false;paint();}
- function ensure(){
-  const panel=$c('macChatPanel'),head=panel?.querySelector('.mac-chat-head'),actions=head?.querySelector('.mac-chat-head-actions');if(!head||!actions)return null;
-  if(!$c('mcvHead')){const d=document.createElement('div');d.id='mcvHead';d.className='mcv-head';d.innerHTML='<div class="mcv-title"><span class="mcv-dot" id="mcvSelf" role="status"></span><strong>💬 Chat Vision</strong></div><div class="mcv-date" id="mcvDate"></div><div class="mcv-tabs" id="mcvTabs"></div>';head.insertBefore(d,head.firstChild);
-   const mk=(id,txt,label)=>{const b=document.createElement('button');b.type='button';b.className='btn small mac-chat-action';b.id=id;b.textContent=txt;b.title=label;b.setAttribute('aria-label',label);return b;};
-   const pick=mk('mcvPick','👥','Colaboradores'),ed=mk('mcvEdit','✏️','Editar mensagem'),del=mk('mcvDel','🗑️','Eliminar mensagem');del.classList.add('mac-chat-danger');
-   actions.insertBefore(del,actions.firstChild);actions.insertBefore(ed,actions.firstChild);actions.insertBefore(pick,actions.firstChild);
-   pick.onclick=()=>{menuOpen=!menuOpen;query='';paint();if(menuOpen)setTimeout(()=>$c('mcvSearch')?.focus(),0);};
-   ed.onclick=async()=>{const m=document.querySelector('[data-msg-id="'+CSS.escape(selected)+'"]');if(!m||!isAdmin())return;const body=prompt('Editar mensagem:',m.querySelector('.mac-chat-message-body')?.textContent||'');if(body===null)return;if(!body.trim())return toast('A mensagem não pode ficar vazia.',true);try{await macRPC('admin-moderate',{messageId:selected,body:body.trim().slice(0,1000)});toast('Mensagem editada.');}catch(e){toast(e.message,true);}};
-   del.onclick=async()=>{if(!selected||!isAdmin()||!confirm('Eliminar esta mensagem para todos?'))return;try{await macRPC('admin-moderate',{messageId:selected,body:null});selected='';paint();toast('Mensagem eliminada.');}catch(e){toast(e.message,true);}};
-   $c('macChatMessages')?.addEventListener('click',e=>{if(!isAdmin()||e.target.closest('button'))return;const m=e.target.closest('[data-msg-id]');if(!m)return;selected=selected===m.dataset.msgId?'':m.dataset.msgId;paint();});
-   const menu=document.createElement('div');menu.className='mcv-menu';menu.id='mcvMenu';menu.hidden=true;menu.innerHTML='<input id="mcvSearch" type="search" placeholder="Pesquisar colaborador…" aria-label="Pesquisar colaborador" autocomplete="off"><div class="mcv-list" id="mcvList"></div>';panel.appendChild(menu);
-   $c('mcvSearch').oninput=e=>{query=e.target.value;paintList();};
-   $c('mcvList').onclick=e=>{const b=e.target.closest('[data-mcv]');if(b)choose(b.dataset.mcv);};
-   $c('mcvTabs').onclick=e=>{const x=e.target.closest('[data-mcv-close]');if(x){e.stopPropagation();const id=x.dataset.mcvClose;setOpen(getOpen().filter(i=>i!==id));const cur=people().find(p=>p.active);if(cur?.id===id)document.querySelector('#macChatParticipants [data-cloud-person="todos"]')?.click();paint();return;}const t=e.target.closest('[data-mcv-tab]');if(t)choose(t.dataset.mcvTab);};
-   document.addEventListener('pointerdown',e=>{if(menuOpen&&!e.target.closest('#mcvMenu,#mcvPick')){menuOpen=false;paint();}});
-  }
-  return panel;
- }
- function paintList(){
-  const list=$c('mcvList');if(!list)return;const q=norm(query);
-  const ps=people().map(p=>({...p,s:stateOf(p.id),t:p.id===TODOS?'':startOf(p.name)})).filter(p=>!q||norm(p.name).includes(q))
-   .sort((a,b)=>(a.id===TODOS?-1:b.id===TODOS?1:0)||rank[a.s]-rank[b.s]||(!a.t)-(!b.t)||a.t.localeCompare(b.t)||a.name.localeCompare(b.name,'pt-PT'));
-  list.innerHTML=ps.length?ps.map(p=>'<button type="button" class="mcv-item" data-mcv="'+esc(p.id)+'">'+avatar(p)+'<span class="mcv-name">'+esc(p.name)+'</span>'+(p.t?'<span class="mcv-time">'+esc(p.t)+'</span>':'')+(p.count?'<span class="mcv-count">'+p.count+'</span>':'')+'<span class="mcv-dot '+p.s+'"></span></button>').join(''):'<div class="smalltext muted" style="padding:8px">Sem colaboradores.</div>';
- }
- let painting=false;
- function paint(){
-  if(painting||!ensure())return;painting=true;try{
-  $c('mcvDate').textContent=dd(new Date());
-  const self=$c('mcvSelf'),ss=session?stateOf(String(session.id)):'off';self.className='mcv-dot '+ss;self.title=self.ariaLabel={on:'Online',away:'Ausente',off:'Offline'}[ss];
-  const ps=people(),byId=Object.fromEntries(ps.map(p=>[p.id,p]));
-  const active=ps.find(p=>p.active)?.id;
-  let open=getOpen().filter(id=>byId[id]);if(active&&active!==TODOS&&!open.includes(active))open.push(active);setOpen(open);
-  $c('mcvTabs').innerHTML=open.map(id=>{const p=byId[id];return '<span class="mcv-tab '+(p.active?'active':'')+'" data-mcv-tab="'+esc(id)+'" role="button" tabindex="0">'+avatar(p)+'<span class="mcv-tname" title="'+esc(p.name)+'">'+esc(p.name.split(/\s+/)[0])+'</span><span class="mcv-dot '+stateOf(id)+'"></span>'+(p.count?'<span class="mcv-count">'+p.count+'</span>':'')+'<button type="button" class="mcv-x" data-mcv-close="'+esc(id)+'" aria-label="Fechar conversa">✕</button></span>';}).join('');
-  const admin=isAdmin(),setP=(el,k,v)=>{if(el&&el[k]!==v)el[k]=v;};setP($c('mcvEdit'),'hidden',!admin);setP($c('mcvDel'),'hidden',!admin);
-  if(selected&&!document.querySelector('[data-msg-id="'+CSS.escape(selected)+'"]'))selected='';
-  const dis=!selected||!admin;setP($c('mcvEdit'),'disabled',dis);setP($c('mcvDel'),'disabled',dis);
-  document.querySelectorAll('.mac-chat-message.mcv-sel').forEach(m=>m.classList.remove('mcv-sel'));
-  if(selected)document.querySelector('[data-msg-id="'+CSS.escape(selected)+'"]')?.classList.add('mcv-sel');
-  setP($c('mcvMenu'),'hidden',!menuOpen);if(menuOpen)paintList();
-  }finally{painting=false;}
- }
- async function loadPresence(){if(!session)return;try{presence=await macRPC('presence-list')||{};}catch{}paint();}
- let lastBeat=0;
- function beat(force){if(!session||document.hidden)return;const at=macLastActivity()||Date.now();if(Date.now()-at>=120000)return;if(!force&&Date.now()-lastBeat<20000)return;lastBeat=Date.now();presence[String(session.id)]=new Date(at).toISOString();void macRPC('human-presence',{at}).catch(()=>{});}
- ['pointerdown','keydown','touchstart','wheel'].forEach(t=>window.addEventListener(t,e=>{if(e.isTrusted)setTimeout(()=>beat(false),0);},{passive:true,capture:true}));
- window.addEventListener('mac-photos-updated',()=>{try{paintList();paint();}catch(_){}});
- document.addEventListener('visibilitychange',()=>{if(!document.hidden){beat(true);void loadPresence();}});
- setInterval(()=>{beat(false);void loadPresence();},30000);
- setInterval(paint,15000);
- function boot(){const parts=$c('macChatParticipants'),msgs=$c('macChatMessages');if(!parts||!msgs)return setTimeout(boot,500);
-  new MutationObserver(()=>paint()).observe(parts,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
-  new MutationObserver(()=>paint()).observe(msgs,{childList:true});
-  $c('macChatBubble')?.addEventListener('click',()=>{beat(true);void loadPresence();});paint();}
- // Mensagens: fotografia Cloud em vez da inicial, sempre que existe.
- function paintMessagePhotos(){
-  document.querySelectorAll('#macChatMessages .mac-chat-message[data-sender-id]').forEach(m=>{
-   const span=m.querySelector('.mac-chat-message-avatar-fallback');if(!span)return;
-   const name=m.querySelector('.mac-chat-message-head strong')?.textContent||'';
-   const photo=photoOf(m.dataset.senderId,name);if(!photo)return;
-   const img=document.createElement('img');img.className='mac-chat-message-avatar';img.alt='';img.src=photo;
-   span.replaceWith(img);
-  });
- }
- // renderChatCloud não é global: observar as mensagens e trocar a inicial pela fotografia.
- let paintingMsgs=false;
- const paintMsgs=()=>{if(paintingMsgs)return;paintingMsgs=true;try{paintMessagePhotos();}catch(_){ }finally{paintingMsgs=false;}};
- new MutationObserver(paintMsgs).observe(document.documentElement,{subtree:true,childList:true});
- window.addEventListener('mac-photos-updated',paintMsgs);
- window.mcvChoose=choose;
- boot();
- const lg=loginToStore;loginToStore=async function(){const r=await lg.apply(this,arguments);if(session){beat(true);void loadPresence();}return r;};
-})();
-// Chat Vision layout fix: single action bar, no permanent participants box, one open-conversations row, circular photos.
-(function(){
- const st=document.createElement('style');
- st.textContent=`html body #macChatPanel #macChatParticipants.mac-chat-participants{display:none!important}
-html body #macChatPanel .mac-chat-head .mac-chat-head-actions #macChatEditMode,html body #macChatPanel .mac-chat-head .mac-chat-head-actions #macChatDeleteConversation{display:none!important}
-html body #macChatPanel .mac-chat-head .mac-chat-head-actions .btn[hidden]{display:none!important}
-html body #macChatPanel .mac-chat-head{display:flex!important;flex-wrap:wrap!important;align-items:center!important;row-gap:4px!important}
-html body #macChatPanel .mac-chat-head>div:not(#mcvHead):not(.mac-chat-head-actions):not(#mcvTabs){display:none!important}
-html body #macChatPanel .mac-chat-head>#mcvHead{flex:1 1 100%!important;width:100%!important;order:0}
-html body #macChatPanel .mac-chat-head>.mac-chat-head-actions{order:1;flex:1 1 100%!important;width:100%!important;min-width:0!important;justify-content:flex-start!important;margin-left:0!important;flex-wrap:nowrap!important}
-html body #macChatPanel .mac-chat-head>.mac-chat-head-actions #macChatClose{margin-left:auto!important}
-html body #macChatPanel .mac-chat-head>#mcvTabs{order:2;flex:1 1 100%!important;width:100%!important;margin:0!important;display:flex;gap:4px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-html body #macChatPanel #mcvTabs::-webkit-scrollbar{display:none}html body #macChatPanel #mcvTabs:empty{display:none!important}
-html body #macChatPanel .mcv-tab{height:36px;padding:2px 6px 2px 2px}
-html body #macChatPanel .mcv-tab .employee-avatar,html body #macChatPanel .mcv-item .employee-avatar{width:30px!important;height:30px!important;min-width:30px!important;max-width:30px!important;min-height:30px!important;max-height:30px!important;aspect-ratio:1/1!important;border-radius:50%!important;overflow:hidden!important;flex-shrink:0!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;padding:0!important;font-size:11px!important}
-html body #macChatPanel .mcv-tab .employee-avatar img,html body #macChatPanel .mcv-item .employee-avatar img,html body #macChatPanel .mcv-tab img.employee-avatar,html body #macChatPanel .mcv-item img.employee-avatar{width:100%!important;height:100%!important;object-fit:cover!important;object-position:center!important;border-radius:50%!important;display:block!important}`;
- document.head.appendChild(st);
- const move=()=>{const head=document.querySelector('#macChatPanel .mac-chat-head'),t=document.getElementById('mcvTabs');if(!head||!t)return setTimeout(move,500);if(t.parentElement!==head)head.appendChild(t);const m=document.getElementById('mcvMenu');if(m)m.style.top=(head.offsetTop+head.offsetHeight)+'px';};
- move();document.addEventListener('click',e=>{if(e.target.closest('#mcvPick,#macChatBubble'))setTimeout(move,0);},true);
-})();
-// Chat Vision header fix: title left + 👥 ✏️ 🗑️ ✖ right on one line, date below; edit/delete always visible (disabled without selection/permission); white "Todos" avatar.
-(function(){
- const st=document.createElement('style');
- st.textContent=`html body #macChatPanel .mac-chat-head{align-items:flex-start!important;justify-content:space-between!important}
-html body #macChatPanel .mac-chat-head>#mcvHead{flex:1 1 0!important;width:auto!important;min-width:0!important;order:0}
-html body #macChatPanel .mac-chat-head>#mcvHead .mcv-title{min-height:32px;overflow:hidden}
-html body #macChatPanel .mac-chat-head>.mac-chat-head-actions{order:1!important;flex:0 0 auto!important;width:auto!important;display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:4px!important;margin-left:auto!important}
-html body #macChatPanel .mac-chat-head>.mac-chat-head-actions #macChatClose{margin-left:0!important}
-html body #macChatPanel .mac-chat-head>.mac-chat-head-actions #mcvEdit[hidden],html body #macChatPanel .mac-chat-head>.mac-chat-head-actions #mcvDel[hidden]{display:none!important}
-html body #macChatPanel .mac-chat-head>.mac-chat-head-actions .btn:disabled{opacity:.4;cursor:not-allowed}
-html body #macChatPanel .employee-avatar.mcv-todos{background:#FFFFFF!important;color:initial!important;font-size:16px!important;line-height:1!important}`;
- document.head.appendChild(st);
- const fix=()=>{const ed=document.getElementById('mcvEdit'),del=document.getElementById('mcvDel');
-  if(ed&&del){const admin=window.macIsChatAdmin();if(!admin){if(!ed.disabled)ed.disabled=true;if(!del.disabled)del.disabled=true;}}
-  document.querySelectorAll('#macChatPanel [data-mcv-tab="todos"] .employee-avatar,#macChatPanel [data-mcv="todos"] .employee-avatar').forEach(a=>{if(!a.classList.contains('mcv-todos'))a.classList.add('mcv-todos')});};
- const boot=()=>{const p=document.getElementById('macChatPanel');if(!p)return setTimeout(boot,500);new MutationObserver(fix).observe(p,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','disabled']});fix();};
- boot();
-})();
 // Session survives refresh: Cloud Auth keeps the session; the host stores only {user, store, page, last human activity}.
 (function(){
  let at=0,restoring=false,lastSent=0;
@@ -475,29 +327,7 @@ html body #macChatPanel .employee-avatar.mcv-todos{background:#FFFFFF!important;
   if(e.source!==parent||e.origin!==location.origin||e.data?.macVisionBridge!==1||e.data.kind!=='event')return;
   if(e.data.event==='session-ended'&&session)void macIdleLogout(false);
   if(e.data.event==='activity'&&Number(e.data.at)>at)at=Number(e.data.at);
-  if(e.data.event==='message-new')macAutoOpen(e.data.message||{});
  });
- // Auto-open Chat Vision on a newly received private message (never for loaded history).
- const seen=new Set();let lastSwitch=0;
- function macAutoOpen(m){
-  if(!session||!m.id||seen.has(m.id))return;seen.add(m.id);
-  if(String(m.recipient_id||'')!==String(session.id)||String(m.sender_id)===String(session.id))return;
-  const panel=document.getElementById('macChatPanel'),text=document.getElementById('macChatText');
-  if(panel?.hidden)document.getElementById('macChatBubble')?.click();
-  const typing=text&&document.activeElement===text&&text.value.trim();
-  const active=document.querySelector('#macChatParticipants [data-cloud-person].active')?.dataset.cloudPerson;
-  if(typing||active===String(m.sender_id))return;
-  if(active&&active!=='todos'&&Date.now()-lastSwitch<15000)return; // keep current conversation; tab counters show the rest
-  const pick=()=>{if(document.querySelector('#macChatParticipants [data-cloud-person="'+CSS.escape(String(m.sender_id))+'"]')){lastSwitch=Date.now();window.mcvChoose?.(String(m.sender_id));return true;}return false;};
-  if(!pick()){let n=0;const t=setInterval(()=>{if(pick()||++n>20)clearInterval(t);},250);}
- }
- const st=document.createElement('style');
- st.textContent=`html body #macChatPanel .mcv-tab{display:inline-flex!important;align-items:center!important;gap:6px!important;height:36px!important;box-sizing:border-box!important;line-height:1!important}
-html body #macChatPanel .mcv-tab .mcv-tname{max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-html body #macChatPanel .mcv-tab .mcv-dot,html body #macChatPanel .mcv-item .mcv-dot{flex:0 0 9px;align-self:center}
-html body #macChatPanel .mcv-tab .mcv-x{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;flex:0 0 18px}
-html body #macChatPanel .mcv-item{align-items:center!important}html body #macChatPanel .mcv-name{white-space:nowrap}`;
- document.head.appendChild(st);
 })();
 // Notificações verde/vermelha: centradas no topo da página.
 (function(){
@@ -1248,13 +1078,6 @@ window.addEventListener('load',()=>{
   return out;
  };
 });
-// Chat Vision mobile: o cabeçalho cresce com os separadores, que nunca se sobrepõem às mensagens.
-(()=>{const st=document.createElement('style');st.textContent=`html body #macChatPanel .mac-chat-head{height:auto!important;min-height:0!important;max-height:none!important;flex:0 0 auto!important;align-items:flex-start!important;overflow:visible!important}
-html body #macChatPanel .mcv-head{min-width:0!important;overflow:hidden}
-html body #macChatPanel .mcv-tabs{flex:0 0 auto!important;min-height:42px!important;align-items:center!important;overflow-x:auto!important;overflow-y:hidden!important;padding:2px 1px!important;position:static!important}
-html body #macChatPanel .mcv-tab{flex:0 0 auto!important}
-html body #macChatPanel .mac-chat-log{position:relative!important;flex:1 1 auto!important;min-height:0!important}
-@media(max-width:600px){html body #macChatPanel .mac-chat-head{flex-wrap:nowrap!important}html body #macChatPanel .mac-chat-head{display:flex!important;flex-direction:row!important;justify-content:space-between!important;gap:6px!important}html body #macChatPanel .mcv-head{order:1!important;flex:1 1 auto!important}html body #macChatPanel .mac-chat-head-actions{order:2!important;flex:0 0 auto!important;margin-left:auto!important;display:flex!important;flex-wrap:nowrap!important;gap:4px!important}html body #macChatPanel .mac-chat-head-actions .btn{min-width:34px!important;padding:4px 6px!important}html body #macChatPanel .mcv-tab .employee-avatar{width:28px!important;height:28px!important;min-width:28px!important;max-width:28px!important;min-height:28px!important;max-height:28px!important}}`;(document.head||document.documentElement).appendChild(st);})();
 // Mobile: data do histórico e tabela de senhas por colaborador cabem no ecrã.
 (()=>{const st=document.createElement('style');st.textContent=`@media(max-width:700px){html body #historyDate{display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important;-webkit-appearance:none!important;appearance:none!important;height:44px!important;min-height:44px!important;line-height:44px!important;padding:0 12px!important;text-align:center!important}
 html body #historyDate::-webkit-date-and-time-value{text-align:center;margin:0}
@@ -1262,9 +1085,4 @@ html body #ticketsByEmployee{overflow:visible!important}html body #ticketsByEmpl
 html body #ticketsByEmployee .tbl th,html body #ticketsByEmployee .tbl td{padding:8px 3px!important;font-size:12px!important;letter-spacing:0!important;white-space:normal!important;word-break:break-word}
 html body #ticketsByEmployee .tbl th{font-size:9.5px!important;line-height:1.2!important}
 html body #ticketsByEmployee .tbl th:first-child,html body #ticketsByEmployee .tbl td:first-child{width:32%!important;padding-left:6px!important;text-align:left!important}}`;(document.head||document.documentElement).appendChild(st);})();
-// Mobile: data do histórico dentro da caixa; Chat Vision com nome à esquerda e botões à direita; mensagens lidas a azul.
-(()=>{const st=document.createElement('style');st.textContent=`html body #macChatPanel .mac-chat-message small .mac-chat-read,html body #macChatPanel .mac-chat-message.own small .mac-chat-read{color:#1d8cf8!important;font-weight:700}
-@media(max-width:700px){html body #historyDate{width:100%!important;width:-webkit-fill-available!important;max-width:100%!important;flex:0 0 auto!important;align-self:stretch!important;overflow:hidden!important;margin-left:0!important;margin-right:0!important}}
-@media(max-width:600px){html body #macChatPanel .mac-chat-head>#mcvHead{order:0!important;flex:0 0 0!important;width:0!important;min-width:0!important;overflow:hidden!important}
-html body #macChatPanel .mac-chat-head>#mcvTabs{order:1!important;flex:1 1 0!important;width:auto!important;min-width:0!important;justify-content:flex-start!important}
-html body #macChatPanel .mac-chat-head>.mac-chat-head-actions{order:2!important;flex:0 0 auto!important;width:auto!important;margin-left:auto!important;justify-content:flex-end!important}}`;(document.head||document.documentElement).appendChild(st);})();
+(()=>{const st=document.createElement('style');st.textContent=`@media(max-width:700px){html body #historyDate{width:100%!important;width:-webkit-fill-available!important;max-width:100%!important;flex:0 0 auto!important;align-self:stretch!important;overflow:hidden!important;margin-left:0!important;margin-right:0!important}}`;(document.head||document.documentElement).appendChild(st);})();
